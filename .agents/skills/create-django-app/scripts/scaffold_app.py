@@ -386,6 +386,10 @@ def main() -> None:
         lst = lists["public"] if a.public else lists["tenant"]
         if lst:
             print(f"   add {const} to {lst}")
+    if p.get("app_resolver", {}).get("enabled"):
+        print("   (Optional) If app has dependencies or belongs in a bundle:")
+        print(f"   - Declare dependencies in {p['app_resolver'].get('dependencies_file', 'core/libraries/app_resolver/dependencies.py')}")
+        print(f"   - Declare bundle in {p['app_resolver'].get('bundles_file', 'core/libraries/app_resolver/bundles.py')}")
     cmds = p["commands"]
     fmt = {"app_label": label, "module_path": module, "tests_dir": tests_dir or ""}
     print(f"2. Migrations: {cmds['makemigrations'].format(**fmt)}")

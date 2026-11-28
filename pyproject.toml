@@ -73,7 +73,7 @@ DJANGO_SETTINGS_MODULE = "sample_project.config.settings.test"
 python_files = ["test_*.py", "*_tests.py"]
 python_classes = ["Test*", "*Tests"]
 python_functions = ["test_*"]
-testpaths = ["tests", "core/tests"]
+testpaths = ["tests", "core/tests", "core/libraries"]
 addopts = [
     "-vv",
     "--tb=short",
