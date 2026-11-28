@@ -34,3 +34,4 @@ This directory contains standalone, reusable libraries that provide foundational
 | Library | Path | Role | Status |
 | :--- | :--- | :--- | :--- |
 | **Seeder** | [`core/libraries/seeder/`](./seeder/) | Declarative, dependency-driven database seeding and fixture engine with multi-tenant schema isolation. | Active / Migrated |
+| **App Resolver** | [`core/libraries/app_resolver/`](./app_resolver/) | Application list resolution, bundle expansion, dependency overrides, and topological sorting. | Active |

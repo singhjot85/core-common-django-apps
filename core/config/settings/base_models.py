@@ -143,3 +143,8 @@ DJANGO_TENANT_PRIVATE_APPS = [
     # INTEGRATIONS_PAYMENTS_APP,
     # "apps.notifications",
 ]
+
+# -----------------------------
+#   Application Override Map
+# -----------------------------
+APP_OVERRIDE_MAP: dict[str, str] = {}
