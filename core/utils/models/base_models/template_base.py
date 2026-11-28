@@ -143,7 +143,7 @@ class BaseTemplateModel(BaseSemanticVersionModel):
         return obj.template
 
     @classmethod
-    def _render_using_django(cls, template: str, rendering_context: str, **kwargs):
+    def _render_using_django(cls, template: str, rendering_context: dict, **kwargs):
         """
         Render using django env
         """
