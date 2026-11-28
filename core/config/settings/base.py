@@ -85,21 +85,27 @@ TENANT_TYPES = {
 TENANT_MODEL = TENANTS_TENANT_MODEL
 TENANT_DOMAIN_MODEL = TENANTS_DOMAIN_MODEL
 
-INSTALLED_APPS = [
-    *SHARED_DJANGO_APPS,
-    *PUBLIC_ONLY_DJANGO_APPS,
-    *TENANT_ONLY_DJANGO_APPS,
-    *SHARED_EXTRA_DEPENDENCIES,
-    *PUBLIC_ONLY_EXTRA_DEPENDENCIES,
-    *TENANT_ONLY_EXTRA_DEPENDENCIES,
-    *PROJECT_APPS,
-]
+# -----------------------------
+#   Application Resolution
+# -----------------------------
+from core.libraries.app_resolver import resolve_apps  # noqa: E402
+
+RESOLVED_APPS = resolve_apps(
+    project_apps=PROJECT_APPS,
+    public_apps=DJANGO_TENANT_PUBLIC_APPS,
+    tenant_apps=DJANGO_TENANT_PRIVATE_APPS,
+    override_map=globals().get("APP_OVERRIDE_MAP", {}),
+)
+
+INSTALLED_APPS = RESOLVED_APPS.installed_apps
+SHARED_APPS = RESOLVED_APPS.shared_apps
+TENANT_APPS = RESOLVED_APPS.tenant_apps
+DJANGO_TENANT_PUBLIC_APPS = SHARED_APPS
+DJANGO_TENANT_PRIVATE_APPS = TENANT_APPS
 
 # -----------------------------
 #   Database Configuration
 # -----------------------------
-SHARED_APPS = DJANGO_TENANT_PUBLIC_APPS
-TENANT_APPS = DJANGO_TENANT_PRIVATE_APPS
 DATABASE_ROUTERS = ("django_tenants.routers.TenantSyncRouter",)
 
 DATABASES = {

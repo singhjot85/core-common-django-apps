@@ -27,10 +27,15 @@ SKILL.md never hard-codes anything. Missing keys fall back to plain-Django defau
   "migrations": { "mode": "external", "root": "sample_project/db_migrations" },
   "settings_registry_file": "core/config/settings/base_models.py",
   "registry_lists": { "all": "PROJECT_APPS", "tenant": "DJANGO_TENANT_PRIVATE_APPS", "public": "DJANGO_TENANT_PUBLIC_APPS" },
+  "app_resolver": {
+    "enabled": true,
+    "dependencies_file": "core/libraries/app_resolver/dependencies.py",
+    "bundles_file": "core/libraries/app_resolver/bundles.py"
+  },
   "tests_root": "core/tests",
   "commands": {
     "makemigrations": "make mm APP_LABEL={app_label}",
-    "test": "make t DIR={tests_dir}",
+    "test": "make t TEST_DIR={tests_dir}",
     "lint": "poetry run pre-commit run --all-files"
   }
 }
@@ -46,6 +51,7 @@ SKILL.md never hard-codes anything. Missing keys fall back to plain-Django defau
 | `tenancy` | `null` or `"django-tenants"`; enables `--public` | `null` |
 | `migrations.mode` | `in_app` (normal) or `external` (routed via `MIGRATION_MODULES`) | `in_app` |
 | `settings_registry_file` | Where apps/model strings are registered; used only for printed instructions | `null` |
+| `app_resolver` | Configuration for central app sorting, dependencies, and bundles resolver | `null` |
 | `tests_root` | Where to create smoke tests; `null` skips | `null` |
 | `commands` | Shell commands; placeholders `{app_label}`, `{module_path}`, `{tests_dir}` | manage.py equivalents |
 

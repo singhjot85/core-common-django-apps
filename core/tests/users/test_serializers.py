@@ -26,61 +26,61 @@ Customer = get_customer_model()
 class TestPasswordSignupSerializer:
     """Tests for PasswordSignupSerializer validation logic."""
 
-    @patch.object(User.objects, "filter")
-    def test_signup_validation_success_full(self, mock_filter):
-        mock_filter.return_value.exists.return_value = False
-        data = {
-            "first_name": "Alice",
-            "last_name": "Smith",
-            "username": "alice_smith",
-            "password": "Password123!",  # pragma: allowlist secret
-            "email": "alice@example.com",
-            "phone_number": "+12025550123",
-        }
-        serializer = PasswordSignupSerializer(data=data)
-        assert serializer.is_valid(), serializer.errors
+    def test_signup_validation_success_full(self):
+        with patch.object(User.objects, "filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = False
+            data = {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "username": "alice_smith",
+                "password": "Password123!",  # pragma: allowlist secret
+                "email": "alice@example.com",
+                "phone_number": "+12025550123",
+            }
+            serializer = PasswordSignupSerializer(data=data)
+            assert serializer.is_valid(), serializer.errors
 
-    @patch.object(User.objects, "filter")
-    def test_signup_validation_duplicate_phone_rejected(self, mock_filter):
-        mock_filter.return_value.exists.return_value = True
-        data = {
-            "first_name": "Alice",
-            "last_name": "Smith",
-            "username": "alice_smith",
-            "password": "Password123!",  # pragma: allowlist secret
-            "phone_number": "+12025550123",
-        }
-        serializer = PasswordSignupSerializer(data=data)
-        assert not serializer.is_valid()
-        assert "phone_number" in serializer.errors
+    def test_signup_validation_duplicate_phone_rejected(self):
+        with patch.object(User.objects, "filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = True
+            data = {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "username": "alice_smith",
+                "password": "Password123!",  # pragma: allowlist secret
+                "phone_number": "+12025550123",
+            }
+            serializer = PasswordSignupSerializer(data=data)
+            assert not serializer.is_valid()
+            assert "phone_number" in serializer.errors
 
-    @patch.object(User.objects, "filter")
-    def test_signup_validation_invalid_phone_rejected(self, mock_filter):
-        mock_filter.return_value.exists.return_value = False
-        data = {
-            "first_name": "Alice",
-            "last_name": "Smith",
-            "username": "alice_smith",
-            "password": "Password123!",  # pragma: allowlist secret
-            "phone_number": "invalid-phone",
-        }
-        serializer = PasswordSignupSerializer(data=data)
-        assert not serializer.is_valid()
-        assert "phone_number" in serializer.errors
+    def test_signup_validation_invalid_phone_rejected(self):
+        with patch.object(User.objects, "filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = False
+            data = {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "username": "alice_smith",
+                "password": "Password123!",  # pragma: allowlist secret
+                "phone_number": "invalid-phone",
+            }
+            serializer = PasswordSignupSerializer(data=data)
+            assert not serializer.is_valid()
+            assert "phone_number" in serializer.errors
 
-    @patch.object(User.objects, "filter")
-    def test_signup_validation_blank_phone_normalized_to_none(self, mock_filter):
-        mock_filter.return_value.exists.return_value = False
-        data = {
-            "first_name": "Alice",
-            "last_name": "Smith",
-            "username": "alice_smith",
-            "password": "Password123!",  # pragma: allowlist secret
-            "phone_number": "",
-        }
-        serializer = PasswordSignupSerializer(data=data)
-        assert serializer.is_valid(), serializer.errors
-        assert serializer.validated_data.get("phone_number") is None
+    def test_signup_validation_blank_phone_normalized_to_none(self):
+        with patch.object(User.objects, "filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = False
+            data = {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "username": "alice_smith",
+                "password": "Password123!",  # pragma: allowlist secret
+                "phone_number": "",
+            }
+            serializer = PasswordSignupSerializer(data=data)
+            assert serializer.is_valid(), serializer.errors
+            assert serializer.validated_data.get("phone_number") is None
 
 
 class TestOTPSerializers:
@@ -149,24 +149,22 @@ class TestPhoneOTPSerializers:
         _, kwargs = mock_queue_task.call_args
         assert kwargs["task_kwargs"]["identifier"] == "+12025550123"
 
-    @patch.object(User.objects, "filter")
     @patch("core.apps.users.api.serializers.base.OTPServiceFactory.verify_otp")
-    def test_phone_otp_signup_serializer_verifies_e164(
-        self, mock_verify_otp, mock_filter
-    ):
-        mock_filter.return_value.exists.return_value = False
-        mock_verify_otp.return_value = (True, "OTP verified successfully.")
-        data = {
-            "first_name": "Bob",
-            "phone_number": "+1 202 555 0123",
-            "otp_code": "123456",
-        }
-        serializer = PhoneOTPSignupSerializer(data=data)
-        assert serializer.is_valid(), serializer.errors
-        mock_verify_otp.assert_called_once_with(
-            identifier="+12025550123", code="123456"
-        )
-        assert serializer.validated_data["is_phone_verified"] is True
+    def test_phone_otp_signup_serializer_verifies_e164(self, mock_verify_otp):
+        with patch.object(User.objects, "filter") as mock_filter:
+            mock_filter.return_value.exists.return_value = False
+            mock_verify_otp.return_value = (True, "OTP verified successfully.")
+            data = {
+                "first_name": "Bob",
+                "phone_number": "+1 202 555 0123",
+                "otp_code": "123456",
+            }
+            serializer = PhoneOTPSignupSerializer(data=data)
+            assert serializer.is_valid(), serializer.errors
+            mock_verify_otp.assert_called_once_with(
+                identifier="+12025550123", code="123456"
+            )
+            assert serializer.validated_data["is_phone_verified"] is True
 
     @patch("core.apps.users.api.serializers.base.OTPServiceFactory.verify_otp")
     def test_phone_otp_login_serializer_verifies_e164(self, mock_verify_otp):

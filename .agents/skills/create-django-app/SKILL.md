@@ -50,6 +50,11 @@ Add the app to the registry file named in the profile (`settings_registry_file`)
 swappable model strings, installed-apps list, tenant/public list if applicable. Edit these by hand with the
 Edit tool; do not regenerate the file.
 
+If `app_resolver` is enabled:
+- **Dependencies**: Declare prerequisites in `core/libraries/app_resolver/dependencies.py` (`CORE_APP_DEPENDENCIES`). The resolver performs a stable topological sort ensuring prerequisite apps are installed first.
+- **Bundles**: If grouping into or authoring an app bundle, register the bundle name (`$bundle_<name>`) in `core/libraries/app_resolver/bundles.py` (`CORE_APP_BUNDLES`).
+- **Overrides**: Host applications can substitute the app in-place using override tuples `("<app_label>", "<host_app_path>")` in their app list or the `APP_OVERRIDE_MAP` dictionary.
+
 ### Phase 4 - Customize (the scaffold is a skeleton, not the product)
 
 Replace placeholder fields in the abstract models, add real admin config, constants, API layer. Follow the

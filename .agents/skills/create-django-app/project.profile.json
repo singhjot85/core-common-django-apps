@@ -33,10 +33,15 @@
         "tenant": "DJANGO_TENANT_PRIVATE_APPS",
         "public": "DJANGO_TENANT_PUBLIC_APPS"
     },
+    "app_resolver": {
+        "enabled": true,
+        "dependencies_file": "core/libraries/app_resolver/dependencies.py",
+        "bundles_file": "core/libraries/app_resolver/bundles.py"
+    },
     "tests_root": "core/tests",
     "commands": {
         "makemigrations": "make mm APP_LABEL={app_label}",
-        "test": "make t DIR={tests_dir}",
+        "test": "make t TEST_DIR={tests_dir}",
         "lint": "poetry run pre-commit run --all-files"
     }
 }

@@ -1,7 +1,7 @@
 DEV_YAML_PATH = sample_project/compose/local/compose.local.yaml
 PROJECT_NAME = core_common
 PATH_TO_MANAGE ?= sample_project/manage.py
-TEST_DIR ?= core/tests
+TEST_DIR ?= # Dileberately leaving this empty, so pytest scans for library tests
 
 # Database Tools Configurations (Overrideable at runtime)
 DOCKER_NETWORK ?= $(PROJECT_NAME)_default
