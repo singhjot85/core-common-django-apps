@@ -2,7 +2,6 @@ import os
 
 from core.config.settings.test import *
 
-TENANT_SCHEMA_NAME = "test_core"
 PROJECT_NAME = "sample_project"
 PROJECT_LABEL = "Sample Project"
 
