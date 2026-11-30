@@ -98,6 +98,9 @@ class CoreLoggingHandlers(Enum):
         if logger_name in ("performance", "perf"):
             return [cls.FILE_PERF.value, cls.FILE_ERROR.value]
 
+        if logger_name == "core.requests":
+            return [cls.CONSOLE.value, cls.FILE_INFO.value]
+
         if logger_name == "django.utils.autoreload":
             return []
 
@@ -178,9 +181,9 @@ def create_file_handler(
         else LoggingFormatters.STANDARD.value
     )
 
-    filters = [
-        LoggingFilters.SENSITIVE.value[0],
-    ]
+    filters = []
+    if handler_enum != CoreLoggingHandlers.FILE_PERF:
+        filters.append(LoggingFilters.SENSITIVE.value[0])
     if handler_enum == CoreLoggingHandlers.FILE_INFO:
         filters.append(LoggingFilters.SKIP_AUTORELOAD.value[0])
 

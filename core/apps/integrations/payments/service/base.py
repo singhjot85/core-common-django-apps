@@ -80,18 +80,23 @@ class BasePaymentService(abc.ABC):
             gateway_name = self.get_gateway_name()
             queue_task(
                 log_payment_dispatch,
-                transaction_id=tx_id,
-                amount=str(amount),
-                currency=currency,
-                status=status,
-                gateway=gateway_name,
-                source=source,
-                message=error_msg
-                or (
-                    "Charged" if status == PaymentLogStatusChoices.SUCCESS else "Failed"
-                ),
-                traceback=traceback_str,
-                details=result,
+                on_commit=False,
+                task_kwargs={
+                    "transaction_id": tx_id,
+                    "amount": str(amount),
+                    "currency": currency,
+                    "status": status,
+                    "gateway": gateway_name,
+                    "source": source,
+                    "message": error_msg
+                    or (
+                        "Charged"
+                        if status == PaymentLogStatusChoices.SUCCESS
+                        else "Failed"
+                    ),
+                    "traceback": traceback_str,
+                    "details": result,
+                },
             )
 
     def refund(
@@ -137,20 +142,23 @@ class BasePaymentService(abc.ABC):
             gateway_name = self.get_gateway_name()
             queue_task(
                 log_payment_dispatch,
-                transaction_id=transaction_id,
-                amount=str(amount or Decimal("0.00")),
-                currency=app_settings.DEFAULT_CURRENCY,
-                status=status,
-                gateway=gateway_name,
-                source=f"refund_{transaction_id}",
-                message=error_msg
-                or (
-                    "Refunded"
-                    if status == PaymentLogStatusChoices.SUCCESS
-                    else "Failed"
-                ),
-                traceback=traceback_str,
-                details=result,
+                on_commit=False,
+                task_kwargs={
+                    "transaction_id": transaction_id,
+                    "amount": str(amount or Decimal("0.00")),
+                    "currency": app_settings.DEFAULT_CURRENCY,
+                    "status": status,
+                    "gateway": gateway_name,
+                    "source": f"refund_{transaction_id}",
+                    "message": error_msg
+                    or (
+                        "Refunded"
+                        if status == PaymentLogStatusChoices.SUCCESS
+                        else "Failed"
+                    ),
+                    "traceback": traceback_str,
+                    "details": result,
+                },
             )
 
     def get_gateway_name(self) -> str:

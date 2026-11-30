@@ -49,6 +49,13 @@ def log_sms_dispatch(
     Returns:
         str: String representation of the newly created SMSLog UUID primary key.
     """
+    LOGGER.info(
+        "Persisted SMS dispatch log for %s [status=%s, backend=%s, tracking_id=%s]",
+        recipient,
+        status,
+        backend,
+        tracking_id,
+    )
     SMSLog = get_sms_log_model()
     log = SMSLog.objects.create(
         recipient=recipient,

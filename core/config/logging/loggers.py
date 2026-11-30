@@ -27,6 +27,7 @@ CONFIGURED_LOGGERS = [
     "celery.task",
     "performance",
     "perf",
+    "core.requests",
 ]
 
 
@@ -119,6 +120,14 @@ def create_loggers() -> dict[str, dict[str, typing.Any]]:
                 CoreLoggingHandlers.FILE_ERROR.value,
             ],
             "level": LOG_LEVEL_DEBUG,
+            "propagate": False,
+        },
+        "core.requests": {
+            "handlers": [
+                CoreLoggingHandlers.CONSOLE.value,
+                CoreLoggingHandlers.FILE_INFO.value,
+            ],
+            "level": LOG_LEVEL_INFO,
             "propagate": False,
         },
     }

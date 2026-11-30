@@ -75,6 +75,9 @@ def queue_task(
     task_args = task_args or tuple()
     task_kwargs = task_kwargs or {}
 
+    if "queue_name" in kwargs:
+        kwargs["queue"] = kwargs.pop("queue_name")
+
     if isinstance(task, str):
         task = import_task(task)
 

@@ -48,6 +48,14 @@ def log_payment_dispatch(
     Returns:
         str: String representation of the newly created PaymentLog UUID primary key.
     """
+    LOGGER.info(
+        "Persisted Payment dispatch log for tx=%s [status=%s, gateway=%s, amount=%s %s]",
+        transaction_id,
+        status,
+        gateway,
+        amount,
+        currency,
+    )
     PaymentLog = get_payment_log_model()
     log = PaymentLog.objects.create(
         transaction_id=transaction_id,

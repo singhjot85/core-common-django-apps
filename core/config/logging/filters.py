@@ -9,6 +9,8 @@ import logging
 import os
 from enum import Enum
 
+from django.conf import settings
+
 from core.utils.error_handling.content_masking import (
     ContentMaskingUtils,
     get_sensitive_matcher,
@@ -119,7 +121,29 @@ class SensitiveContentFilter(logging.Filter):
     Sanitizes string messages and argument values (including dictionaries
     and lists) using ContentMaskingUtils to prevent secrets and PII from
     leaking into log destinations.
+
+    Bypasses filtering in local development environments (or when
+    DISABLE_SENSITIVE_CONTENT_FILTER is True).
     """
+
+    def is_enabled(self) -> bool:
+        """
+        Check if sensitive content masking should be applied.
+
+        Returns:
+            bool: True if masking should be enforced, False otherwise.
+        """
+        if getattr(settings, "DISABLE_SENSITIVE_CONTENT_FILTER", False):
+            return False
+        if getattr(settings, "DEBUG", False) and not getattr(
+            settings, "ENABLE_SENSITIVE_CONTENT_FILTER", False
+        ):
+            return False
+        if getattr(settings, "DJANGO_ENV", None) == "dev" and not getattr(
+            settings, "ENABLE_SENSITIVE_CONTENT_FILTER", False
+        ):
+            return False
+        return True
 
     def filter(self, record: logging.LogRecord) -> bool:
         """
@@ -134,6 +158,9 @@ class SensitiveContentFilter(logging.Filter):
         Returns:
             bool: Always True to allow record processing to continue.
         """
+        if not self.is_enabled():
+            return True
+
         if record.msg:
             if isinstance(record.msg, str):
                 matcher = get_sensitive_matcher()

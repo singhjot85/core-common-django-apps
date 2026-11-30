@@ -54,6 +54,13 @@ def log_email_dispatch(
     Returns:
         str: String representation of the newly created EmailLog UUID primary key.
     """
+    LOGGER.info(
+        "Persisted Email dispatch log for %s [status=%s, backend=%s, tracking_id=%s]",
+        recipient,
+        status,
+        backend,
+        tracking_id,
+    )
     EmailLog = get_email_log_model()
     log = EmailLog.objects.create(
         recipient=recipient,
