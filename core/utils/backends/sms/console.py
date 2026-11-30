@@ -33,6 +33,7 @@ class ConsoleSMSBackend(BaseSMSBackend):
         print(  # noqa: T201
             f"\n========================================\n"
             f"[SMS to {to}]: {message}\n"
-            f"========================================\n"
+            f"========================================\n",
+            flush=True,
         )
         return True

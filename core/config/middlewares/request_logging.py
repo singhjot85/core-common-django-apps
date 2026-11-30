@@ -72,6 +72,9 @@ class RequestLoggingMiddleware:
         Returns:
             HttpResponse: Outgoing Django HttpResponse.
         """
+        if not getattr(settings, "ENABLE_REQUEST_LOGGING", False):
+            return self.get_response(request)
+
         start_time = time.perf_counter()
         response = None
         try:

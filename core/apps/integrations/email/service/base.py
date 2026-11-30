@@ -149,14 +149,17 @@ class BaseEmailService(abc.ABC):
         finally:
             queue_task(
                 log_email_dispatch,
-                recipient=to,
-                subject=subject,
-                status=status,
-                backend=self.get_backend_name(),
-                message=log_message,
-                traceback=traceback_str,
-                context=context,
-                tracking_id=tracking_id,
+                on_commit=False,
+                task_kwargs={
+                    "recipient": to,
+                    "subject": subject,
+                    "status": status,
+                    "backend": self.get_backend_name(),
+                    "message": log_message,
+                    "traceback": traceback_str,
+                    "context": context,
+                    "tracking_id": tracking_id,
+                },
             )
 
     def get_backend_name(self) -> str:

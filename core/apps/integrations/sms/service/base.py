@@ -106,6 +106,12 @@ class BaseSMSService(abc.ABC):
         log_message = "Failed"
         traceback_str = ""
         tracking_id = str(uuid.uuid4())
+        LOGGER.info(
+            "Dispatching SMS to %s via %s (template=%s)",
+            to,
+            self.get_backend_name(),
+            template or "direct",
+        )
 
         try:
             success = self._send(
@@ -126,13 +132,16 @@ class BaseSMSService(abc.ABC):
             backend_name = self.get_backend_name()
             queue_task(
                 log_sms_dispatch,
-                recipient=to,
-                status=status,
-                backend=backend_name,
-                message=log_message,
-                traceback=traceback_str,
-                context=context,
-                tracking_id=tracking_id,
+                on_commit=False,
+                task_kwargs={
+                    "recipient": to,
+                    "status": status,
+                    "backend": backend_name,
+                    "message": log_message,
+                    "traceback": traceback_str,
+                    "context": context,
+                    "tracking_id": tracking_id,
+                },
             )
 
     def get_backend_name(self) -> str:

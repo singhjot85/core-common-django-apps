@@ -31,10 +31,11 @@ STORAGES = {
 # -----------------------------
 #   Local Request Logging Middleware
 # -----------------------------
-MIDDLEWARE = [
-    "core.config.middlewares.request_logging.RequestLoggingMiddleware",
-    *MIDDLEWARE,
-]
+if ENABLE_REQUEST_LOGGING:
+    MIDDLEWARE = [
+        "core.config.middlewares.request_logging.RequestLoggingMiddleware",
+        *MIDDLEWARE,
+    ]
 
 # Disable sensitive content masking in local development for easier UI/mobile debugging
 DISABLE_SENSITIVE_CONTENT_FILTER = True

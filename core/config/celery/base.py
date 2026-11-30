@@ -7,7 +7,7 @@ NOTE: Never do a dependecy import in this file, or any import that might trigger
 
 from celery import Celery
 from celery.contrib.django.task import DjangoTask
-from celery.signals import task_postrun, task_prerun
+from celery.signals import setup_logging, task_postrun, task_prerun
 from django.db import connection
 
 
@@ -102,6 +102,21 @@ task_prerun.connect(
 
 task_postrun.connect(
     restore_schema_context, sender=None, dispatch_uid="custom_restore_schema_context"
+)
+
+
+def setup_celery_logging(*args, **kwargs):
+    """Delegate Celery worker logging configuration to Django settings.LOGGING."""
+    import logging.config  # noqa: PLC0415
+
+    from django.conf import settings  # noqa: PLC0415
+
+    if settings.configured and hasattr(settings, "LOGGING") and settings.LOGGING:
+        logging.config.dictConfig(settings.LOGGING)
+
+
+setup_logging.connect(
+    setup_celery_logging, sender=None, dispatch_uid="celery_django_logging_setup"
 )
 
 
