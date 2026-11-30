@@ -135,6 +135,10 @@ class TestJWTCookieAuthenticationMiddleware:
 class TestRequestLoggingMiddleware:
     """Test suite for RequestLoggingMiddleware."""
 
+    @pytest.fixture(autouse=True)
+    def setup_request_logging_setting(self, settings):
+        settings.ENABLE_REQUEST_LOGGING = True
+
     def setup_method(self):
         self.factory = RequestFactory()
         self.user = UserFactory(
@@ -143,6 +147,7 @@ class TestRequestLoggingMiddleware:
             is_active=True,
         )
 
+    @override_settings(ENABLE_REQUEST_LOGGING=True)
     @patch("core.config.middlewares.request_logging.REQUEST_LOGGER.info")
     @patch("core.config.middlewares.request_logging.PERF_LOGGER.debug")
     def test_request_logging_middleware_success(self, mock_perf, mock_request_log):
@@ -173,7 +178,9 @@ class TestRequestLoggingMiddleware:
         assert perf_args[2].startswith("/api/v1/customers/")
         assert perf_args[3] == 200
 
-    @override_settings(DISABLE_SENSITIVE_CONTENT_FILTER=False)
+    @override_settings(
+        ENABLE_REQUEST_LOGGING=True, DISABLE_SENSITIVE_CONTENT_FILTER=False
+    )
     @patch("core.config.middlewares.request_logging.REQUEST_LOGGER.info")
     @patch("core.config.middlewares.request_logging.PERF_LOGGER.debug")
     def test_request_logging_middleware_masks_when_filter_enabled(
@@ -195,6 +202,26 @@ class TestRequestLoggingMiddleware:
         mock_request_log.assert_called_once()
         log_msg = mock_request_log.call_args[0][0]
         assert "mysecret" not in log_msg
+
+    @override_settings(ENABLE_REQUEST_LOGGING=False)
+    @patch("core.config.middlewares.request_logging.REQUEST_LOGGER.info")
+    @patch("core.config.middlewares.request_logging.PERF_LOGGER.debug")
+    def test_request_logging_middleware_disabled_via_setting(
+        self, mock_perf, mock_request_log
+    ):
+        """When ENABLE_REQUEST_LOGGING is False, logging is skipped entirely."""
+        request = self.factory.get("/api/v1/customers/")
+        request.user = self.user
+
+        def dummy_view(req):
+            return HttpResponse("OK", status=200)
+
+        middleware = RequestLoggingMiddleware(dummy_view)
+        response = middleware(request)
+
+        assert response.status_code == 200
+        mock_request_log.assert_not_called()
+        mock_perf.assert_not_called()
 
     @patch("core.config.middlewares.request_logging.REQUEST_LOGGER.info")
     @patch("core.config.middlewares.request_logging.PERF_LOGGER.debug")

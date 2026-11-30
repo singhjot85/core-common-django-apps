@@ -124,8 +124,7 @@ def create_loggers() -> dict[str, dict[str, typing.Any]]:
         },
         "core.requests": {
             "handlers": [
-                CoreLoggingHandlers.CONSOLE.value,
-                CoreLoggingHandlers.FILE_INFO.value,
+                CoreLoggingHandlers.FILE_REQUESTS.value,
             ],
             "level": LOG_LEVEL_INFO,
             "propagate": False,

@@ -45,6 +45,7 @@ class CoreLoggingHandlers(Enum):
     FILE_JSON = "file_json"
     FILE_DEPS = "file_dependencies"
     FILE_PERF = "file_performance"
+    FILE_REQUESTS = "file_requests"
     MAIL_ADMIN = "mail_admins"
 
     def path(self) -> typing.Optional[Path]:
@@ -63,6 +64,7 @@ class CoreLoggingHandlers(Enum):
             self.__class__.FILE_ERROR: "errors.log",
             self.__class__.FILE_JSON: "json.log",
             self.__class__.FILE_DEPS: "dependencies.log",
+            self.__class__.FILE_REQUESTS: "requests.log",
         }
         filename = file_name_map.get(self, f"{self.value}.log")
         return LOG_DIR / filename
@@ -76,6 +78,7 @@ class CoreLoggingHandlers(Enum):
         """
         logger_level_map = {
             self.__class__.FILE_INFO.value: LOG_LEVELS[LOG_LEVEL_INFO],
+            self.__class__.FILE_REQUESTS.value: LOG_LEVELS[LOG_LEVEL_INFO],
             self.__class__.FILE_ERROR.value: LOG_LEVELS[LOG_LEVEL_ERROR],
             self.__class__.FILE_PERF.value: LOG_LEVELS[LOG_LEVEL_DEBUG],
         }
@@ -99,7 +102,7 @@ class CoreLoggingHandlers(Enum):
             return [cls.FILE_PERF.value, cls.FILE_ERROR.value]
 
         if logger_name == "core.requests":
-            return [cls.CONSOLE.value, cls.FILE_INFO.value]
+            return [cls.FILE_REQUESTS.value]
 
         if logger_name == "django.utils.autoreload":
             return []

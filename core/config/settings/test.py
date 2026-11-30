@@ -81,6 +81,15 @@ SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 
+# -----------------------------------------
+# REQUEST LOGGING MIDDLEWARE FOR TESTS
+# -----------------------------------------
+ENABLE_REQUEST_LOGGING = True
+MIDDLEWARE = [
+    "core.config.middlewares.request_logging.RequestLoggingMiddleware",
+    *MIDDLEWARE,
+]
+
 # TODO: Not sure about this setting, need to revisit this
 LOGGING = {
     "version": 1,

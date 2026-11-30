@@ -33,6 +33,7 @@ from core.config.logging.formatters import (
 from core.config.logging.handlers import (
     CoreLoggingHandlers,
     create_console_handler,
+    create_file_handler,
     create_handlers,
 )
 from core.utils.checks import is_development, is_production
@@ -207,10 +208,12 @@ class TestLoggingFilters:
         )
         assert noise_filter.filter(third_party_record) is False
 
-    def test_sensitive_content_filter_masks_string_message(self):
+    def test_sensitive_content_filter_masks_string_message(self, settings):
         """
-        SensitiveContentFilter replaces sensitive patterns in record.msg.
+        SensitiveContentFilter replaces sensitive patterns in record.msg when enabled.
         """
+        settings.DISABLE_SENSITIVE_CONTENT_FILTER = False
+        settings.ENABLE_SENSITIVE_CONTENT_FILTER = True
         log_filter = SensitiveContentFilter()
         record = logging.LogRecord(
             name="test",
@@ -227,10 +230,12 @@ class TestLoggingFilters:
         assert "secret" not in record.msg
         assert "*******" in record.msg
 
-    def test_sensitive_content_filter_masks_dict_message(self):
+    def test_sensitive_content_filter_masks_dict_message(self, settings):
         """
-        SensitiveContentFilter sanitizes dictionary keys and values in record.msg.
+        SensitiveContentFilter sanitizes dictionary keys and values in record.msg when enabled.
         """
+        settings.DISABLE_SENSITIVE_CONTENT_FILTER = False
+        settings.ENABLE_SENSITIVE_CONTENT_FILTER = True
         log_filter = SensitiveContentFilter()
         record = logging.LogRecord(
             name="test",
@@ -250,10 +255,12 @@ class TestLoggingFilters:
         assert record.msg["password"] == "********"  # pragma: allowlist secret
         assert record.msg["username"] == "alice"
 
-    def test_sensitive_content_filter_masks_tuple_args(self):
+    def test_sensitive_content_filter_masks_tuple_args(self, settings):
         """
-        SensitiveContentFilter sanitizes string and dict items within record.args tuple.
+        SensitiveContentFilter sanitizes string and dict items within record.args tuple when enabled.
         """
+        settings.DISABLE_SENSITIVE_CONTENT_FILTER = False
+        settings.ENABLE_SENSITIVE_CONTENT_FILTER = True
         log_filter = SensitiveContentFilter()
         record = logging.LogRecord(
             name="test",
@@ -288,6 +295,48 @@ class TestLoggingFilters:
 
         assert log_filter.filter(record) is True
         assert record.msg == "Plain informational message"
+
+    def test_sensitive_content_filter_bypasses_when_disabled_by_settings(
+        self, settings
+    ):
+        """
+        SensitiveContentFilter passes through unmasked when DISABLE_SENSITIVE_CONTENT_FILTER is True.
+        """
+        settings.DISABLE_SENSITIVE_CONTENT_FILTER = True
+        log_filter = SensitiveContentFilter()
+        record = logging.LogRecord(
+            name="test",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg="User with password is secret",
+            args=(),
+            exc_info=None,
+        )
+
+        assert log_filter.filter(record) is True
+        assert record.msg == "User with password is secret"
+
+    def test_sensitive_content_filter_bypasses_in_local_dev(self, settings):
+        """
+        SensitiveContentFilter passes through unmasked when in local dev (DEBUG=True or DJANGO_ENV='dev').
+        """
+        settings.DISABLE_SENSITIVE_CONTENT_FILTER = False
+        settings.DEBUG = True
+        settings.DJANGO_ENV = "dev"
+        log_filter = SensitiveContentFilter()
+        record = logging.LogRecord(
+            name="test",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg="User with password is secret",
+            args=(),
+            exc_info=None,
+        )
+
+        assert log_filter.filter(record) is True
+        assert record.msg == "User with password is secret"
 
 
 class TestLoggingFormatters:
@@ -353,6 +402,10 @@ class TestLoggingHandlers:
         assert isinstance(error_path, Path)
         assert error_path.name == "errors.log"
 
+        requests_path = CoreLoggingHandlers.FILE_REQUESTS.path()
+        assert isinstance(requests_path, Path)
+        assert requests_path.name == "requests.log"
+
     def test_core_logging_handlers_get_for_logger(self):
         """
         Logger handler routing directs performance, framework, and app loggers correctly.
@@ -374,6 +427,9 @@ class TestLoggingHandlers:
         assert CoreLoggingHandlers.FILE_INFO.value in app_handlers
         assert CoreLoggingHandlers.FILE_ERROR.value in app_handlers
 
+        req_handlers = CoreLoggingHandlers.get_for_logger("core.requests")
+        assert req_handlers == [CoreLoggingHandlers.FILE_REQUESTS.value]
+
     def test_create_handlers_contains_all_core_handlers(self):
         """
         create_handlers returns valid dictConfig configurations for all defined handlers.
@@ -394,6 +450,13 @@ class TestLoggingHandlers:
         assert config["class"] == "logging.StreamHandler"
         assert config["formatter"] == LoggingFormatters.COLORED.value
         assert "sensitive" in config["filters"]
+
+    def test_create_file_handler_perf_excludes_sensitive_filter(self):
+        """
+        FILE_PERF handler configuration does not include sensitive masking filter.
+        """
+        config = create_file_handler(CoreLoggingHandlers.FILE_PERF)
+        assert "sensitive" not in config.get("filters", [])
 
 
 class TestLoggingConfigFactory:
