@@ -111,6 +111,7 @@ Repeat for every phase:
    - After that: `git push`
    - Rejected or diverged? Do not force. Run `git fetch`, look at `git log --oneline HEAD..origin/<branch>`, and ask the user. `git pull --ff-only` is fine if it succeeds cleanly.
 8. Report in one line: phase done, commit SHA, what's next.
+9. Before ending any session: `git -C backend/core-common-django-apps status --porcelain` must print nothing, and the host diff must not change the submodule pointer unless the task is a core bump.
 
 ## 5. Commit messages
 
