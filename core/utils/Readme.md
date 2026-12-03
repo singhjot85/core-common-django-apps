@@ -43,7 +43,7 @@ Detailed subpackage implementations and their dedicated documentation:
 ### 1. [`app_settings/`](./app_settings/Readme.md)
 Descriptor-based configuration framework powering app-level `app_settings.py`.
 * **[`BaseSettings`](./app_settings/base.py)**: Abstract container for app settings subclasses.
-* **[`Setting`](./app_settings/types.py)**: Static code configurations, lazy imports (`IMPORT`, `DEFFERED_IMPORT`), model strings (`MODEL_IMPORT`), and primitives.
+* **[`Setting`](./app_settings/types.py)**: Static code configurations, lazy imports (`IMPORT`, `DEFERRED_IMPORT`, `SINGLETON_IMPORT`), model strings (`MODEL_IMPORT`), and primitives.
 * **[`Constance`](./app_settings/types.py)**: Live admin-editable flags backed by `django-constance`.
 * **[`Configuration`](./app_settings/types.py)**: Database-stored versioned JSON settings resolved per interface type.
 

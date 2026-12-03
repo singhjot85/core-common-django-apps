@@ -21,7 +21,7 @@ Domain-independent services in `core` are currently scattered across domain apps
 
 ## 2. Input & Output Contracts (`core/services/`)
 
-Every service defines typed `@dataclass` contracts in `contracts.py` (or `schema.py`) and an abstract `<ServiceName>ServiceLogAdapter` in `adapters.py` (with a default no-op implementation):
+Every service defines typed `@dataclass` contracts in `contracts.py`, an abstract `<ServiceName>ServiceLogAdapter` in `adapters.py` (with a default no-op implementation), and optional provider drivers in `backends/`:
 
 | Service | Package | Input Dataclasses | Output Dataclasses | Log Adapter Template |
 | :--- | :--- | :--- | :--- | :--- |
@@ -49,7 +49,7 @@ Owned in `core/services/otp_lockout/contracts.py`:
 
 - **Reuse & Enhance `core/utils/app_settings`:**
   - Keep `SettingsType.IMPORT` backward compatible (resolves via `import_string` at `__get__`).
-  - Support `SettingsType.DEFERRED_IMPORT` (with `DEFFERED_IMPORT` kept as enum alias for existing spellings): defers importing until `__get__` (safe during `AppRegistryNotReady` startup) and returns the **imported class**.
+  - Replace `SettingsType.DEFFERED_IMPORT` with `SettingsType.DEFERRED_IMPORT` (`"deferred_import"`) — breaking rename, publish in PR notes: defers importing until `__get__` (safe during `AppRegistryNotReady` startup) and returns the **imported class**.
   - Add `SettingsType.SINGLETON_IMPORT`: lazily imports target class at `__get__`, instantiates `cls()` once, and caches the singleton instance keyed by `(raw_value, target)` so `override_settings` in tests never leaks stale instances.
   - Stateless service design: services resolved via `SINGLETON_IMPORT` hold no mutable tenant/request state on `self`; per-call inputs, backends, and adapters are passed cleanly via contracts or constructor/call arguments.
 - **Consolidate Backends (no duplication):**
