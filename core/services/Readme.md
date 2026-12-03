@@ -33,3 +33,4 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 | Service | Path | Input / Output Contracts | Log Adapter Template | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Base** | [`core/services/base.py`](./base.py) | Shared base interfaces | `BaseServiceLogAdapter` | Active |
+| **OCR** | [`core/services/ocr/`](./ocr/) | `OCRInput`, `OCRResult`, `DocumentData` | `OCRServiceLogAdapter` | Active |

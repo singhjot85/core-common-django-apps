@@ -1,9 +1,21 @@
 """
-Data structures and dataclasses for Document OCR extraction.
+Data contracts for Document OCR extraction.
 """
 
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+
+@dataclass
+class OCRInput:
+    """Input contract for document OCR processing."""
+
+    pdf_bytes: bytes
+    doc_type: str | None = None
+    mask_pii: bool = False
+    dpi: int = 300
+    lang: str = "eng+hin"
+    min_chars: int = 50
 
 
 @dataclass
@@ -102,7 +114,7 @@ class OCRResult:
 
     def to_dict(self) -> dict[str, Any]:
         """
-        Convert OCRResult to a clean API dictionary.
+        Convert OCRResult to a clean dictionary.
 
         Returns:
             dict[str, Any]: Formatted result dictionary.

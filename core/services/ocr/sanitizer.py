@@ -5,7 +5,7 @@ Sanitization, PII masking, and string cleaning utilities for Document OCR.
 import re
 from typing import Any
 
-from .schema import OCRResult
+from .contracts import OCRResult
 
 
 def clean_text(text: str) -> str:
@@ -81,29 +81,31 @@ def mask_tail(value: str | None, keep: int = 4) -> str | None:
     return "X" * (len(val) - keep) + val[-keep:]
 
 
-def sanitize_result(result: dict[str, Any] | OCRResult) -> dict[str, Any]:
+def sanitize_result(result: dict[str, Any] | OCRResult) -> OCRResult:
     """
-    Sanitize and enforce structural contract on raw OCR extraction output using OCRResult dataclass.
+    Sanitize and enforce structural contract on raw OCR extraction output.
 
     Args:
         result (dict[str, Any] | OCRResult): Raw or parsed OCR output.
 
     Returns:
-        dict[str, Any]: Structured dictionary conforming to API contract.
+        OCRResult: Standardized dataclass result.
     """
     if isinstance(result, OCRResult):
-        return result.to_dict()
+        raw = result.to_dict()
+    else:
+        raw = result
 
-    if "error_code" in result or result.get("status") == "error":
+    if "error_code" in raw or raw.get("status") == "error":
         return OCRResult(
             status="error",
-            document_type=result.get("document_type", "unknown"),
+            document_type=raw.get("document_type", "unknown"),
             confidence=0.0,
-            error_code=result.get("error_code", "unknown_error"),
+            error_code=raw.get("error_code", "unknown_error"),
             data={},
-        ).to_dict()
+        )
 
-    raw_data = result.get("data", {})
+    raw_data = raw.get("data", {})
     sanitized_data: dict[str, Any] = {}
 
     for key, value in raw_data.items():
@@ -130,12 +132,12 @@ def sanitize_result(result: dict[str, Any] | OCRResult) -> dict[str, Any]:
                 if v not in (None, "")
             }
 
-    confidence = float(result.get("confidence", 0.0))
-    doc_type = result.get("document_type", "unknown")
+    confidence = float(raw.get("confidence", 0.0))
+    doc_type = raw.get("document_type", "unknown")
 
     return OCRResult(
         status="ok",
         document_type=doc_type,
         confidence=confidence,
         data=sanitized_data,
-    ).to_dict()
+    )

@@ -1,5 +1,5 @@
 """
-Custom exception types for the Document OCR engine.
+Custom exception types for the Document OCR service.
 """
 
 

@@ -98,7 +98,7 @@ Clients upload file binaries directly to cloud object storage, bypassing the Dja
 
 ## Document OCR Processing & Celery Beat Cron
 
-The `core.apps.crm.services.ocr` package provides heuristic and OCR extraction for Indian identification documents:
+The `core.services.ocr` service package provides heuristic and OCR extraction for Indian identification documents:
 - Supported document types: Aadhaar (`AADHAAR`), Driving License (`DRIVING_LICENSE`), Registration Certificate (`REGISTRATION_CERTIFICATE`), Pollution Under Control (`PUC`), and Vehicle Insurance (`INSURANCE`).
 - Text extraction pipeline: First attempts digital text extraction with PyMuPDF; if insufficient (scanned image or raster PDF), falls back to 300 DPI rendering and Tesseract OCR.
 - Verification and PII masking: Candidate numbers are validated against checksums (e.g. Verhoeff for Aadhaar) and sanitized (`XXXXXXXX<last4>`).

@@ -15,7 +15,7 @@ def extract_text(
     pdf_bytes: bytes,
     dpi: int = 300,
     lang: str = "eng+hin",
-    min_chars: int | None = None,
+    min_chars: int = 50,
 ) -> str:
     """
     Extract text content from a PDF document.
@@ -27,7 +27,7 @@ def extract_text(
         pdf_bytes (bytes): Binary PDF content.
         dpi (int): Resolution to render PDF pages when running optical character recognition.
         lang (str): Tesseract language codes separated by '+'.
-        min_chars (int, optional): Minimum characters in direct text to skip OCR. Defaults to CRM app_settings.
+        min_chars (int): Minimum characters in direct text layer to skip OCR. Defaults to 50.
 
     Returns:
         str: Consolidated extracted text across all document pages.
@@ -37,14 +37,6 @@ def extract_text(
         OCRExtractionError: If extraction dependencies fail during execution.
     """
     validate_pdf(pdf_bytes)
-
-    if min_chars is None:
-        try:
-            from core.apps.crm import app_settings  # noqa: PLC0415
-
-            min_chars = app_settings.ocr_native_text_min_chars
-        except Exception:
-            min_chars = 50
 
     try:
         import pymupdf  # noqa: PLC0415
@@ -77,7 +69,6 @@ def extract_text(
     try:
         for page in doc:
             direct_text = page.get_text().strip()
-            # If native text layer contains sufficient characters, prefer it over OCR
             if len(direct_text) >= min_chars:
                 LOGGER.debug(
                     "Native text layer on page %s has %d chars (threshold: %d); using direct text.",
@@ -88,7 +79,6 @@ def extract_text(
                 texts.append(direct_text)
                 continue
 
-            # Scanned page fallback to Tesseract OCR
             if pytesseract and Image:
                 try:
                     pix = page.get_pixmap(matrix=mat, alpha=False)

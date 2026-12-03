@@ -1,7 +1,7 @@
 import typing
 
 from core.utils.app_settings import BaseSettings
-from core.utils.app_settings.types import Constance
+from core.utils.app_settings.types import Constance, Settings, SettingsType
 
 
 class CRMSettings(BaseSettings):
@@ -10,6 +10,12 @@ class CRMSettings(BaseSettings):
     """
 
     SETTINGS_KEY = "CORE_CRM_SETTINGS"
+
+    OCR_SERVICE = Settings(
+        default="core.services.ocr.OCRService",
+        data_type=SettingsType.SINGLETON_IMPORT.value,
+        help_text="Document OCR extraction service singleton or dotted class path.",
+    )
 
     MAX_DOCUMENT_UPLOAD_SIZE = Constance(
         default=10 * 1024 * 1024,  # 10 MB

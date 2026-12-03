@@ -1,5 +1,5 @@
 """
-Validation and normalization helpers for the Document OCR engine.
+Validation and normalization helpers for the Document OCR service.
 """
 
 import logging
@@ -111,7 +111,7 @@ def find_vehicle_no(text: str) -> str | None:
         text (str): Arbitrary text block.
 
     Returns:
-        str | None: Formatted registration string (e.g., 'DL 01 AB 1234') or None.
+        str | None: Formatted registration string (e.g., 'DL01AB1234') or None.
     """
     match = _VEHICLE_RE.search(text)
     if match:
