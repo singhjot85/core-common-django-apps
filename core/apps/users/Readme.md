@@ -60,7 +60,7 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 
 - **`SIGNUP_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for new user registration (default: `"core.apps.users.api.serializers.PasswordSignupSerializer"`).
 - **`USER_DETAILS_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for user profile retrieval and updates (default: `"core.apps.users.api.serializers.UserDetailsSerializer"`).
-- **`SMS_BACKEND`** (`SettingsType.IMPORT`): Adapter class responsible for SMS dispatch (default: `"core.utils.backends.sms.console.ConsoleSMSBackend"`).
+- **`SMS_BACKEND`** (`SettingsType.IMPORT`): Adapter class responsible for SMS dispatch (default: `"core.services.sms.backends.console.ConsoleSMSBackend"`).
 - **`USERNAME_GENERATOR`** (`SettingsType.IMPORT`): Strategy callable for generating unique usernames when omitted during signup (default: `"core.utils.generators.username.generate_unique_username"` backed by `core.utils.generators.UsernameGenerator`).
 - **`SYSTEM_USER_USERNAME`** (`str`, default: `"system"`): Username used for the internal audit system user provisioned via `post_migrate`.
 - **`LOCKOUT_TOKEN_TIMEOUT`** (`int`, default: `86400`): Cache validity timeout (in seconds) for account lockout unlock tokens.
@@ -79,18 +79,14 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 
 ## 4. Service Architecture & Template Patterns
 
-- **OTP Services (`services/otp/`)**:
-  - `BaseOTPService`: Abstract template method base class standardizing user existence checks, cryptographic code generation, HMAC-SHA256 hashing, TTL caching, lockout protection, and delivery audit logging to `OTPLog`.
-  - `PhoneOTPService`: SMS delivery hook delegating to configured `SMS_BACKEND`.
-  - `EmailOTPService`: Email delivery hook invoking Django `send_mail`.
-  - `OTPServiceFactory`: Channel registry (`phone`, `email`) and dynamic strategy dispatcher.
+- **OTP & Lockout Services (`core.services.otp`, `core.services.otp_lockout`)**:
+  - `OTPService`: Unified channel-switching OTP service delegating `"email"` to `get_email_service()` and `"phone"` / `"sms"` to `get_sms_service()`, with HMAC-SHA256 cache storage and attempt throttling.
+  - `OTPLockoutService`: Cache-backed attempt tracking, lockout flags, and one-time unlock tokens configured via caller-supplied `LockoutTargetSpec` in `core/apps/users/utils.py`.
+  - `UsersOTPServiceLogAdapter` & `UsersOTPLockoutLogAdapter` (`core/apps/users/adapters.py`): Concrete log adapters queueing `create_otp_log_task` and `send_account_unlock_email_task`.
 - **Social Services (`services/social/`)**:
   - `BaseSocialAuthService`: Abstract template method base class orchestrating IDP token verification, claims normalization, `SocialAccount` association, and auto-provisioning with unusable passwords.
   - `GoogleAuthService`: Google OAuth2 / OIDC token verification via standard library `http.client`.
   - `SocialAuthServiceFactory`: Provider registry (`google`) and strategy dispatcher.
-- **SMS Backends (`core/utils/backends/sms/`)**:
-  - `BaseSMSBackend`: Cross-app abstract base class declaring `@abc.abstractmethod def send_sms(to, message)`.
-  - `ConsoleSMSBackend`: Development backend logging SMS payloads to standard logging output.
 
 ---
 

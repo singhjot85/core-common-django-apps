@@ -23,7 +23,7 @@ Your project keeps ownership of its settings, its migrations and any model overr
 | [`invoices`](core/apps/invoices/Readme.md) | tenant | billing organizations, parties, invoices, items, fees |
 | [`integrations`](core/apps/integrations/Readme.md) | tenant | provider credentials; email, SMS and payment adapters |
 
-Shared building blocks live in `core/libraries/` (seeder, and others as they move in) and `core/utils/` (base models, soft delete, versioning, error handling, routers, `queue_task`).
+Shared building blocks live in [`core/services/`](core/services/Readme.md) (domain-agnostic services: OCR, Email, SMS, Payments, OTP, OTP Lockout), `core/libraries/` (seeder, and others as they move in) and `core/utils/` (base models, soft delete, versioning, error handling, routers, `queue_task`).
 
 ## Tech stack
 
@@ -51,6 +51,7 @@ Single-tenant projects can opt out of tenancy with the override in `core/config/
 ```
 core/
   apps/         swappable domain apps (tenants, users, configurations, crm, invoices, integrations)
+  services/     domain-agnostic services with contracts, log adapters, and backends
   libraries/    reusable libraries (seeder today; more moving in)
   utils/        cross-cutting helpers (models, error handling, routers, tasks)
   config/       base settings, Celery and logging config
