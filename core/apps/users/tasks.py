@@ -4,11 +4,13 @@ from contextlib import nullcontext
 from celery import shared_task
 from django.conf import settings
 from django.core.cache import cache
-from django.core.mail import send_mail
 
-from core.apps.users import get_otp_log_model, get_user_model
+from core.apps.users import app_settings, get_otp_log_model, get_user_model
+from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
-from core.apps.users.services.otp.factory import OTPServiceFactory
+from core.apps.users.utils import OTP_NAMESPACE, check_user_exists_for_otp
+from core.services import get_email_service, get_otp_service
+from core.services.otp import OTPService
 
 LOGGER = logging.getLogger(__name__)
 
@@ -25,18 +27,33 @@ def send_otp_task(
     """
     Asynchronous worker task to generate and dispatch OTP codes to phone or email.
     """
-    LOGGER.info(f"Executing send_otp_task for {identifier} via {channel} ({purpose})")
+    LOGGER.info(
+        "Executing send_otp_task for %s via %s (%s)", identifier, channel, purpose
+    )
 
     try:
-        cache_key = OTPServiceFactory.cache_lock_key(identifier)
+        cache_key = OTPService.cache_lock_key(identifier, namespace=OTP_NAMESPACE)
         # TODO: Implement custom LocalMemCache backend for tests, and then avoid this nullcontext(...)
         lock = cache.lock(cache_key) if hasattr(cache, "lock") else nullcontext()
         with lock:
-            OTPServiceFactory.send_otp(
-                identifier=identifier, channel=channel, purpose=purpose
+            otp_service = get_otp_service()
+            otp_service.send_otp(
+                otp_service.SEND_INPUT_CONTRACT(
+                    identifier=identifier,
+                    channel=channel,
+                    purpose=purpose,
+                    namespace=OTP_NAMESPACE,
+                    length=app_settings.OTP_LENGTH,
+                    expiry_seconds=app_settings.OTP_EXPIRY_SECONDS,
+                    max_attempts=app_settings.OTP_MAX_ATTEMPTS,
+                ),
+                existence_checker=check_user_exists_for_otp,
+                sms_backend_class=app_settings.SMS_BACKEND,
+                default_from_email=getattr(settings, "DEFAULT_FROM_EMAIL", ""),
+                log_adapter=UsersOTPServiceLogAdapter(),
             )
     except Exception as exc:
-        LOGGER.error(f"Error in send_otp_task for {identifier}: {exc}", exc_info=exc)
+        LOGGER.error("Error in send_otp_task for %s: %s", identifier, exc, exc_info=exc)
         raise self.retry(exc=exc) from exc
 
     return f"OTP sent successfully to {identifier} via {channel} ({purpose})"
@@ -57,9 +74,11 @@ def create_otp_log_task(
     Asynchronous worker task to create an OTP log entry in the database.
     """
     target = recipient or identifier
-    LOGGER.info(f"Executing create_otp_log_task for {target} via {channel} ({purpose})")
+    LOGGER.info(
+        "Executing create_otp_log_task for %s via %s (%s)", target, channel, purpose
+    )
     try:
-        cache_key = OTPServiceFactory.cache_lock_key(target)
+        cache_key = OTPService.cache_lock_key(target, namespace=OTP_NAMESPACE)
         # TODO: Implement custom LocalMemCache backend for tests, and then avoid this nullcontext(...)
         lock = cache.lock(cache_key) if hasattr(cache, "lock") else nullcontext()
         with lock:
@@ -72,7 +91,9 @@ def create_otp_log_task(
                 traceback=traceback,
             )
     except Exception as exc:
-        LOGGER.error(f"Error in create_otp_log_task for {target}: {exc}", exc_info=exc)
+        LOGGER.error(
+            "Error in create_otp_log_task for %s: %s", target, exc, exc_info=exc
+        )
         raise self.retry(exc=exc) from exc
 
     return f"OTP log created successfully for {target} via {channel} ({purpose})"
@@ -86,15 +107,19 @@ def send_account_unlock_email_task(
     recipient_email: str = None,
 ):
     """
-    Asynchronous task to dispatch an account unlock link email to the locked-out user.
+    Asynchronous task to dispatch an account unlock link email via ``core.services.email``.
     """
-    LOGGER.info(f"Executing send_account_unlock_email_task for user {user_id}")
+    LOGGER.info("Executing send_account_unlock_email_task for user %s", user_id)
     try:
-        User = get_user_model()
-        user = User.objects.filter(pk=user_id).first()
-        email = recipient_email or (user.email if user else None)
+        email = recipient_email
         if not email:
-            LOGGER.warning(f"No email available to send unlock link for user {user_id}")
+            User = get_user_model()
+            user = User.objects.filter(pk=user_id).first()
+            email = user.email if user else None
+        if not email:
+            LOGGER.warning(
+                "No email available to send unlock link for user %s", user_id
+            )
             return "No recipient email available"
 
         frontend_url = getattr(settings, "FRONTEND_URL", "").rstrip("/")
@@ -107,16 +132,22 @@ def send_account_unlock_email_task(
             f"{unlock_url}\n\n"
             f"This link is valid for 24 hours. If you did not make these attempts, please contact support.\n"
         )
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@core.internal"),
-            recipient_list=[email],
-            fail_silently=False,
+        email_service = get_email_service()
+        output = email_service.send(
+            email_service.INPUT_CONTRACT(
+                to=email,
+                subject=subject,
+                plain_body=message,
+                from_email=getattr(
+                    settings, "DEFAULT_FROM_EMAIL", "noreply@core.internal"
+                ),
+            ),
         )
+        if not output.success:
+            raise RuntimeError(output.message or "Failed to dispatch unlock email")
         return f"Unlock email sent to {email}"
     except Exception as exc:
         LOGGER.error(
-            f"Failed to send unlock email for user {user_id}: {exc}", exc_info=exc
+            "Failed to send unlock email for user %s: %s", user_id, exc, exc_info=exc
         )
         raise self.retry(exc=exc) from exc

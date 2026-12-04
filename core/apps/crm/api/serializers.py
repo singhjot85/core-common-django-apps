@@ -25,7 +25,7 @@ from core.apps.crm import (
     get_customer_preference_type_model,
 )
 from core.apps.crm.constants import IdentityStatusChoices
-from core.apps.crm.services.ocr.validators import validate_pdf
+from core.services.ocr import validate_pdf
 from core.utils.serializers import (
     DynamicReadOnlyModelSerializer,
     ReadOnlyModelSerializer,

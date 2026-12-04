@@ -12,13 +12,11 @@ from typing import Any
 from celery import shared_task
 from django.utils import timezone
 
-from core.apps.crm import get_customer_identification_model
+from core.apps.crm import app_settings, get_customer_identification_model
+from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices
-from core.apps.crm.services.ocr import (
-    InvalidDocumentError,
-    OCRExtractionError,
-    process_document,
-)
+from core.services import get_ocr_service
+from core.services.ocr import InvalidDocumentError, OCRExtractionError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -53,21 +51,30 @@ def process_identification_record(identification) -> bool:
         with identification.document.open("rb") as doc_file:
             pdf_bytes = doc_file.read()
 
-        result = process_document(pdf_bytes, doc_type=identification.type)
+        ocr_service = get_ocr_service()
+        result = ocr_service.process(
+            ocr_service.INPUT_CONTRACT(
+                pdf_bytes=pdf_bytes,
+                doc_type=identification.type,
+                min_chars=app_settings.ocr_native_text_min_chars,
+            ),
+            log_adapter=CRMOCRServiceLogAdapter(),
+            identification_id=identification.pk,
+        )
 
-        if result.get("error_code") or not result.get("data"):
-            details = {"error": result.get("error_code", "no_data_extracted")}
+        if result.error_code or not result.data:
+            details = {"error": result.error_code or "no_data_extracted"}
         else:
             status_value = IdentityStatusChoices.VERIFIED.value
             is_verified = True
             verified_on = timezone.now().date()
-            details = result.get("data", {})
+            details = result.data
             update_fields.append("verified_on")
             LOGGER.info(
                 "Successfully verified identification %s (type=%s, confidence=%s)",
                 identification.pk,
                 identification.type,
-                result.get("confidence"),
+                result.confidence,
             )
     except (InvalidDocumentError, OCRExtractionError) as exc:
         LOGGER.warning(

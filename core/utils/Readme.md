@@ -32,7 +32,6 @@ Find the right utility by what you want to accomplish:
 | **String case conversion** | [`camel_to_snake_case()`](./strings.py#L4-L26) | `from core.utils.strings import camel_to_snake_case` |
 | **Runtime dynamic choices/enums** | [`LazyDynamicChoiceTypes`](./lazy_objects.py#L51-L89), [`TupleEnum`](./lazy_objects.py#L37-L49) | `from core.utils.lazy_objects import LazyDynamicChoiceTypes, TupleEnum` |
 | **Graph traversal & DAG resolution** | [`DirectedGraph`](./datatypes/graph.py#L64-L125), [`InstanceDAGBuilder`](./datatypes/implementations.py#L18-L122) | `from core.utils.datatypes import BaseDAGBuilder, InstanceDAGBuilder` |
-| **SMS backend adapter (console/test)** | [`ConsoleSMSBackend`](./backends/sms/console.py#L8-L31) | `from core.utils.backends.sms import BaseSMSBackend, ConsoleSMSBackend` |
 
 ---
 
@@ -43,16 +42,11 @@ Detailed subpackage implementations and their dedicated documentation:
 ### 1. [`app_settings/`](./app_settings/Readme.md)
 Descriptor-based configuration framework powering app-level `app_settings.py`.
 * **[`BaseSettings`](./app_settings/base.py)**: Abstract container for app settings subclasses.
-* **[`Setting`](./app_settings/types.py)**: Static code configurations, lazy imports (`IMPORT`, `DEFFERED_IMPORT`), model strings (`MODEL_IMPORT`), and primitives.
+* **[`Setting`](./app_settings/types.py)**: Static code configurations, lazy imports (`IMPORT`, `DEFERRED_IMPORT`, `SINGLETON_IMPORT`), model strings (`MODEL_IMPORT`), and primitives.
 * **[`Constance`](./app_settings/types.py)**: Live admin-editable flags backed by `django-constance`.
 * **[`Configuration`](./app_settings/types.py)**: Database-stored versioned JSON settings resolved per interface type.
 
-### 2. [`backends/`](./backends/)
-Pluggable infrastructure delivery adapters.
-* **[`sms/base.py`](./backends/sms/base.py)**: [`BaseSMSBackend`](./backends/sms/base.py#L4-L24) abstract contract (`send_sms(to, message)`).
-* **[`sms/console.py`](./backends/sms/console.py)**: [`ConsoleSMSBackend`](./backends/sms/console.py#L8-L31) implementation for dev/test output to console and logs.
-
-### 3. [`datatypes/`](./datatypes/Readme.md)
+### 2. [`datatypes/`](./datatypes/Readme.md)
 Custom data structures, graph traversals, and dependency resolution builders.
 * **[`graph.py`](./datatypes/graph.py)**: [`Graph`](./datatypes/graph.py) and [`DirectedGraph`](./datatypes/graph.py) with in-degree calculation, Kahn's algorithm BFS topological sort, and cycle detection.
 * **[`queue.py`](./datatypes/queue.py)**: Pointer-based [`Queue`](./datatypes/queue.py) with `peep()`, `clean_queue()`, `enqueue()`, and `dequeue()`.

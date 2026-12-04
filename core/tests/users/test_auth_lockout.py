@@ -20,10 +20,17 @@ from core.apps.users.api.views import (
     get_jwt_tokens_for_user,
 )
 from core.apps.users.factories import UserFactory
-from core.apps.users.services.auth_lockout import AuthLockoutService
+from core.apps.users.utils import (
+    LOCKOUT_NAMESPACE,
+    is_user_locked,
+    record_user_failed_attempt,
+    unlock_user_account,
+)
 from core.config.middlewares.jwt_cookie_auth import (
     JWTCookieAuthenticationMiddleware,
 )
+from core.services.otp import OTPVerifyOutput
+from core.services.otp_lockout import OTPLockoutService
 
 User = get_user_model()
 
@@ -76,26 +83,26 @@ class TestJWTJitterAndCookies:
 class TestAuthLockoutService:
     def test_record_failed_attempts_decrements_remaining(self):
         identifier = "user@tenant.io"
-        remaining, is_locked = AuthLockoutService.record_failed_attempt(identifier)
+        remaining, is_locked = record_user_failed_attempt(identifier)
         assert remaining == 4
         assert is_locked is False
 
-        remaining, is_locked = AuthLockoutService.record_failed_attempt(identifier)
+        remaining, is_locked = record_user_failed_attempt(identifier)
         assert remaining == 3
         assert is_locked is False
 
-    @patch("core.apps.users.services.auth_lockout.queue_task")
+    @patch("core.apps.users.adapters.queue_task")
     def test_lockout_on_exhausting_attempts(self, mock_queue_task):
         identifier = "target_user"
         for _ in range(4):
-            remaining, is_locked = AuthLockoutService.record_failed_attempt(identifier)
+            remaining, is_locked = record_user_failed_attempt(identifier)
             assert is_locked is False
 
         # 5th attempt triggers lockout
-        remaining, is_locked = AuthLockoutService.record_failed_attempt(identifier)
+        remaining, is_locked = record_user_failed_attempt(identifier)
         assert remaining == 0
         assert is_locked is True
-        assert AuthLockoutService.is_locked(identifier) is True
+        assert is_user_locked(identifier) is True
 
     @pytest.mark.django_db
     def test_verify_and_unlock_account_reactivates_user(self):
@@ -107,10 +114,12 @@ class TestAuthLockoutService:
         )
         token = "valid-unlock-token-xyz"
         cache.set(
-            AuthLockoutService._unlock_token_key(token), str(user.pk), timeout=3600
+            OTPLockoutService._unlock_token_key(token, namespace=LOCKOUT_NAMESPACE),
+            str(user.pk),
+            timeout=3600,
         )
 
-        success, msg = AuthLockoutService.verify_and_unlock_account(token)
+        success, msg = unlock_user_account(token)
         assert success is True
         assert "unlocked" in msg.lower()
 
@@ -118,7 +127,7 @@ class TestAuthLockoutService:
         assert user.is_active is True
 
     def test_verify_and_unlock_invalid_or_expired_token(self):
-        success, msg = AuthLockoutService.verify_and_unlock_account("invalid-token")
+        success, msg = unlock_user_account("invalid-token")
         assert success is False
         assert "invalid" in msg.lower() or "expired" in msg.lower()
 
@@ -170,11 +179,15 @@ class TestZeroEnumerationAuthentication:
         assert res.data["remaining_attempts"] == 0
         assert res.data["is_locked"] is True
 
-    @patch("core.apps.users.api.serializers.base.OTPServiceFactory.verify_otp")
+    @patch("core.apps.users.api.serializers.base.get_otp_service")
     def test_otp_verify_invalid_code_returns_generic_error_and_remaining(
-        self, mock_verify
+        self, mock_get_otp_service
     ):
-        mock_verify.return_value = (False, "Code is invalid")
+        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+            valid=False,
+            identifier="+12025550123",
+            message="Code is invalid",
+        )
 
         view = SMSOTPAuthViewSet.as_view({"post": "login"})
         request = self.factory.post(
@@ -188,8 +201,15 @@ class TestZeroEnumerationAuthentication:
         response = view(request)
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Attempts left: 4" in str(response.data["otp_code"])
-        assert cache.get(AuthLockoutService._attempts_key("+12025550123")) == 1
-        assert AuthLockoutService.is_locked("+12025550123") is False
+        assert (
+            cache.get(
+                OTPLockoutService._attempts_key(
+                    "+12025550123", namespace=LOCKOUT_NAMESPACE
+                )
+            )
+            == 1
+        )
+        assert is_user_locked("+12025550123") is False
 
     def test_account_unlock_api_view_endpoint(self):
         view = AccountUnlockView.as_view()

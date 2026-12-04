@@ -149,35 +149,50 @@ class Constance(BaseDescriptor):
 
 class SettingsType(Enum):
     """
-    Differnt types of settings, django settings are classified into multiple types.
-    - Import (Settings can be available at time of __get__).
-    - Deffered Import (Setting should be available during descriptor __init__ time).
+    Classification of static import and model reference setting descriptors.
+
+    Members:
+        IMPORT: Dotted path imported lazily on attribute access, returning the class/callable.
+        DEFERRED_IMPORT: Dotted path validated syntactically at startup and imported on access, returning the class/callable.
+        SINGLETON_IMPORT: Dotted path imported lazily on access, returning a cached singleton instance.
+        MODEL_IMPORT: Django ``app_label.ModelName`` string resolved via ``apps.get_model``.
     """
 
     IMPORT = "import"
-    DEFFERED_IMPORT = "deffered_import"
+    DEFERRED_IMPORT = "deferred_import"
+    SINGLETON_IMPORT = "singleton_import"
     MODEL_IMPORT = "model_import"
 
 
 class Settings(BaseDescriptor):
     """
-    Settings are raw django settings, these are not stored in any database
-    they come statically from code,
-    Settings that should be set as ``Settings``:
-    - Settings that should not change after code is shipped.
-    - Settings that cannot be changed without code change.
+    Static code-level settings resolved from Django settings or defaults.
 
-    Ex: Choices, Model, Serializer Class imports, or just a normal True/False flag.
+    Supports primitive flags, lazily imported classes/callables (``IMPORT``,
+    ``DEFERRED_IMPORT``), lazily instantiated singletons (``SINGLETON_IMPORT``),
+    and swappable Django model references (``MODEL_IMPORT``).
     """
+
+    def __init__(
+        self,
+        default: typing.Any,
+        data_type: typing.Union[type, list[type], str],
+        help_text: str = "",
+    ):
+        """
+        Initialize setting descriptor and per-class singleton cache.
+        """
+        self._singleton_instances: dict[typing.Any, typing.Any] = {}
+        super().__init__(default=default, data_type=data_type, help_text=help_text)
 
     def validate(self, value=None):
         """
-        Validate and check if setting or import is valid.
+        Validate setting value or dotted import path.
         """
         if value is None:
             value = self.default
 
-        # If value is already resolved into a class/callable/model/primitive, it is valid
+        # If value is already resolved into a class/callable/model/object, validate primitives only
         if not isinstance(value, str):
             if isinstance(self.data_type, (type, tuple)):
                 from core.exceptions import InvalidTypeError  # noqa: PLC0415
@@ -197,19 +212,14 @@ class Settings(BaseDescriptor):
 
         if self.data_type in (
             SettingsType.IMPORT.value,
-            SettingsType.DEFFERED_IMPORT.value,
+            SettingsType.DEFERRED_IMPORT.value,
+            SettingsType.SINGLETON_IMPORT.value,
         ):
-            if self.data_type == SettingsType.DEFFERED_IMPORT.value:
-                try:
-                    import_string(value)
-                except Exception as e:
-                    # During app population, importing models can trigger AppRegistryNotReady.
-                    # This is expected before apps.ready is True, so do not fail initialization.
-                    if "AppRegistryNotReady" in type(e).__name__:
-                        return
-                    raise AppSettingException(
-                        str(e), getattr(self, "app_settings_key", None)
-                    ) from e
+            if not value.strip() or "." not in value:
+                raise AppSettingException(
+                    f"Invalid dotted import path: {value!r}",
+                    getattr(self, "app_settings_key", None),
+                )
             return
 
         if isinstance(self.data_type, (type, tuple)):
@@ -226,18 +236,28 @@ class Settings(BaseDescriptor):
 
     def resolve(self, raw_value):
         """
-        Resolve the import value and import the corresponding class
+        Resolve setting value into a model class, imported class, or singleton instance.
         """
         if self.data_type == SettingsType.MODEL_IMPORT.value:
             return apps.get_model(raw_value, require_ready=True)
 
         if self.data_type in (
             SettingsType.IMPORT.value,
-            SettingsType.DEFFERED_IMPORT.value,
+            SettingsType.DEFERRED_IMPORT.value,
         ):
             if isinstance(raw_value, str):
                 return import_string(raw_value)
             return raw_value
+
+        if self.data_type == SettingsType.SINGLETON_IMPORT.value:
+            target = (
+                import_string(raw_value) if isinstance(raw_value, str) else raw_value
+            )
+            if isinstance(target, type):
+                if target not in self._singleton_instances:
+                    self._singleton_instances[target] = target()
+                return self._singleton_instances[target]
+            return target
 
         return raw_value
 

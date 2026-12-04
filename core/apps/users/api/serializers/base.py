@@ -18,10 +18,15 @@ from rest_framework import serializers
 
 from core.apps.crm import get_customer_model
 from core.apps.users import app_settings, get_user_model
+from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
-from core.apps.users.services.auth_lockout import AuthLockoutService
-from core.apps.users.services.otp import OTPServiceFactory
 from core.apps.users.tasks import send_otp_task
+from core.apps.users.utils import (
+    OTP_NAMESPACE,
+    is_user_locked,
+    record_user_failed_attempt,
+)
+from core.services import get_otp_service
 from core.utils.tasks import queue_task
 
 Customer = get_customer_model()
@@ -320,17 +325,26 @@ class BaseOTPVerificationSerializer(serializers.Serializer):
             if phone and phone.is_valid():
                 identifier = phone.as_e164
 
-        if AuthLockoutService.is_locked(identifier):
+        if is_user_locked(identifier):
             raise serializers.ValidationError(self._ACCOUNT_LOCKED_MSG)
 
-        is_valid, otp_msg = OTPServiceFactory.verify_otp(
-            identifier=identifier, code=code
+        otp_service = get_otp_service()
+        verify_out = otp_service.verify_otp(
+            otp_service.VERIFY_INPUT_CONTRACT(
+                identifier=identifier,
+                code=code,
+                namespace=OTP_NAMESPACE,
+                expiry_seconds=app_settings.OTP_EXPIRY_SECONDS,
+                max_attempts=app_settings.OTP_MAX_ATTEMPTS,
+            ),
+            log_adapter=UsersOTPServiceLogAdapter(),
         )
+        is_valid, otp_msg = verify_out.valid, verify_out.message
 
         usr_msg = ""
         if not is_valid:
             LOGGER.warning(f"OTP verification failed for {identifier}: {otp_msg}")
-            remaining, is_locked = AuthLockoutService.record_failed_attempt(identifier)
+            remaining, is_locked = record_user_failed_attempt(identifier)
             usr_msg = self._INCORRECT_OTP_MSG.format(attempts=remaining)
             if is_locked:
                 usr_msg = self._ACCOUNT_LOCKED_MSG
