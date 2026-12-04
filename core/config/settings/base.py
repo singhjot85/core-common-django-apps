@@ -317,7 +317,7 @@ SPECTACULAR_SETTINGS = {
 #  django-mail TODO: Work on email backends
 # ------------------
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "")
-EMAIL_BACKEND = "core.utils.backends.email.console.CoreConsoleEmailBackend"
+EMAIL_BACKEND = "core.services.email.backends.console.CoreConsoleEmailBackend"
 
 DEFAULT_FROM_PHONE_NUMBER = os.getenv("DEFAULT_FROM_PHONE", "")
 

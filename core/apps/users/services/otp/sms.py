@@ -8,7 +8,7 @@ from core.apps.users.constants import OTPChannelChoices
 from core.apps.users.services.otp.base import BaseOTPService
 
 if typing.TYPE_CHECKING:
-    from core.utils.backends.sms import BaseSMSBackend
+    from core.services.sms.backends import BaseSMSBackend
 
 LOGGER = logging.getLogger(__name__)
 User = get_user_model()

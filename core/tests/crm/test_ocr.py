@@ -2,7 +2,7 @@
 Workflow and integration tests for CRM OCR processing, app_settings, and Celery Beat cron tasks.
 """
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,6 +20,7 @@ from core.apps.crm.tasks import (
     process_identification_record,
     process_unverified_identifications_cron,
 )
+from core.services import get_ocr_service
 from core.services.ocr import OCRInput, OCRResult, OCRService
 
 Customer = get_customer_model()
@@ -30,9 +31,9 @@ class TestCRMOCRSettingsAndAdapters:
     """Verify CRM app_settings OCR configuration and concrete log adapter."""
 
     def test_crm_app_settings_and_db_config(self):
-        """CRM settings expose singleton OCR_SERVICE and configurable thresholds."""
-        assert isinstance(app_settings.OCR_SERVICE, OCRService)
-        assert app_settings.OCR_SERVICE is app_settings.OCR_SERVICE
+        """CRM settings expose configurable thresholds and get_ocr_service() returns OCRService."""
+        assert isinstance(get_ocr_service(), OCRService)
+        assert not hasattr(app_settings, "OCR_SERVICE")
         assert app_settings.max_document_upload_size == 10 * 1024 * 1024
         assert app_settings.ocr_native_text_min_chars == 50
         assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
@@ -82,8 +83,9 @@ class TestOCRTasksAndBeatCron:
                 },
             )
 
-            with patch.object(
-                app_settings.OCR_SERVICE, "process", return_value=mock_result
+            with patch(
+                "core.apps.crm.tasks.get_ocr_service",
+                return_value=MagicMock(process=MagicMock(return_value=mock_result)),
             ):
                 success = process_identification_record(identification)
 
@@ -117,8 +119,9 @@ class TestOCRTasksAndBeatCron:
                 error_code="no_text",
                 data={},
             )
-            with patch.object(
-                app_settings.OCR_SERVICE, "process", return_value=mock_error
+            with patch(
+                "core.apps.crm.tasks.get_ocr_service",
+                return_value=MagicMock(process=MagicMock(return_value=mock_error)),
             ):
                 success = process_identification_record(identification)
 
@@ -163,8 +166,9 @@ class TestOCRTasksAndBeatCron:
                 data={"license_number": "DL-1234"},
             )
 
-            with patch.object(
-                app_settings.OCR_SERVICE, "process", return_value=mock_ok
+            with patch(
+                "core.apps.crm.tasks.get_ocr_service",
+                return_value=MagicMock(process=MagicMock(return_value=mock_ok)),
             ):
                 stats = process_unverified_identifications_cron(batch_size=10)
 

@@ -20,7 +20,7 @@ from core.apps.users.services.otp import (
 )
 from core.apps.users.services.social import GoogleAuthService, SocialAuthServiceFactory
 from core.apps.users.tasks import create_otp_log_task, send_otp_task
-from core.utils.backends.sms import BaseSMSBackend, ConsoleSMSBackend
+from core.services.sms.backends import BaseSMSBackend, ConsoleSMSBackend
 from core.utils.generators.username import UsernameGenerator, generate_unique_username
 
 User = get_user_model()

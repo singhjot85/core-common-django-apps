@@ -1,5 +1,5 @@
 """
-Settings definitions for the email integrations sub-app.
+Settings descriptor container for email integration defaults and backend drivers.
 """
 
 from core.utils.app_settings import BaseSettings
@@ -14,7 +14,7 @@ class IntegrationsEmailSettings(BaseSettings):
     SETTINGS_KEY = "CORE_INTEGRATIONS_EMAIL_SETTINGS"
 
     BACKEND = Settings(
-        default="core.backends.email.console.CoreConsoleEmailBackend",
+        default="core.services.email.backends.console.CoreConsoleEmailBackend",
         data_type=SettingsType.IMPORT.value,
         help_text="Email delivery backend adapter class.",
     )

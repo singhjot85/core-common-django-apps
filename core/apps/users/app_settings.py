@@ -8,7 +8,7 @@ if typing.TYPE_CHECKING:
         PasswordSignupSerializer,
         UserDetailsSerializer,
     )
-    from core.utils.backends.sms.console import ConsoleSMSBackend
+    from core.services.sms.backends.console import ConsoleSMSBackend
 
 
 class UsersSettings(BaseSettings):
@@ -38,7 +38,7 @@ class UsersSettings(BaseSettings):
 
     # Services & Strategies
     SMS_BACKEND: type["ConsoleSMSBackend"] = Settings(
-        default="core.utils.backends.sms.console.ConsoleSMSBackend",
+        default="core.services.sms.backends.console.ConsoleSMSBackend",
         data_type=SettingsType.IMPORT.value,
         help_text="SMS delivery adapter backend for OTP dispatch.",
     )

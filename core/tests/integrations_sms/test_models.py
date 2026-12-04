@@ -8,9 +8,10 @@ from core.apps.integrations.sms.constants import (
     SMSTemplateInterfaceTypeChoices,
 )
 from core.apps.integrations.sms.factories import SMSTemplateFactory
-from core.apps.integrations.sms.service import get_sms_service
-from core.apps.integrations.sms.service.mock import MockSMSService
 from core.apps.integrations.sms.tasks import log_sms_dispatch
+from core.apps.integrations.sms.utils import render_sms_template, send_sms
+from core.services import get_sms_service
+from core.services.sms import MockSMSService, SMSInput
 
 SMSLog = get_sms_log_model()
 
@@ -19,12 +20,11 @@ SMSLog = get_sms_log_model()
 class TestSMSIntegration:
     @pytest.fixture(autouse=True)
     def sms_integration(self):
-        IntegrationFactory(
+        return IntegrationFactory(
             integration_key=IntegrationKeyChoices.SMS,
             label="Dev Mock SMS",
             mock=True,
         )
-        return
 
     def test_sms_template_render(self):
         template = SMSTemplateFactory(
@@ -33,20 +33,29 @@ class TestSMSIntegration:
             version="1.0.0",
         )
         assert template.version == "1.0.0"
-        service = get_sms_service()
-        rendered = service.render_template(
-            {"template": template.template}, {"code": "654321"}
+        rendered = render_sms_template(
+            SMSTemplateInterfaceTypeChoices.OTP,
+            {"code": "654321"},
         )
         assert "Your code is 654321" in rendered
 
     def test_sms_service_mock_routing(self):
         service = get_sms_service()
         assert isinstance(service, MockSMSService)
-        success = service.send(
-            to="+15551234567",
-            message="Your OTP is 112233",
+        output = service.send(
+            SMSInput(
+                to="+15551234567",
+                message="Your OTP is 112233",
+            )
         )
-        assert success is True
+        assert output.success is True
+        assert (
+            send_sms(
+                to="+15551234567",
+                message="Your OTP is 112233",
+            )
+            is True
+        )
 
     def test_log_sms_dispatch_task(self):
         log_id = log_sms_dispatch(

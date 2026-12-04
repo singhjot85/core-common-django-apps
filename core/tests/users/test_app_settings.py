@@ -4,7 +4,7 @@ from core.apps.users.api.serializers import (
     UserDetailsSerializer,
 )
 from core.apps.users.app_settings import UsersSettings
-from core.utils.backends.sms import ConsoleSMSBackend
+from core.services.sms.backends import ConsoleSMSBackend
 from core.utils.generators.username import generate_unique_username
 
 

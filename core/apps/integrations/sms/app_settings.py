@@ -1,5 +1,5 @@
 """
-Settings definitions for the SMS integrations sub-app.
+Settings descriptor container for SMS integration defaults and backend drivers.
 """
 
 from core.utils.app_settings import BaseSettings
@@ -14,7 +14,7 @@ class IntegrationsSMSSettings(BaseSettings):
     SETTINGS_KEY = "CORE_INTEGRATIONS_SMS_SETTINGS"
 
     BACKEND = Settings(
-        default="core.backends.sms.console.ConsoleSMSBackend",
+        default="core.services.sms.backends.console.ConsoleSMSBackend",
         data_type=SettingsType.IMPORT.value,
         help_text="SMS delivery backend adapter class.",
     )

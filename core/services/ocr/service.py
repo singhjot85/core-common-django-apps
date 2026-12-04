@@ -2,16 +2,22 @@
 Document OCR service orchestrating validation, text extraction, parsing, and log hooks.
 """
 
+import logging
 from typing import Any
 
 from core.services.base import BaseService
-from core.services.ocr.adapters import NoOpOCRServiceLogAdapter, OCRServiceLogAdapter
+from core.services.ocr.adapters import (
+    LoggingOCRServiceLogAdapter,
+    OCRServiceLogAdapter,
+)
 from core.services.ocr.classifier import classify
 from core.services.ocr.contracts import OCRInput, OCRResult
 from core.services.ocr.engine import extract_text
 from core.services.ocr.parsers import PARSER_REGISTRY
 from core.services.ocr.sanitizer import clean_text, sanitize_result
 from core.services.ocr.validators import validate_pdf
+
+LOGGER = logging.getLogger(__name__)
 
 
 class OCRService(BaseService):
@@ -23,15 +29,24 @@ class OCRService(BaseService):
     optional ``OCRServiceLogAdapter``.
     """
 
-    def __init__(self, log_adapter: OCRServiceLogAdapter | None = None) -> None:
+    SERVICE_KEY = "ocr"  # pragma: allowlist secret
+
+    def __init__(
+        self,
+        log_adapter: OCRServiceLogAdapter | None = None,
+        **kwargs: Any,
+    ) -> None:
         """
         Initialize the OCR service.
 
         Args:
             log_adapter (OCRServiceLogAdapter, optional): Default log adapter invoked
-                after processing. Defaults to ``NoOpOCRServiceLogAdapter``.
+                after processing. Defaults to ``LoggingOCRServiceLogAdapter``.
+            **kwargs (Any): Optional ``BaseService`` context arguments.
         """
-        super().__init__(log_adapter=log_adapter or NoOpOCRServiceLogAdapter())
+        super().__init__(
+            log_adapter=log_adapter or LoggingOCRServiceLogAdapter(), **kwargs
+        )
 
     def process(
         self,
@@ -78,7 +93,8 @@ class OCRService(BaseService):
                     "document_type": input_data.doc_type or "unknown",
                 }
             )
-            adapter.record(input_data, result, **adapter_kwargs)
+            # adapter.record(input_data, result, **adapter_kwargs)
+            adapter.record_ocr_failure(input_data, result, **adapter_kwargs)
             return result
 
         document_type = input_data.doc_type or classify(raw_text)
@@ -91,7 +107,7 @@ class OCRService(BaseService):
                     "document_type": document_type,
                 }
             )
-            adapter.record(input_data, result, **adapter_kwargs)
+            adapter.record_ocr_failure(input_data, result, **adapter_kwargs)
             return result
 
         parser = parser_cls()
@@ -109,5 +125,6 @@ class OCRService(BaseService):
                 "data": parsed_data,
             }
         )
-        adapter.record(input_data, result, **adapter_kwargs)
+        # adapter.record(input_data, result, **adapter_kwargs)
+        adapter.record_ocr_success(input_data, result, **adapter_kwargs)
         return result

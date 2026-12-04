@@ -38,7 +38,7 @@ class _RecordingOCRLogAdapter(OCRServiceLogAdapter):
     def __init__(self) -> None:
         self.events: list[tuple[OCRInput, OCRResult, dict]] = []
 
-    def record(self, input_data: OCRInput, output_data: OCRResult, **kwargs) -> None:
+    def _record(self, input_data: OCRInput, output_data: OCRResult, **kwargs) -> None:
         self.events.append((input_data, output_data, kwargs))
 
 

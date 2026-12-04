@@ -17,7 +17,7 @@ class CRMOCRServiceLogAdapter(OCRServiceLogAdapter):
     Emits structured operational logs without leaking extracted PII.
     """
 
-    def record(
+    def _record(
         self,
         input_data: OCRInput,
         output_data: OCRResult,

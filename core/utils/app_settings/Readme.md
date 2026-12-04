@@ -158,6 +158,7 @@ _Do instead:_ Implement any "look up a field by name string" helper using `getat
 - **Signals / side effects:** the one deliberate, contained side effect in this whole app is Constance registration, triggered from `core`'s own `AppConfig.ready()` (`backend/apps/core/apps.py`), which autodiscovers every installed app's `app_settings` module.
 - **API surface:** none — not DRF-facing.
 - **Gotchas:**
+  - **Avoid `SettingsType.SINGLETON_IMPORT` for `core.services` services:** Services resolve tenant `Integration` records, `mock` routing, and provider credentials dynamically via `BaseService.__new__`; storing a service in `app_settings` as a global singleton hides per-tenant `Integration` state. Use `core.services.get_<service_name>_service()` instead and reserve `SINGLETON_IMPORT` for genuine stateless utilities.
   - `DefferedImport`'s cache is process-global, keyed by the exact dotted-path string. Don't `importlib.reload()` a module whose target is cached — patch the target object directly in tests instead.
   - `Constance` field access bypasses the normal override-lookup path entirely once registered — `project_settings` only ever affects the _seed default_, never a value with an existing DB row.
   - `django.test.override_settings` affects `Flag` and `DefferedImport`/`DefferedModel` overrides, but has no effect on `Constance` — use `constance`'s own test utilities for that type instead.

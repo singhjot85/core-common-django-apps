@@ -15,6 +15,7 @@ from django.utils import timezone
 from core.apps.crm import app_settings, get_customer_identification_model
 from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices
+from core.services import get_ocr_service
 from core.services.ocr import (
     InvalidDocumentError,
     OCRExtractionError,
@@ -54,7 +55,7 @@ def process_identification_record(identification) -> bool:
         with identification.document.open("rb") as doc_file:
             pdf_bytes = doc_file.read()
 
-        result = app_settings.OCR_SERVICE.process(
+        result = get_ocr_service().process(
             OCRInput(
                 pdf_bytes=pdf_bytes,
                 doc_type=identification.type,
