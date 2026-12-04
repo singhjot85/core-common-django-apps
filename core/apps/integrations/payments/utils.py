@@ -8,12 +8,7 @@ from typing import Any
 from core.apps.integrations.payments import app_settings
 from core.apps.integrations.payments.adapters import IntegrationPaymentServiceLogAdapter
 from core.services import get_payment_service
-from core.services.payments import (
-    PaymentChargeInput,
-    PaymentChargeOutput,
-    PaymentRefundInput,
-    PaymentRefundOutput,
-)
+from core.services.payments import PaymentChargeOutput, PaymentRefundOutput
 
 
 def charge_payment(
@@ -32,7 +27,7 @@ def charge_payment(
         else get_payment_service()
     )
     return service.charge(
-        PaymentChargeInput(
+        service.CHARGE_INPUT_CONTRACT(
             amount=amount,
             currency=currency,
             source=source,
@@ -60,7 +55,7 @@ def refund_payment(
         else get_payment_service()
     )
     return service.refund(
-        PaymentRefundInput(
+        service.REFUND_INPUT_CONTRACT(
             transaction_id=transaction_id,
             amount=amount,
             currency=currency,

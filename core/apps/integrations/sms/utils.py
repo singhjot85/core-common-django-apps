@@ -7,7 +7,7 @@ from typing import Any
 from core.apps.integrations.sms import app_settings, get_sms_template_model
 from core.apps.integrations.sms.adapters import IntegrationSMSServiceLogAdapter
 from core.services import get_sms_service
-from core.services.sms import SMSInput, SMSOutput
+from core.services.sms import SMSOutput
 
 
 def render_sms_template(template_key: str, context: dict[str, Any]) -> str:
@@ -45,7 +45,7 @@ def send_sms_result(
     )
     template_id = kwargs.pop("template_id", None)
     return service.send(
-        SMSInput(
+        service.INPUT_CONTRACT(
             to=to,
             message=message or "",
             template_key=template,

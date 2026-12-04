@@ -16,11 +16,7 @@ from core.apps.crm import app_settings, get_customer_identification_model
 from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices
 from core.services import get_ocr_service
-from core.services.ocr import (
-    InvalidDocumentError,
-    OCRExtractionError,
-    OCRInput,
-)
+from core.services.ocr import InvalidDocumentError, OCRExtractionError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -55,8 +51,9 @@ def process_identification_record(identification) -> bool:
         with identification.document.open("rb") as doc_file:
             pdf_bytes = doc_file.read()
 
-        result = get_ocr_service().process(
-            OCRInput(
+        ocr_service = get_ocr_service()
+        result = ocr_service.process(
+            ocr_service.INPUT_CONTRACT(
                 pdf_bytes=pdf_bytes,
                 doc_type=identification.type,
                 min_chars=app_settings.ocr_native_text_min_chars,

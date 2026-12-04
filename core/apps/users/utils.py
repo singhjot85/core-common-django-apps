@@ -17,11 +17,6 @@ from core.apps.users import app_settings, get_user_model
 from core.apps.users.adapters import UsersOTPLockoutLogAdapter
 from core.apps.users.constants import OTPChannelChoices
 from core.services import get_otp_lockout_service
-from core.services.otp_lockout import (
-    LockoutAttemptInput,
-    LockoutTargetSpec,
-    UnlockInput,
-)
 
 OTP_NAMESPACE = "users_otp"
 LOCKOUT_NAMESPACE = "auth"
@@ -82,11 +77,12 @@ def get_auth_redirect_url(request: typing.Any) -> str:
     return str(fallback)
 
 
-def build_user_lockout_target() -> LockoutTargetSpec:
+def build_user_lockout_target():
     """
-    Build the ``LockoutTargetSpec`` describing ``AUTH_USER_MODEL`` for ``OTPLockoutService``.
+    Build the target spec describing ``AUTH_USER_MODEL`` for ``OTPLockoutService``.
     """
-    return LockoutTargetSpec(
+    lockout_service = get_otp_lockout_service()
+    return lockout_service.TARGET_SPEC_CONTRACT(
         model_name=settings.AUTH_USER_MODEL,
         lookup_fields=("username__iexact", "email__iexact", "phone_number"),
         lock_field="is_active",
@@ -121,8 +117,9 @@ def record_user_failed_attempt(identifier: typing.Any) -> tuple[int, bool]:
     """
     Record a failed login/OTP attempt and trigger user lockout if threshold reached.
     """
-    output = get_otp_lockout_service().record_failed_attempt(
-        LockoutAttemptInput(
+    lockout_service = get_otp_lockout_service()
+    output = lockout_service.record_failed_attempt(
+        lockout_service.ATTEMPT_INPUT_CONTRACT(
             identifier=str(identifier or ""),
             namespace=LOCKOUT_NAMESPACE,
             max_attempts=getattr(app_settings, "OTP_MAX_ATTEMPTS", 5),
@@ -147,8 +144,9 @@ def unlock_user_account(token: str) -> tuple[bool, str]:
     """
     Verify a one-time unlock token and reactivate the locked user account.
     """
-    output = get_otp_lockout_service().verify_and_unlock(
-        UnlockInput(
+    lockout_service = get_otp_lockout_service()
+    output = lockout_service.verify_and_unlock(
+        lockout_service.UNLOCK_INPUT_CONTRACT(
             token=token,
             target=build_user_lockout_target(),
             namespace=LOCKOUT_NAMESPACE,

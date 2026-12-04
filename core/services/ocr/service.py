@@ -22,14 +22,17 @@ LOGGER = logging.getLogger(__name__)
 
 class OCRService(BaseService):
     """
-    Stateless Document OCR processing service.
+    Extract structured fields from Indian KYC and vehicle regulatory PDF documents.
 
-    Validates input PDF binaries, extracts raw text via PyMuPDF / Tesseract,
-    classifies document type, parses structured metadata, and invokes an
-    optional ``OCRServiceLogAdapter``.
+    Validates input PDF binaries, extracts raw text via PyMuPDF or Tesseract OCR,
+    classifies document type, parses structured metadata, and records outcomes
+    through ``LOG_ADAPTER``.
     """
 
     SERVICE_KEY = "ocr"  # pragma: allowlist secret
+    INPUT_CONTRACT = OCRInput
+    OUTPUT_CONTRACT = OCRResult
+    LOG_ADAPTER = LoggingOCRServiceLogAdapter
 
     def __init__(
         self,
@@ -41,12 +44,10 @@ class OCRService(BaseService):
 
         Args:
             log_adapter (OCRServiceLogAdapter, optional): Default log adapter invoked
-                after processing. Defaults to ``LoggingOCRServiceLogAdapter``.
+                after processing. Defaults to ``LOG_ADAPTER``.
             **kwargs (Any): Optional ``BaseService`` context arguments.
         """
-        super().__init__(
-            log_adapter=log_adapter or LoggingOCRServiceLogAdapter(), **kwargs
-        )
+        super().__init__(log_adapter=log_adapter, **kwargs)
 
     def process(
         self,

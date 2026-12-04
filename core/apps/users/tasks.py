@@ -10,8 +10,7 @@ from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
 from core.apps.users.utils import OTP_NAMESPACE, check_user_exists_for_otp
 from core.services import get_email_service, get_otp_service
-from core.services.email import EmailInput
-from core.services.otp import OTPSendInput, OTPService
+from core.services.otp import OTPService
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,8 +36,9 @@ def send_otp_task(
         # TODO: Implement custom LocalMemCache backend for tests, and then avoid this nullcontext(...)
         lock = cache.lock(cache_key) if hasattr(cache, "lock") else nullcontext()
         with lock:
-            get_otp_service().send_otp(
-                OTPSendInput(
+            otp_service = get_otp_service()
+            otp_service.send_otp(
+                otp_service.SEND_INPUT_CONTRACT(
                     identifier=identifier,
                     channel=channel,
                     purpose=purpose,
@@ -132,8 +132,9 @@ def send_account_unlock_email_task(
             f"{unlock_url}\n\n"
             f"This link is valid for 24 hours. If you did not make these attempts, please contact support.\n"
         )
-        output = get_email_service().send(
-            EmailInput(
+        email_service = get_email_service()
+        output = email_service.send(
+            email_service.INPUT_CONTRACT(
                 to=email,
                 subject=subject,
                 plain_body=message,

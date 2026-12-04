@@ -27,7 +27,6 @@ from core.apps.users.utils import (
     record_user_failed_attempt,
 )
 from core.services import get_otp_service
-from core.services.otp import OTPVerifyInput
 from core.utils.tasks import queue_task
 
 Customer = get_customer_model()
@@ -329,8 +328,9 @@ class BaseOTPVerificationSerializer(serializers.Serializer):
         if is_user_locked(identifier):
             raise serializers.ValidationError(self._ACCOUNT_LOCKED_MSG)
 
-        verify_out = get_otp_service().verify_otp(
-            OTPVerifyInput(
+        otp_service = get_otp_service()
+        verify_out = otp_service.verify_otp(
+            otp_service.VERIFY_INPUT_CONTRACT(
                 identifier=identifier,
                 code=code,
                 namespace=OTP_NAMESPACE,

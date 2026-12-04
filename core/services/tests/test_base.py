@@ -93,3 +93,17 @@ class TestBaseServicePrimitives:
         assert isinstance(get_sms_service(mock=False), SMSService)
         assert isinstance(get_payment_service(), MockPaymentService)
         assert isinstance(get_payment_service(mock=False), PaymentService)
+
+    def test_services_expose_contracts_and_default_log_adapters(self):
+        """Every service binds INPUT_CONTRACT, OUTPUT_CONTRACT, and default LOG_ADAPTER."""
+        for getter in (
+            get_ocr_service,
+            get_email_service,
+            get_sms_service,
+            get_payment_service,
+        ):
+            service = getter()
+            assert service.INPUT_CONTRACT is not None
+            assert service.OUTPUT_CONTRACT is not None
+            assert service.LOG_ADAPTER is not None
+            assert isinstance(service.log_adapter, service.LOG_ADAPTER)

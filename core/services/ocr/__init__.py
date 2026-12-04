@@ -30,7 +30,16 @@ from .validators import numeric_value, validate_pdf
 
 
 def get_ocr_service(*args, **kwargs) -> OCRService:
-    """Resolve and return an ``OCRService`` instance for the current tenant context."""
+    """
+    Resolve and return an ``OCRService`` instance for the current tenant context.
+
+    Args:
+        *args: Positional arguments forwarded to ``OCRService``.
+        **kwargs: Keyword arguments forwarded to ``OCRService``.
+
+    Returns:
+        OCRService: Configured OCR service instance.
+    """
     return OCRService(*args, **kwargs)
 
 
@@ -41,19 +50,21 @@ def process_document(
     min_chars: int = 50,
 ) -> OCRResult:
     """
-    Process an uploaded document PDF via the default ``OCRService``.
+    Process an uploaded document PDF via ``get_ocr_service()``.
 
     Args:
         pdf_bytes (bytes): Binary PDF content.
-        doc_type (str, optional): Target document type if known. Defaults to auto-classification.
-        mask_pii (bool): Optional flag to mask sensitive identifier numbers. Defaults to False.
-        min_chars (int): Minimum native text characters before OCR fallback. Defaults to 50.
+        doc_type (str, optional): Target document type if known. Defaults to None.
+        mask_pii (bool, optional): Mask sensitive identifier numbers. Defaults to False.
+        min_chars (int, optional): Minimum native text characters before OCR fallback.
+            Defaults to 50.
 
     Returns:
         OCRResult: Standardized extraction output dataclass.
     """
-    return OCRService().process(
-        OCRInput(
+    service = get_ocr_service()
+    return service.process(
+        service.INPUT_CONTRACT(
             pdf_bytes=pdf_bytes,
             doc_type=doc_type,
             mask_pii=mask_pii,

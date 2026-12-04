@@ -33,12 +33,22 @@ DEFAULT_UNLOCK_FAILURE_MSG = _("The unlock link is invalid or has expired.")
 
 class OTPLockoutService(BaseService):
     """
-    Owns cache-backed attempt tracking, lockout flags, and one-time unlock tokens,
-    while delegating target model identification and lock-field mutation to caller-provided
-    ``LockoutTargetSpec`` contracts.
+    Track failed verification attempts, enforce lockouts, and verify unlock tokens.
+
+    Owns all cache retention keys (attempt counters, lockout flags, and one-time
+    unlock tokens) while mutating domain model lock fields dynamically from caller-
+    supplied ``LockoutTargetSpec`` contracts.
     """
 
     SERVICE_KEY = "otp_lockout"  # pragma: allowlist secret
+    TARGET_SPEC_CONTRACT = LockoutTargetSpec
+    ATTEMPT_INPUT_CONTRACT = LockoutAttemptInput
+    ATTEMPT_OUTPUT_CONTRACT = LockoutAttemptOutput
+    UNLOCK_INPUT_CONTRACT = UnlockInput
+    UNLOCK_OUTPUT_CONTRACT = UnlockOutput
+    INPUT_CONTRACT = LockoutAttemptInput
+    OUTPUT_CONTRACT = LockoutAttemptOutput
+    LOG_ADAPTER = LoggingOTPLockoutServiceLogAdapter
 
     def __init__(
         self,
@@ -47,16 +57,24 @@ class OTPLockoutService(BaseService):
     ) -> None:
         """
         Initialize the lockout service with an optional default log adapter.
+
+        Args:
+            log_adapter (OTPLockoutServiceLogAdapter, optional): Default log adapter.
+                Defaults to ``LOG_ADAPTER``.
+            **kwargs (Any): Optional ``BaseService`` context arguments.
         """
-        super().__init__(
-            log_adapter=log_adapter or LoggingOTPLockoutServiceLogAdapter(),
-            **kwargs,
-        )
+        super().__init__(log_adapter=log_adapter, **kwargs)
 
     @staticmethod
     def clean_identifier(identifier: Any) -> str:
         """
-        Normalize identifier string (email, username, or E.164 phone) for cache keys.
+        Normalize identifier strings (email, username, or E.164 phone) for cache keys.
+
+        Args:
+            identifier (Any): Raw identifier supplied by caller.
+
+        Returns:
+            str: Canonical lowercased string or E.164 phone representation.
         """
         clean = (str(identifier) if identifier is not None else "").strip()
         if clean and "@" not in clean:
@@ -81,13 +99,31 @@ class OTPLockoutService(BaseService):
 
     @classmethod
     def is_locked(cls, identifier: Any, *, namespace: str = "auth") -> bool:
-        """Return True if the identifier is currently locked out in cache."""
+        """
+        Check whether ``identifier`` currently has an active lockout entry in cache.
+
+        Args:
+            identifier (Any): User identifier (username, email, or phone).
+            namespace (str, optional): Cache key namespace prefix. Defaults to ``"auth"``.
+
+        Returns:
+            bool: True when locked out, False otherwise.
+        """
         clean = cls.clean_identifier(identifier)
         return bool(cache.get(cls._lockout_key(clean, namespace=namespace)))
 
     @classmethod
     def clear_attempts(cls, identifier: Any, *, namespace: str = "auth") -> None:
-        """Clear attempt counter and lockout cache keys for an identifier."""
+        """
+        Clear cached failed attempt counter and lockout flag for ``identifier``.
+
+        Side effects:
+        - Deletes attempt counter and lockout cache keys.
+
+        Args:
+            identifier (Any): User identifier (username, email, or phone).
+            namespace (str, optional): Cache key namespace prefix. Defaults to ``"auth"``.
+        """
         clean = cls.clean_identifier(identifier)
         cache.delete(cls._attempts_key(clean, namespace=namespace))
         cache.delete(cls._lockout_key(clean, namespace=namespace))
@@ -99,7 +135,9 @@ class OTPLockoutService(BaseService):
         raw_identifier: str,
         target: LockoutTargetSpec | None,
     ) -> Any:
-        """Locate the target model instance dynamically using caller-supplied spec."""
+        """
+        Locate the target model instance dynamically using caller-supplied spec.
+        """
         if target is None or not target.model_name:
             return None
         try:
@@ -127,7 +165,20 @@ class OTPLockoutService(BaseService):
         **adapter_kwargs: Any,
     ) -> LockoutAttemptOutput:
         """
-        Increment failed attempt counter and trigger lockout when threshold is reached.
+        Increment the failed attempt counter and trigger lockout when exhausted.
+
+        Side effects:
+        - Updates attempt counter in ``cache``, or sets lockout flag and invokes
+          ``lock_target()`` once ``max_attempts`` is reached.
+        - Invokes ``record_failed_attempt`` on ``log_adapter`` while attempts remain.
+
+        Args:
+            input_data (LockoutAttemptInput): Lockout policy and target specification.
+            log_adapter (OTPLockoutServiceLogAdapter, optional): Per-call adapter override.
+            **adapter_kwargs (Any): Extra metadata forwarded to ``log_adapter``.
+
+        Returns:
+            LockoutAttemptOutput: Remaining attempts, lockout status, and unlock token.
         """
         clean = self.clean_identifier(input_data.identifier)
         key = self._attempts_key(clean, namespace=input_data.namespace)
@@ -141,12 +192,11 @@ class OTPLockoutService(BaseService):
                 True,
                 timeout=input_data.lockout_timeout,
             )
-            output = self.lock_target(input_data, log_adapter=adapter, **adapter_kwargs)
-            return output
+            return self.lock_target(input_data, log_adapter=adapter, **adapter_kwargs)
 
         cache.set(key, attempts, timeout=input_data.attempt_timeout)
         remaining = max(0, input_data.max_attempts - attempts)
-        output = LockoutAttemptOutput(
+        output = self.ATTEMPT_OUTPUT_CONTRACT(
             remaining_attempts=remaining,
             is_locked=False,
         )
@@ -161,7 +211,20 @@ class OTPLockoutService(BaseService):
         **adapter_kwargs: Any,
     ) -> LockoutAttemptOutput:
         """
-        Invalidate active OTP cache, mutate caller's target lock field, and issue unlock token.
+        Evict active OTP cache, update caller's target lock field, and issue unlock token.
+
+        Side effects:
+        - Clears cached OTP state via ``get_otp_service().clear_otp_cache(...)``.
+        - Mutates ``target.lock_field`` on the matching DB record when ``target`` is supplied.
+        - Stores one-time unlock token in ``cache`` and notifies ``log_adapter``.
+
+        Args:
+            input_data (LockoutAttemptInput): Lockout policy and target specification.
+            log_adapter (OTPLockoutServiceLogAdapter, optional): Per-call adapter override.
+            **adapter_kwargs (Any): Extra metadata forwarded to ``log_adapter``.
+
+        Returns:
+            LockoutAttemptOutput: Lockout state, target PK, unlock token, and email.
         """
         clean = self.clean_identifier(input_data.identifier)
         if input_data.otp_namespace:
@@ -201,7 +264,7 @@ class OTPLockoutService(BaseService):
                     exc,
                 )
 
-        output = LockoutAttemptOutput(
+        output = self.ATTEMPT_OUTPUT_CONTRACT(
             remaining_attempts=0,
             is_locked=True,
             locked_record_pk=locked_pk,
@@ -220,11 +283,24 @@ class OTPLockoutService(BaseService):
         **adapter_kwargs: Any,
     ) -> UnlockOutput:
         """
-        Verify a one-time unlock token, restore target ``lock_field``, and clear cache keys.
+        Verify a one-time unlock token, restore target ``lock_field``, and clear cache.
+
+        Side effects:
+        - Deletes the unlock token and related attempt/lockout keys from ``cache``.
+        - Restores ``target.lock_field = target.unlock_value`` in DB when ``target`` is set.
+        - Invokes ``record_account_unlocked`` on ``log_adapter`` when successful.
+
+        Args:
+            input_data (UnlockInput): Unlock token and target specification.
+            log_adapter (OTPLockoutServiceLogAdapter, optional): Per-call adapter override.
+            **adapter_kwargs (Any): Extra metadata forwarded to ``log_adapter``.
+
+        Returns:
+            UnlockOutput: Unlock success flag, message, and unlocked record PK.
         """
         token = (input_data.token or "").strip()
         if not token:
-            return UnlockOutput(
+            return self.UNLOCK_OUTPUT_CONTRACT(
                 success=False,
                 message=str(_("Invalid or missing unlock token.")),
             )
@@ -232,7 +308,7 @@ class OTPLockoutService(BaseService):
         token_key = self._unlock_token_key(token, namespace=input_data.namespace)
         record_pk = cache.get(token_key)
         if not record_pk:
-            return UnlockOutput(
+            return self.UNLOCK_OUTPUT_CONTRACT(
                 success=False,
                 message=str(DEFAULT_UNLOCK_FAILURE_MSG),
             )
@@ -240,7 +316,7 @@ class OTPLockoutService(BaseService):
         target = input_data.target
         if target is None or not target.model_name:
             cache.delete(token_key)
-            output = UnlockOutput(
+            output = self.UNLOCK_OUTPUT_CONTRACT(
                 success=True,
                 message=str(_("Account successfully unlocked. You may now sign in.")),
                 unlocked_record_pk=str(record_pk),
@@ -257,7 +333,7 @@ class OTPLockoutService(BaseService):
                 target.model_name,
                 record_pk,
             )
-            return UnlockOutput(
+            return self.UNLOCK_OUTPUT_CONTRACT(
                 success=False,
                 message=str(DEFAULT_UNLOCK_FAILURE_MSG),
             )
@@ -272,7 +348,7 @@ class OTPLockoutService(BaseService):
                 val = raw_val.as_e164 if hasattr(raw_val, "as_e164") else str(raw_val)
                 self.clear_attempts(val, namespace=input_data.namespace)
 
-        output = UnlockOutput(
+        output = self.UNLOCK_OUTPUT_CONTRACT(
             success=True,
             message=str(_("Account successfully unlocked. You may now sign in.")),
             unlocked_record_pk=str(record.pk),

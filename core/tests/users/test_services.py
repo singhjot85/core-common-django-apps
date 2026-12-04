@@ -614,9 +614,8 @@ class TestOTPLogServiceFunctionality:
                 traceback="",
             )
 
-    @patch("core.apps.users.tasks.get_otp_service")
-    def test_send_otp_task_execution(self, mock_get_otp):
-        mock_otp_service = mock_get_otp.return_value
+    @patch.object(OTPService, "send_otp")
+    def test_send_otp_task_execution(self, mock_send_otp):
         result = send_otp_task(
             identifier="+1555123456",
             channel=OTPChannelChoices.PHONE,
@@ -624,7 +623,7 @@ class TestOTPLogServiceFunctionality:
         )
 
         assert "sent successfully" in result
-        send_input = mock_otp_service.send_otp.call_args[0][0]
+        send_input = mock_send_otp.call_args[0][0]
         assert send_input.identifier == "+1555123456"
         assert send_input.channel == OTPChannelChoices.PHONE
         assert send_input.purpose == OTPPurposeChoices.LOGIN

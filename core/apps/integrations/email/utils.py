@@ -7,7 +7,7 @@ from typing import Any
 from core.apps.integrations.email import app_settings, get_email_template_model
 from core.apps.integrations.email.adapters import IntegrationEmailServiceLogAdapter
 from core.services import get_email_service
-from core.services.email import EmailInput, EmailOutput
+from core.services.email import EmailOutput
 
 
 def render_email_template(
@@ -55,7 +55,7 @@ def send_email_result(
     )
     template_id = kwargs.pop("template_id", None)
     return service.send(
-        EmailInput(
+        service.INPUT_CONTRACT(
             to=to,
             subject=subject or "",
             plain_body=plain_body or "",

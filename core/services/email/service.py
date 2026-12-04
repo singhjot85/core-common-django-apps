@@ -26,11 +26,14 @@ TemplateRenderer = Callable[[str, dict[str, Any]], tuple[str, str, str | None]]
 
 class BaseEmailService(BaseService, abc.ABC):
     """
-    Abstract email delivery workflow handling input resolution, template rendering,
-    ``Integration`` credential extraction, error isolation, and audit log adapters.
+    Orchestrate email input resolution, template rendering, backend construction,
+    exception isolation, and audit log adapter notifications.
     """
 
     SERVICE_KEY = "email"  # pragma: allowlist secret
+    INPUT_CONTRACT = EmailInput
+    OUTPUT_CONTRACT = EmailOutput
+    LOG_ADAPTER = LoggingEmailServiceLogAdapter
 
     def __init__(
         self,
@@ -42,13 +45,10 @@ class BaseEmailService(BaseService, abc.ABC):
 
         Args:
             log_adapter (EmailServiceLogAdapter, optional): Default log adapter.
-                Defaults to ``LoggingEmailServiceLogAdapter``.
+                Defaults to ``LOG_ADAPTER``.
             **kwargs (Any): Optional ``BaseService`` context arguments.
         """
-        super().__init__(
-            log_adapter=log_adapter or LoggingEmailServiceLogAdapter(),
-            **kwargs,
-        )
+        super().__init__(log_adapter=log_adapter, **kwargs)
 
     def _resolve_input(
         self,
@@ -74,7 +74,7 @@ class BaseEmailService(BaseService, abc.ABC):
             or self.credentials.get("from_email")
             or default_from_email
         )
-        return EmailInput(
+        return self.INPUT_CONTRACT(
             to=input_data.to,
             subject=subject or "",
             plain_body=plain_body or "",
@@ -97,7 +97,23 @@ class BaseEmailService(BaseService, abc.ABC):
         **adapter_kwargs: Any,
     ) -> EmailOutput:
         """
-        Execute email dispatch and notify the configured log adapter.
+        Execute email dispatch and record the outcome via the active log adapter.
+
+        Side effects:
+        - Sends email via the resolved transport connection (or console mock backend).
+        - Invokes ``record_email_success`` or ``record_email_failure`` on ``log_adapter``.
+
+        Args:
+            input_data (EmailInput): Structured email delivery payload.
+            backend_class (Any, optional): Django email backend class or instance override.
+            default_from_email (str, optional): Fallback sender address.
+            template_renderer (TemplateRenderer, optional): Callable resolving
+                ``(template_key, context)`` into ``(subject, plain_body, html_body)``.
+            log_adapter (EmailServiceLogAdapter, optional): Per-call adapter override.
+            **adapter_kwargs (Any): Extra metadata forwarded to the log adapter.
+
+        Returns:
+            EmailOutput: Standardized delivery outcome dataclass.
         """
         resolved_input = self._resolve_input(
             input_data,
@@ -120,7 +136,7 @@ class BaseEmailService(BaseService, abc.ABC):
                 connection=connection,
                 default_from_email=default_from_email,
             )
-            output = EmailOutput(
+            output = self.OUTPUT_CONTRACT(
                 success=success,
                 tracking_id=resolved_input.tracking_id or "",
                 backend=backend_name,
@@ -132,7 +148,7 @@ class BaseEmailService(BaseService, abc.ABC):
             return output
         except Exception as exc:
             LOGGER.exception("Failed to send email to %s: %s", resolved_input.to, exc)
-            output = EmailOutput(
+            output = self.OUTPUT_CONTRACT(
                 success=False,
                 tracking_id=resolved_input.tracking_id or "",
                 backend=backend_name,
@@ -198,23 +214,42 @@ class BaseEmailService(BaseService, abc.ABC):
 
 class MockEmailService(BaseEmailService):
     """
-    Simulated email delivery service always routing through ``CoreConsoleEmailBackend``.
+    Simulate email delivery by routing all messages through ``CoreConsoleEmailBackend``.
     """
 
     MOCK_BACKEND_CLASS = CoreConsoleEmailBackend
 
     def _get_connection(self, backend_class: Any = None) -> Any:
+        """
+        Build the console mock email backend regardless of live backend settings.
+
+        Args:
+            backend_class (Any, optional): Ignored in mock mode.
+
+        Returns:
+            CoreConsoleEmailBackend: Console email backend instance.
+        """
         return self.build_backend(self.MOCK_BACKEND_CLASS)
 
 
 class EmailService(BaseEmailService):
     """
-    Email delivery service delegating to a configured Django email backend connection.
+    Deliver live emails through a configured Django email backend connection.
     """
 
     MOCK_SERVICE_CLASS = MockEmailService
 
     def _get_connection(self, backend_class: Any = None) -> Any:
+        """
+        Build the live Django email backend using extracted integration credentials.
+
+        Args:
+            backend_class (Any, optional): Backend class or instance override.
+                Falls back to Django's default ``get_connection()``.
+
+        Returns:
+            Any: Configured Django email backend connection.
+        """
         if backend_class is not None:
             return self.build_backend(backend_class)
         return get_connection()

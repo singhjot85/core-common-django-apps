@@ -16,12 +16,11 @@ LOGGER = logging.getLogger(__name__)
 
 class BaseServiceLogAdapter(abc.ABC):
     """
-    Base template interface for service audit/execution log adapters.
+    Define the abstract template interface for service audit and execution log adapters.
 
-    Each service defines a specialized subclass (e.g. ``EmailServiceLogAdapter``)
-    declaring the logging hooks emitted during execution. Domain apps implement
-    concrete adapters to persist records into their own database log models
-    without coupling the service package to ``core.apps.*``.
+    Each service declares a specialized subclass exposing event-specific recording
+    hooks. Domain apps implement concrete subclasses to persist logs into their
+    own database models without coupling ``core.services`` to ``core.apps.*``.
     """
 
     @abc.abstractmethod
@@ -41,23 +40,40 @@ class BaseServiceLogAdapter(abc.ABC):
 
 class BaseService:
     """
-    Base class for domain-agnostic services with ``Integration`` resolution,
-    automatic mock routing via ``__new__``, credential extraction, and log adapters.
+    Provide shared ``Integration`` resolution, mock routing, credentials extraction,
+    backend construction, and swappable contract/adapter bindings for core services.
 
-    Subclasses set ``SERVICE_KEY`` matching ``Integration.integration_key`` (when
-    backed by an integration record) and optionally ``MOCK_SERVICE_CLASS``. On
-    instantiation, ``__new__`` looks up ``Integration.objects.get(integration_key=cls.SERVICE_KEY)``;
-    if missing or unavailable, it falls back to ``mock=kwargs.get("mock", True)`` and
-    returns ``MOCK_SERVICE_CLASS`` when mock mode is active.
+    Subclasses define ``SERVICE_KEY`` (matching ``Integration.integration_key``),
+    ``INPUT_CONTRACT``, ``OUTPUT_CONTRACT``, ``LOG_ADAPTER``, and optionally
+    ``MOCK_SERVICE_CLASS``. On instantiation, ``__new__`` looks up
+    ``Integration.objects.get(integration_key=cls.SERVICE_KEY)``; when missing or
+    unavailable, it falls back to ``mock=kwargs.get("mock", True)`` and returns
+    ``MOCK_SERVICE_CLASS`` when mock mode is active.
     """
 
     SERVICE_KEY: str | None = None
     MOCK_SERVICE_CLASS: type["BaseService"] | None = None
     MOCK_BACKEND_CLASS: Any = None
+    INPUT_CONTRACT: type[Any] | None = None
+    OUTPUT_CONTRACT: type[Any] | None = None
+    LOG_ADAPTER: type[BaseServiceLogAdapter] | None = None
 
     def __new__(cls, *args: Any, **kwargs: Any) -> "BaseService":
         """
-        Resolve tenant ``Integration`` state and instantiate live or mock service class.
+        Resolve tenant ``Integration`` state and instantiate the live or mock service class.
+
+        Side effects:
+        - Executes a savepoint-guarded DB query against ``Integration`` when
+          ``SERVICE_KEY`` is set and ``integration`` is not explicitly provided.
+
+        Args:
+            *args (Any): Positional arguments forwarded to ``__init__``.
+            **kwargs (Any): Optional ``integration``, ``mock``, ``credentials``,
+                and ``log_adapter`` overrides.
+
+        Returns:
+            BaseService: Resolved live or mock service instance with ``integration``
+                and ``credentials`` populated.
         """
         integration = kwargs.get("integration")
         if integration is None and cls.SERVICE_KEY:
@@ -106,16 +122,17 @@ class BaseService:
         **kwargs: Any,
     ) -> None:
         """
-        Initialize the service with an optional default log adapter and metadata.
+        Initialize the service with a log adapter and resolved integration metadata.
 
         Args:
-            log_adapter (BaseServiceLogAdapter, optional): Default adapter used when a
-                call does not supply an explicit override.
+            log_adapter (BaseServiceLogAdapter, optional): Explicit log adapter
+                override. Defaults to an instance of ``cls.LOG_ADAPTER`` when set.
             integration (Any, optional): Explicit ``Integration`` model instance.
             credentials (dict[str, Any], optional): Explicit provider credentials mapping.
-            **kwargs (Any): Extra constructor keyword arguments consumed by ``__new__``.
+            **kwargs (Any): Extra keyword arguments consumed by ``__new__``.
         """
-        self.log_adapter = log_adapter
+        default_adapter = self.LOG_ADAPTER() if self.LOG_ADAPTER is not None else None
+        self.log_adapter = log_adapter or default_adapter
         if not hasattr(self, "integration"):
             self.integration = integration
         if not hasattr(self, "credentials"):
@@ -156,7 +173,16 @@ class BaseService:
         explicit_credentials: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """
-        Derive provider credentials dictionary from ``Integration.credentials.details``.
+        Derive provider credentials from ``Integration.credentials.details``.
+
+        Args:
+            integration (Any, optional): ``Integration`` instance with optional
+                linked ``CredentialsManager``.
+            explicit_credentials (dict[str, Any], optional): Caller-supplied credential
+                overrides merged on top of integration details.
+
+        Returns:
+            dict[str, Any]: Flattened credential keyword dictionary.
         """
         creds: dict[str, Any] = {}
         cred_obj = getattr(integration, "credentials", None) if integration else None
@@ -174,7 +200,18 @@ class BaseService:
         credentials: dict[str, Any] | None = None,
     ) -> Any:
         """
-        Instantiate a backend class, forwarding accepted keys from ``self.credentials``.
+        Instantiate a transport or gateway backend with accepted credential keys.
+
+        Inspects ``backend_class.__init__`` and forwards either all credentials (when
+        ``**kwargs`` is accepted) or only matching parameter names.
+
+        Args:
+            backend_class (Any): Backend class to instantiate, or an already
+                instantiated backend object.
+            credentials (dict[str, Any], optional): Extra credential overrides.
+
+        Returns:
+            Any: Instantiated backend object ready for dispatch.
         """
         if not callable(backend_class):
             return backend_class

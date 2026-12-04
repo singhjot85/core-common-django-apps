@@ -19,7 +19,7 @@ from core.apps.users.api.serializers import (
 )
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
 from core.apps.users.factories import UserFactory
-from core.services.otp import OTPVerifyOutput
+from core.services.otp import OTPService, OTPVerifyOutput
 
 User = get_user_model()
 Customer = get_customer_model()
@@ -151,10 +151,9 @@ class TestPhoneOTPSerializers:
         _, kwargs = mock_queue_task.call_args
         assert kwargs["task_kwargs"]["identifier"] == "+12025550123"
 
-    @patch("core.apps.users.api.serializers.base.get_otp_service")
-    def test_phone_otp_signup_serializer_verifies_e164(self, mock_get_otp_service):
-        mock_otp_service = mock_get_otp_service.return_value
-        mock_otp_service.verify_otp.return_value = OTPVerifyOutput(
+    @patch.object(OTPService, "verify_otp")
+    def test_phone_otp_signup_serializer_verifies_e164(self, mock_verify_otp):
+        mock_verify_otp.return_value = OTPVerifyOutput(
             valid=True,
             identifier="+12025550123",
             message="OTP verified successfully.",
@@ -168,15 +167,14 @@ class TestPhoneOTPSerializers:
             }
             serializer = PhoneOTPSignupSerializer(data=data)
             assert serializer.is_valid(), serializer.errors
-            verify_input = mock_otp_service.verify_otp.call_args[0][0]
+            verify_input = mock_verify_otp.call_args[0][0]
             assert verify_input.identifier == "+12025550123"
             assert verify_input.code == "123456"
             assert serializer.validated_data["is_phone_verified"] is True
 
-    @patch("core.apps.users.api.serializers.base.get_otp_service")
-    def test_phone_otp_login_serializer_verifies_e164(self, mock_get_otp_service):
-        mock_otp_service = mock_get_otp_service.return_value
-        mock_otp_service.verify_otp.return_value = OTPVerifyOutput(
+    @patch.object(OTPService, "verify_otp")
+    def test_phone_otp_login_serializer_verifies_e164(self, mock_verify_otp):
+        mock_verify_otp.return_value = OTPVerifyOutput(
             valid=True,
             identifier="+12025550123",
             message="OTP verified successfully.",
@@ -195,7 +193,7 @@ class TestPhoneOTPSerializers:
             }
             serializer = PhoneOTPLoginSerializer(data=data)
             assert serializer.is_valid(), serializer.errors
-            verify_input = mock_otp_service.verify_otp.call_args[0][0]
+            verify_input = mock_verify_otp.call_args[0][0]
             assert verify_input.identifier == "+12025550123"
             assert verify_input.code == "123456"
             assert serializer.validated_data["user"] == user
