@@ -41,3 +41,5 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 | **Email** | `get_email_service()` | `email` | `EmailInput`, `EmailOutput` | `EmailServiceLogAdapter` |
 | **SMS** | `get_sms_service()` | `sms` | `SMSInput`, `SMSOutput` | `SMSServiceLogAdapter` |
 | **Payments** | `get_payment_service()` | `payment` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | `PaymentServiceLogAdapter` |
+| **OTP** | `get_otp_service()` | `otp` | `OTPSendInput`, `OTPSendOutput`, `OTPVerifyInput`, `OTPVerifyOutput` | `OTPServiceLogAdapter` |
+| **OTP Lockout** | `get_otp_lockout_service()` | `otp_lockout` | `LockoutTargetSpec`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | `OTPLockoutServiceLogAdapter` |

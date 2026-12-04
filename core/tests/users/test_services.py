@@ -5,21 +5,22 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 
 from core.apps.users import get_otp_log_model, get_social_account_model, get_user_model
+from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import (
     OTPChannelChoices,
     OTPDeliveryStatusChoices,
     OTPPurposeChoices,
     SocialProviderChoices,
 )
-from core.apps.users.services.otp import (
-    BaseOTPService,
-    EmailOTPService,
-    OTPService,
-    OTPServiceFactory,
-    PhoneOTPService,
-)
 from core.apps.users.services.social import GoogleAuthService, SocialAuthServiceFactory
-from core.apps.users.tasks import create_otp_log_task, send_otp_task
+from core.apps.users.tasks import (
+    create_otp_log_task,
+    send_account_unlock_email_task,
+    send_otp_task,
+)
+from core.apps.users.utils import check_user_exists_for_otp
+from core.services import get_otp_service
+from core.services.otp import OTPSendInput, OTPService, OTPVerifyInput
 from core.services.sms.backends import BaseSMSBackend, ConsoleSMSBackend
 from core.utils.generators.username import UsernameGenerator, generate_unique_username
 
@@ -98,129 +99,162 @@ class TestOTPServiceUnits:
         assert len(h1) == 64
 
     def test_otp_verification_success(self):
+        service = get_otp_service()
         identifier = "+1234567890"
         code = "654321"
         OTPService.set_otp_cache(identifier, code, timeout=300)
 
-        is_valid, msg = OTPService.verify_otp(identifier, code)
-        assert is_valid is True
-        assert "verified" in msg.lower()
+        res = service.verify_otp(OTPVerifyInput(identifier=identifier, code=code))
+        assert res.valid is True
+        assert "verified" in res.message.lower()
 
         # Cache should be invalidated after successful verify
-        is_valid2, _ = OTPService.verify_otp(identifier, code)
-        assert is_valid2 is False
+        res2 = service.verify_otp(OTPVerifyInput(identifier=identifier, code=code))
+        assert res2.valid is False
 
     def test_otp_verification_invalid_code(self):
+        service = get_otp_service()
         identifier = "+1234567890"
         code = "654321"
         OTPService.set_otp_cache(identifier, code, timeout=300)
 
-        is_valid, msg = OTPService.verify_otp(identifier, "000000")
-        assert is_valid is False
-        assert "invalid" in msg.lower()
+        res = service.verify_otp(OTPVerifyInput(identifier=identifier, code="000000"))
+        assert res.valid is False
+        assert "invalid" in res.message.lower()
 
     def test_otp_verification_missing_or_expired(self):
-        is_valid, msg = OTPService.verify_otp("+9999999999", "123456")
-        assert is_valid is False
-        assert "expired" in msg.lower()
+        service = get_otp_service()
+        res = service.verify_otp(
+            OTPVerifyInput(identifier="+9999999999", code="123456")
+        )
+        assert res.valid is False
+        assert "expired" in res.message.lower()
 
     def test_otp_max_attempts_lockout(self):
+        service = get_otp_service()
         identifier = "+1234567890"
         code = "654321"
         OTPService.set_otp_cache(identifier, code, timeout=300)
 
         # Fail 5 times
         for _ in range(5):
-            OTPService.verify_otp(identifier, "999999")
+            service.verify_otp(OTPVerifyInput(identifier=identifier, code="999999"))
 
         # 6th attempt should report lockout
-        is_valid, msg = OTPService.verify_otp(identifier, code)
-        assert is_valid is False
-        assert "too many" in msg.lower()
+        res = service.verify_otp(OTPVerifyInput(identifier=identifier, code=code))
+        assert res.valid is False
+        assert "too many" in res.message.lower()
 
 
 class TestPhoneAndEmailOTPServices:
-    """Tests for channel-specific OTP template implementations."""
+    """Tests for users existence checks and unified channel-switching OTPService."""
 
     def test_phone_otp_check_user_exists(self):
         with patch.object(User.objects, "filter") as mock_filter:
-            service = PhoneOTPService()
             mock_filter.return_value.exists.return_value = True
-            assert service.check_user_exists("+1555123456") is True
+            assert (
+                check_user_exists_for_otp("+1555123456", OTPChannelChoices.PHONE)
+                is True
+            )
 
             mock_filter.return_value.exists.return_value = False
-            assert service.check_user_exists("+1555999999") is False
+            assert (
+                check_user_exists_for_otp("+1555999999", OTPChannelChoices.PHONE)
+                is False
+            )
 
-    @patch("core.apps.users.services.otp.sms.app_settings")
-    def test_phone_otp_deliver(self, mock_settings):
+    def test_phone_otp_deliver(self):
         mock_backend = MagicMock()
         mock_backend.return_value.send_sms.return_value = True
-        mock_settings.SMS_BACKEND = mock_backend
 
-        service = PhoneOTPService()
-        result = service.deliver(
-            identifier="+1555123456", code="123456", message="Code: 123456"
+        service = get_otp_service()
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="+1555123456",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.SIGNUP,
+                message="Code: 123456",
+            ),
+            sms_backend_class=mock_backend,
+            sms_mock=False,
         )
-        assert result is True
+        assert out.success is True
         mock_backend.return_value.send_sms.assert_called_once_with(
             to="+1555123456", message="Code: 123456"
         )
 
     def test_email_otp_check_user_exists(self):
         with patch.object(User.objects, "filter") as mock_filter:
-            service = EmailOTPService()
             mock_filter.return_value.exists.return_value = True
-            assert service.check_user_exists("test@example.com") is True
+            assert (
+                check_user_exists_for_otp("test@example.com", OTPChannelChoices.EMAIL)
+                is True
+            )
 
             mock_filter.return_value.exists.return_value = False
-            assert service.check_user_exists("nobody@example.com") is False
+            assert (
+                check_user_exists_for_otp("nobody@example.com", OTPChannelChoices.EMAIL)
+                is False
+            )
 
-    @patch("core.apps.users.services.otp.email.send_mail")
-    def test_email_otp_deliver_success(self, mock_send_mail):
-        service = EmailOTPService()
-        result = service.deliver(
-            identifier="test@example.com", code="123456", message="Code: 123456"
+    def test_email_otp_deliver_success(self, mailoutbox):
+        from django.core.mail.backends.locmem import (  # noqa: PLC0415
+            EmailBackend as LocMemEmailBackend,
         )
-        assert result is True
-        mock_send_mail.assert_called_once()
 
-    @patch("core.apps.users.services.otp.email.send_mail")
-    def test_email_otp_deliver_failure(self, mock_send_mail):
-        mock_send_mail.side_effect = Exception("SMTP connection failure")
-        service = EmailOTPService()
-        result = service.deliver(
-            identifier="test@example.com", code="123456", message="Code: 123456"
+        service = get_otp_service()
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="test@example.com",
+                channel=OTPChannelChoices.EMAIL,
+                purpose=OTPPurposeChoices.SIGNUP,
+                message="Code: 123456",
+            ),
+            email_backend_class=LocMemEmailBackend,
+            email_mock=False,
         )
-        assert result is False
+        assert out.success is True
+        assert len(mailoutbox) == 1
 
+    def test_email_otp_deliver_failure(self):
+        class _BrokenEmailBackend:
+            def send_messages(self, _messages):
+                raise Exception("SMTP connection failure")
 
-class TestOTPServiceFactory:
-    """Tests for OTPServiceFactory strategy dispatch."""
-
-    def test_get_service_phone(self):
-        service = OTPServiceFactory.get_service(OTPChannelChoices.PHONE)
-        assert isinstance(service, PhoneOTPService)
-
-    def test_get_service_email(self):
-        service = OTPServiceFactory.get_service(OTPChannelChoices.EMAIL)
-        assert isinstance(service, EmailOTPService)
-
-    def test_get_service_unsupported(self):
-        with pytest.raises(ValueError, match="Unsupported OTP delivery channel"):
-            OTPServiceFactory.get_service("carrier_pigeon")
-
-    @patch.object(PhoneOTPService, "send_otp")
-    def test_send_otp_dispatch(self, mock_send_otp):
-        mock_send_otp.return_value = True
-        result = OTPServiceFactory.send_otp(
-            identifier="+1555123456",
-            channel=OTPChannelChoices.PHONE,
-            purpose=OTPPurposeChoices.LOGIN,
+        service = get_otp_service()
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="test@example.com",
+                channel=OTPChannelChoices.EMAIL,
+                purpose=OTPPurposeChoices.SIGNUP,
+                message="Code: 123456",
+            ),
+            email_backend_class=_BrokenEmailBackend,
+            email_mock=False,
         )
-        assert result is True
-        mock_send_otp.assert_called_once_with(
-            identifier="+1555123456", purpose=OTPPurposeChoices.LOGIN
+        assert out.success is False
+
+
+class TestOTPServiceChannelRouting:
+    """Tests for unified OTPService channel switching."""
+
+    def test_unsupported_channel_returns_failed_output(self):
+        out = get_otp_service().send_otp(
+            OTPSendInput(identifier="user@example.com", channel="carrier_pigeon")
         )
+        assert out.success is False
+        assert "Unsupported OTP delivery channel" in out.message
+
+    def test_send_otp_dispatch_phone(self):
+        out = get_otp_service().send_otp(
+            OTPSendInput(
+                identifier="+1555123456",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.SIGNUP,
+            )
+        )
+        assert out.success is True
+        assert out.channel == OTPChannelChoices.PHONE
 
 
 class TestSocialAuthServices:
@@ -400,19 +434,22 @@ class TestOTPLogServiceFunctionality:
     def teardown_method(self):
         cache.clear()
 
-    @patch("core.apps.users.services.otp.base.queue_task")
-    @patch.object(PhoneOTPService, "check_user_exists", return_value=True)
-    @patch.object(PhoneOTPService, "deliver", return_value=True)
-    def test_send_otp_success_queues_sent_log(
-        self, mock_deliver, mock_exists, mock_queue_task
-    ):
-        service = PhoneOTPService()
-        result = service.send_otp(
-            identifier="+1555123456", purpose=OTPPurposeChoices.LOGIN
+    @patch("core.apps.users.adapters.queue_task")
+    @patch.object(OTPService, "_deliver_via_channel", return_value=True)
+    def test_send_otp_success_queues_sent_log(self, mock_deliver, mock_queue_task):
+        service = get_otp_service(log_adapter=UsersOTPServiceLogAdapter())
+        mock_exists = MagicMock(return_value=True)
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="+1555123456",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.LOGIN,
+            ),
+            existence_checker=mock_exists,
         )
 
-        assert result is True
-        mock_exists.assert_called_once_with("+1555123456")
+        assert out.success is True
+        mock_exists.assert_called_once_with("+1555123456", OTPChannelChoices.PHONE)
         mock_deliver.assert_called_once()
         mock_queue_task.assert_called_once()
         task_name = mock_queue_task.call_args[0][0]
@@ -427,18 +464,22 @@ class TestOTPLogServiceFunctionality:
         assert task_kwargs["purpose"] == OTPPurposeChoices.LOGIN
         assert "successfully" in task_kwargs["message"]
 
-    @patch("core.apps.users.services.otp.base.queue_task")
-    @patch.object(PhoneOTPService, "check_user_exists", return_value=False)
-    @patch.object(PhoneOTPService, "deliver")
+    @patch("core.apps.users.adapters.queue_task")
+    @patch.object(OTPService, "_deliver_via_channel")
     def test_send_otp_user_not_found_queues_failed_log(
-        self, mock_deliver, mock_exists, mock_queue_task
+        self, mock_deliver, mock_queue_task
     ):
-        service = PhoneOTPService()
-        result = service.send_otp(
-            identifier="+1555000000", purpose=OTPPurposeChoices.LOGIN
+        service = get_otp_service(log_adapter=UsersOTPServiceLogAdapter())
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="+1555000000",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.LOGIN,
+            ),
+            existence_checker=MagicMock(return_value=False),
         )
 
-        assert result is False
+        assert out.success is False
         mock_deliver.assert_not_called()
         mock_queue_task.assert_called_once()
         task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
@@ -446,37 +487,46 @@ class TestOTPLogServiceFunctionality:
         assert "No user found" in task_kwargs["message"]
         assert "traceback" in task_kwargs
 
-    @patch("core.apps.users.services.otp.base.queue_task")
-    @patch.object(PhoneOTPService, "check_user_exists")
-    @patch.object(PhoneOTPService, "deliver", return_value=False)
+    @patch("core.apps.users.adapters.queue_task")
+    @patch.object(OTPService, "_deliver_via_channel", return_value=False)
     def test_send_otp_delivery_failure_queues_failed_log(
-        self, mock_deliver, mock_exists, mock_queue_task
+        self, mock_deliver, mock_queue_task
     ):
-        service = PhoneOTPService()
-        result = service.send_otp(
-            identifier="+1555123456", purpose=OTPPurposeChoices.SIGNUP
+        service = get_otp_service(log_adapter=UsersOTPServiceLogAdapter())
+        mock_exists = MagicMock()
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="+1555123456",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.SIGNUP,
+            ),
+            existence_checker=mock_exists,
         )
 
-        assert result is False
+        assert out.success is False
         mock_exists.assert_not_called()
         mock_queue_task.assert_called_once()
         task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.FAILED.value
         assert "Failed to deliver" in task_kwargs["message"]
 
-    @patch("core.apps.users.services.otp.base.queue_task")
+    @patch("core.apps.users.adapters.queue_task")
     @patch.object(
-        PhoneOTPService, "deliver", side_effect=RuntimeError("SMS Gateway 500")
+        OTPService, "_deliver_via_channel", side_effect=RuntimeError("SMS Gateway 500")
     )
     def test_send_otp_delivery_exception_queues_failed_log(
         self, mock_deliver, mock_queue_task
     ):
-        service = PhoneOTPService()
-        result = service.send_otp(
-            identifier="+1555123456", purpose=OTPPurposeChoices.SIGNUP
+        service = get_otp_service(log_adapter=UsersOTPServiceLogAdapter())
+        out = service.send_otp(
+            OTPSendInput(
+                identifier="+1555123456",
+                channel=OTPChannelChoices.PHONE,
+                purpose=OTPPurposeChoices.SIGNUP,
+            )
         )
 
-        assert result is False
+        assert out.success is False
         mock_queue_task.assert_called_once()
         task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.FAILED.value
@@ -489,7 +539,7 @@ class TestOTPLogServiceFunctionality:
             mock_log.status = OTPDeliveryStatusChoices.SENT.value
             mock_filter.return_value.order_by.return_value.first.return_value = mock_log
 
-            updated = BaseOTPService._mark_otp_log_verified("+1555123456")
+            updated = UsersOTPServiceLogAdapter._mark_otp_log_verified("+1555123456")
 
             assert updated is mock_log
             assert mock_log.status == OTPDeliveryStatusChoices.VERIFIED.value
@@ -501,7 +551,7 @@ class TestOTPLogServiceFunctionality:
             mock_log = MagicMock()
             mock_filter.return_value.order_by.return_value.first.return_value = mock_log
 
-            BaseOTPService._mark_otp_log_verified("Alice@EXAMPLE.com ")
+            UsersOTPServiceLogAdapter._mark_otp_log_verified("Alice@EXAMPLE.com ")
 
             mock_filter.assert_called_once()
             filter_kwargs = mock_filter.call_args[1]
@@ -512,7 +562,7 @@ class TestOTPLogServiceFunctionality:
         with patch.object(OTPLog.objects, "filter") as mock_filter:
             mock_filter.return_value.order_by.return_value.first.return_value = None
 
-            updated = BaseOTPService._mark_otp_log_verified("+1555999999")
+            updated = UsersOTPServiceLogAdapter._mark_otp_log_verified("+1555999999")
 
             assert updated is None
 
@@ -520,7 +570,7 @@ class TestOTPLogServiceFunctionality:
         with patch.object(
             OTPLog.objects, "filter", side_effect=Exception("DB connection dropped")
         ):
-            updated = BaseOTPService._mark_otp_log_verified("+1555123456")
+            updated = UsersOTPServiceLogAdapter._mark_otp_log_verified("+1555123456")
             assert updated is None
 
     def test_create_otp_log_task_execution(self):
@@ -564,9 +614,9 @@ class TestOTPLogServiceFunctionality:
                 traceback="",
             )
 
-    @patch.object(OTPServiceFactory, "send_otp")
-    def test_send_otp_task_execution(self, mock_factory_send):
-        mock_factory_send.return_value = True
+    @patch("core.apps.users.tasks.get_otp_service")
+    def test_send_otp_task_execution(self, mock_get_otp):
+        mock_otp_service = mock_get_otp.return_value
         result = send_otp_task(
             identifier="+1555123456",
             channel=OTPChannelChoices.PHONE,
@@ -574,8 +624,19 @@ class TestOTPLogServiceFunctionality:
         )
 
         assert "sent successfully" in result
-        mock_factory_send.assert_called_once_with(
-            identifier="+1555123456",
-            channel=OTPChannelChoices.PHONE,
-            purpose=OTPPurposeChoices.LOGIN,
+        send_input = mock_otp_service.send_otp.call_args[0][0]
+        assert send_input.identifier == "+1555123456"
+        assert send_input.channel == OTPChannelChoices.PHONE
+        assert send_input.purpose == OTPPurposeChoices.LOGIN
+
+    def test_send_account_unlock_email_task_uses_email_service(self, capsys):
+        import uuid  # noqa: PLC0415
+
+        result = send_account_unlock_email_task(
+            user_id=str(uuid.uuid4()),
+            token="tok-123",
+            recipient_email="unlock@example.com",
         )
+        assert "Unlock email sent to unlock@example.com" in result
+        captured = capsys.readouterr()
+        assert "Action Required: Unlock Your Account" in captured.out

@@ -37,9 +37,14 @@ from core.apps.users.api.serializers import (
     PhoneOTPSignupSerializer,
 )
 from core.apps.users.constants import SocialProviderChoices
-from core.apps.users.services.auth_lockout import AuthLockoutService
 from core.apps.users.services.social import SocialAuthServiceFactory
-from core.apps.users.utils import get_auth_redirect_url
+from core.apps.users.utils import (
+    clear_user_attempts,
+    get_auth_redirect_url,
+    is_user_locked,
+    record_user_failed_attempt,
+    unlock_user_account,
+)
 
 if typing.TYPE_CHECKING:
     from core.apps.users.models_abstract import AbstractUser
@@ -170,7 +175,7 @@ class PasswordAuthViewSet(viewsets.GenericViewSet):
 
         username = request.data.get("username", "").strip()
 
-        if AuthLockoutService.is_locked(username):
+        if is_user_locked(username):
             return Response(
                 {
                     "detail": _(
@@ -185,7 +190,7 @@ class PasswordAuthViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             LOGGER.warning(f"Login failed for username {username}: {serializer.errors}")
-            remaining, is_locked = AuthLockoutService.record_failed_attempt(username)
+            remaining, is_locked = record_user_failed_attempt(username)
             if is_locked:
                 return Response(
                     {
@@ -205,7 +210,7 @@ class PasswordAuthViewSet(viewsets.GenericViewSet):
             )
 
         user = serializer.validated_data["user"]
-        AuthLockoutService.clear_attempts(username)
+        clear_user_attempts(username)
         return _build_auth_response(request, user, status_code=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="signup")
@@ -321,7 +326,7 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
             raise PermissionDenied(_("OTP authentication is currently disabled."))
 
         email = request.data.get("email", "").strip().lower()
-        if AuthLockoutService.is_locked(email):
+        if is_user_locked(email):
             return Response(
                 {
                     "detail": _("Account locked due to too many failed attempts."),
@@ -335,7 +340,7 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
 
         user = serializer.validated_data["user"]
-        AuthLockoutService.clear_attempts(email)
+        clear_user_attempts(email)
         return _build_auth_response(request, user, status_code=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="signup")
@@ -364,7 +369,7 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
         user = serializer.save()
         email = serializer.validated_data.get("email")
         if email:
-            AuthLockoutService.clear_attempts(email)
+            clear_user_attempts(email)
         return _build_auth_response(request, user, status_code=status.HTTP_201_CREATED)
 
 
@@ -453,7 +458,7 @@ class SMSOTPAuthViewSet(viewsets.GenericViewSet):
             raise PermissionDenied(_("OTP authentication is currently disabled."))
 
         raw_phone = request.data.get("phone_number", "")
-        if AuthLockoutService.is_locked(raw_phone):
+        if is_user_locked(raw_phone):
             return Response(
                 {
                     "detail": _("Account locked due to too many failed attempts."),
@@ -468,7 +473,7 @@ class SMSOTPAuthViewSet(viewsets.GenericViewSet):
 
         user = serializer.validated_data["user"]
         validated_phone = serializer.validated_data.get("phone_number")
-        AuthLockoutService.clear_attempts(validated_phone)
+        clear_user_attempts(validated_phone)
         return _build_auth_response(request, user, status_code=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="signup")
@@ -503,7 +508,7 @@ class SMSOTPAuthViewSet(viewsets.GenericViewSet):
                 if hasattr(validated_phone, "as_e164")
                 else str(validated_phone)
             )
-            AuthLockoutService.clear_attempts(clear_target)
+            clear_user_attempts(clear_target)
 
         return _build_auth_response(request, user, status_code=status.HTTP_201_CREATED)
 
@@ -588,7 +593,7 @@ class AccountUnlockView(APIView):
             Response: JSON payload indicating success and unlock status.
         """
         token = request.query_params.get("token", "")
-        success, message = AuthLockoutService.verify_and_unlock_account(token)
+        success, message = unlock_user_account(token)
         if success:
             return Response(
                 {"detail": message, "unlocked": True},

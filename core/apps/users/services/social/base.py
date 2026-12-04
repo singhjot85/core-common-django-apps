@@ -1,3 +1,4 @@
+# TODO: Extract social auth services into core/services/social/ with dataclass contracts and log adapters.
 import abc
 import logging
 import typing

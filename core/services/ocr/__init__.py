@@ -29,6 +29,11 @@ from .service import OCRService
 from .validators import numeric_value, validate_pdf
 
 
+def get_ocr_service(*args, **kwargs) -> OCRService:
+    """Resolve and return an ``OCRService`` instance for the current tenant context."""
+    return OCRService(*args, **kwargs)
+
+
 def process_document(
     pdf_bytes: bytes,
     doc_type: str | None = None,
@@ -75,6 +80,7 @@ __all__ = [
     "classify",
     "clean_text",
     "extract_text",
+    "get_ocr_service",
     "mask_tail",
     "numeric_value",
     "process_document",

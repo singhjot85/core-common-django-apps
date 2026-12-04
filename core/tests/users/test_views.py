@@ -14,6 +14,7 @@ from core.apps.users.api.views import (
 )
 from core.apps.users.constants import OTPPurposeChoices
 from core.apps.users.factories import UserFactory
+from core.services.otp import OTPVerifyOutput
 
 User = get_user_model()
 
@@ -97,7 +98,7 @@ class TestUsersViews:
         # Ensure task was queued
         assert mock_queue_task.called
 
-    @patch("core.apps.users.services.otp.factory.OTPServiceFactory.send_otp")
+    @patch("core.services.otp.OTPService.send_otp")
     @patch("core.apps.users.api.serializers.base.queue_task")
     def test_otp_send_view_queue_failure_does_not_execute_sync_fallback(
         self, mock_queue_task, mock_send_otp
@@ -116,9 +117,13 @@ class TestUsersViews:
         assert response.status_code == status.HTTP_202_ACCEPTED
         mock_send_otp.assert_not_called()
 
-    @patch("core.apps.users.api.serializers.base.OTPServiceFactory.verify_otp")
-    def test_otp_verify_view_invalid_otp_returns_400(self, mock_verify):
-        mock_verify.return_value = (False, "Invalid OTP code.")
+    @patch("core.apps.users.api.serializers.base.get_otp_service")
+    def test_otp_verify_view_invalid_otp_returns_400(self, mock_get_otp_service):
+        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+            valid=False,
+            identifier="+12025550123",
+            message="Invalid OTP code.",
+        )
 
         view = SMSOTPAuthViewSet.as_view({"post": "login"})
         request = self.factory.post(
@@ -208,10 +213,14 @@ class TestUsersViews:
         assert response.data["user"]["username"] == "spaced_password_user"
 
     @pytest.mark.django_db
-    @patch("core.apps.users.api.serializers.base.OTPServiceFactory.verify_otp")
-    def test_otp_verify_view_case_insensitive_email(self, mock_verify):
+    @patch("core.apps.users.api.serializers.base.get_otp_service")
+    def test_otp_verify_view_case_insensitive_email(self, mock_get_otp_service):
         """EmailOTPAuthViewSet matches registered email case-insensitively."""
-        mock_verify.return_value = (True, "OTP verified")
+        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+            valid=True,
+            identifier="john.doe@example.com",
+            message="OTP verified",
+        )
         user = UserFactory(
             username="mixed_case_user",
             email="john.doe@example.com",

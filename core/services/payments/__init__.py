@@ -2,6 +2,8 @@
 Domain-agnostic Payment processing service, contracts, adapters, and backends.
 """
 
+from typing import Any
+
 from .adapters import LoggingPaymentServiceLogAdapter, PaymentServiceLogAdapter
 from .contracts import (
     PaymentChargeInput,
@@ -10,6 +12,12 @@ from .contracts import (
     PaymentRefundOutput,
 )
 from .service import BasePaymentService, MockPaymentService, PaymentService
+
+
+def get_payment_service(*args: Any, **kwargs: Any) -> BasePaymentService:
+    """Resolve and return a live or mock payment service based on tenant ``Integration``."""
+    return PaymentService(*args, **kwargs)
+
 
 __all__ = [
     "BasePaymentService",
@@ -21,4 +29,5 @@ __all__ = [
     "PaymentRefundOutput",
     "PaymentService",
     "PaymentServiceLogAdapter",
+    "get_payment_service",
 ]

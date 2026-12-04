@@ -9,6 +9,7 @@ from typing import Any
 
 from django.apps import apps as django_apps
 from django.conf import settings
+from django.db import transaction
 
 LOGGER = logging.getLogger(__name__)
 
@@ -139,7 +140,8 @@ class BaseService:
             Integration = django_apps.get_model(
                 integration_model_label, require_ready=False
             )
-            return Integration.objects.get(integration_key=cls.SERVICE_KEY)
+            with transaction.atomic():
+                return Integration.objects.get(integration_key=cls.SERVICE_KEY)
         except Exception as exc:
             LOGGER.debug(
                 "Integration lookup skipped/missed for service_key=%s: %s",
