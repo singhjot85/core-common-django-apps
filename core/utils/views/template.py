@@ -1,15 +1,22 @@
 """
 Base view classes and template helper utilities.
 
-Provides BaseTemplateView supplying standard routing context, branding variables,
-URL action endpoints, and centralized i18n template labels.
+Provides ``CoreTemplateView`` with opt-in, lazy context injection for API action
+URLs, social SSO links, branding, routing, request-level i18n, and localized labels,
+plus ``SetLanguageView`` and ``get_auth_redirect_url``.
 """
 
+import json
+import typing
+
 from django.conf import settings
+from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
 from django.views.generic.base import TemplateView
 
-from core.utils.views.labels import resolve_labels
+from core.utils.views.labels import LabelDict, get_current_ui_language, resolve_labels
 
 
 def _safe_reverse(viewname: str, fallback: str) -> str:
@@ -17,11 +24,11 @@ def _safe_reverse(viewname: str, fallback: str) -> str:
     Safely reverse a URL name or return a fallback path if resolution fails.
 
     Args:
-        viewname: Django URL pattern name.
-        fallback: Fallback URL string.
+        viewname (str): Django URL pattern name.
+        fallback (str): Fallback URL string.
 
     Returns:
-        Reversed URL string or fallback.
+        str: Reversed URL string or fallback.
     """
     try:
         return reverse(viewname)
@@ -29,141 +36,345 @@ def _safe_reverse(viewname: str, fallback: str) -> str:
         return fallback
 
 
-class BaseTemplateView(TemplateView):
+def _get_supported_languages() -> list[tuple[str, str]]:
     """
-    Base TemplateView supplying standard contextual data for server-rendered UI pages.
+    Return configured ``SUPPORTED_LANGUAGES`` as ``(code, label)`` pairs.
+    """
+    raw = getattr(settings, "SUPPORTED_LANGUAGES", [("en", "English")])
+    normalized = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            normalized.append((str(item[0]), str(item[1])))
+        else:
+            normalized.append((str(item), str(item)))
+    return normalized
 
-    Injects API action URLs, social SSO endpoints, legal links, branding assets,
-    and localized UI labels resolved from database configuration with humanized fallbacks.
+
+def _get_supported_language_codes() -> set[str]:
+    """
+    Return the set of supported ISO language codes.
+    """
+    return {code for code, _ in _get_supported_languages()}
+
+
+def is_safe_redirect_url(
+    request: typing.Any,
+    target: str,
+    *,
+    only_in_app: bool = True,
+) -> bool:
+    """
+    Return True if ``target`` is a safe redirect URL for ``request``.
+
+    Args:
+        request (Any): Incoming Django or DRF request.
+        target (str): Candidate redirect URL.
+        only_in_app (bool, optional): Restrict redirects to the current request host.
+            When False, falls back to ``settings.ALLOWED_HOSTS``. Defaults to True.
+
+    Returns:
+        bool: True when ``target`` passes host and scheme validation.
+    """
+    if not target:
+        return False
+
+    if only_in_app:
+        allowed_hosts = {request.get_host()} if hasattr(request, "get_host") else None
+    else:
+        allowed_hosts = set(getattr(settings, "ALLOWED_HOSTS", [])) or None
+
+    require_https = request.is_secure() if hasattr(request, "is_secure") else False
+    return url_has_allowed_host_and_scheme(
+        url=target,
+        allowed_hosts=allowed_hosts,
+        require_https=require_https,
+    )
+
+
+def get_auth_redirect_url(
+    request: typing.Any,
+    *,
+    only_in_app: bool = True,
+) -> str:
+    """
+    Resolve post-authentication redirect destination URL safely.
+
+    Checks ``next`` in request payload and query params, verifying that the target
+    is a safe URL to prevent open redirects. Falls back to ``LOGIN_REDIRECT_URL``
+    or ``"/"``.
+
+    Args:
+        request (Any): The incoming DRF or Django HTTP request.
+        only_in_app (bool, optional): Restrict redirects to the current request host.
+            Defaults to True.
+
+    Returns:
+        str: Validated, safe redirect path string.
+    """
+    target_candidate = None
+    if hasattr(request, "data") and isinstance(request.data, dict):
+        target_candidate = request.data.get("next")
+    elif hasattr(request, "POST") and request.POST.get("next"):
+        target_candidate = request.POST.get("next")
+    elif getattr(request, "body", None):
+        try:
+            payload = json.loads(request.body)
+            if isinstance(payload, dict):
+                target_candidate = payload.get("next")
+        except Exception:
+            target_candidate = None
+
+    if not target_candidate and hasattr(request, "GET"):
+        target_candidate = request.GET.get("next")
+
+    fallback = str(getattr(settings, "LOGIN_REDIRECT_URL", "/") or "/")
+
+    if target_candidate and isinstance(target_candidate, str):
+        target = target_candidate.strip()
+        if target and is_safe_redirect_url(request, target, only_in_app=only_in_app):
+            return target
+
+    return fallback
+
+
+class CoreTemplateContextMixin:
+    """
+    Mixin providing opt-in, lazy context injection for server-rendered UI templates.
+
+    All optional context sections are disabled by default (``False``) so subclasses
+    only pay for and expose the context they explicitly enable.
     """
 
-    template_name = None
     template_label_interface_type: str = "users_template_label"
-    labels: dict = None
+    labels: dict | None = None
 
-    # Default url-action mapping shipped with each template
-    DEFAULT_URL_ACTION_MAP: dict[str, tuple] = {
-        "login_action": ("auth-password-login", "/api/users/v1/auth/password/login/"),
-        "signup_action": (
-            "auth-password-signup",
-            "/api/users/v1/auth/password/signup/",
-        ),
-        "otp_login_phone_action": (
-            "auth-otp-sms-login",
-            "/api/users/v1/auth/otp/sms/login/",
-        ),
-        "otp_signup_phone_action": (
-            "auth-otp-sms-signup",
-            "/api/users/v1/auth/otp/sms/signup/",
-        ),
-        "otp_send_phone_action": (
-            "auth-otp-sms-send",
-            "/api/users/v1/auth/otp/sms/send/",
-        ),
-        "otp_login_email_action": (
-            "auth-otp-email-login",
-            "/api/users/v1/auth/otp/email/login/",
-        ),
-        "otp_signup_email_action": (
-            "auth-otp-email-signup",
-            "/api/users/v1/auth/otp/email/signup/",
-        ),
-        "otp_send_email_action": (
-            "auth-otp-email-send",
-            "/api/users/v1/auth/otp/email/send/",
-        ),
-        "otp_send_action": ("auth-otp-sms-send", "/api/users/v1/auth/otp/sms/send/"),
-        "otp_verify_action": (
-            "auth-otp-sms-login",
-            "/api/users/v1/auth/otp/sms/login/",
-        ),
-        "forgot_password_action": (
-            "password-reset",
-            "/api/users/v1/auth/password/reset/",
-        ),
-    }
+    # Opt-in context flags (all False by default; subclasses enable what they need)
+    include_url_actions: bool = False
+    include_otp_actions: bool = False
+    include_social_urls: bool = False
+    include_branding: bool = False
+    include_auth_routes: bool = False
+    include_legal_routes: bool = False
+    include_redirect_url: bool = False
+    include_language_context: bool = False
+    include_labels: bool = False
 
-    # Additional mapping that a subclass wants to use
-    URL_ACTION_MAP: dict = None
-
-    def add_url_context(self, social_urls: bool, context: dict):
+    def _resolve_language(self) -> tuple[str, bool]:
         """
-        Populate API action URLs and social authentication endpoints into context.
-
-        Args:
-            social_urls (bool): If True, resolves and injects third-party SSO endpoints.
-            context (dict): The template context dictionary to modify.
+        Resolve active UI language from ``?lang=``, cookie, or ``LANGUAGE_CODE``.
         """
-        # Update default url mappings to context data
-        for key, val in self.DEFAULT_URL_ACTION_MAP.items():
-            context.setdefault(key, _safe_reverse(*val))
+        request = getattr(self, "request", None)
+        supported_codes = _get_supported_language_codes()
 
-        if self.URL_ACTION_MAP:
-            # Update additional url mappings to context data
-            for key, val in self.URL_ACTION_MAP.items():
-                context.setdefault(key, _safe_reverse(*val))
+        if request is not None:
+            query_lang = (request.GET.get("lang") or "").strip()
+            if query_lang and query_lang in supported_codes:
+                return query_lang, True
 
-        # Social SSO URLs
-        if social_urls:
-            context.setdefault(
-                "sso_google_url",
-                _safe_reverse(
-                    "social-google-login", "/api/users/v1/auth/social/google/"
-                ),
-            )
-            context.setdefault("sso_apple_url", "#apple")
-            context.setdefault("sso_meta_url", "#meta")
+            cookie_name = getattr(settings, "LANGUAGE_COOKIE_NAME", "django_language")
+            cookie_lang = (request.COOKIES.get(cookie_name) or "").strip()
+            if cookie_lang and cookie_lang in supported_codes:
+                return cookie_lang, False
 
-    def add_branding_context(self, context: dict):
+        return get_current_ui_language(), False
+
+    @property
+    def language(self) -> str:
         """
-        Inject project-level branding metadata and logo assets into context.
-
-        Args:
-            context (dict): The template context dictionary to modify.
+        Active UI language code for the current request.
         """
-        context.setdefault(
-            "PROJECT_LABEL", getattr(settings, "PROJECT_LABEL", "[Project Label]")
+        lang, _ = self._resolve_language()
+        return lang
+
+    def get_url_actions(self) -> dict[str, str]:
+        """
+        Lazily build default password and recovery API action URLs.
+        """
+        return {
+            "login_action": _safe_reverse(
+                "auth-password-login", "/api/users/v1/auth/password/login/"
+            ),
+            "signup_action": _safe_reverse(
+                "auth-password-signup", "/api/users/v1/auth/password/signup/"
+            ),
+            "forgot_password_action": _safe_reverse(
+                "password-reset", "/api/users/v1/auth/password/reset/"
+            ),
+        }
+
+    def get_otp_actions(self) -> dict[str, str]:
+        """
+        Lazily build OTP send, login, and signup API action URLs.
+        """
+        return {
+            "otp_login_phone_action": _safe_reverse(
+                "auth-otp-sms-login", "/api/users/v1/auth/otp/sms/login/"
+            ),
+            "otp_signup_phone_action": _safe_reverse(
+                "auth-otp-sms-signup", "/api/users/v1/auth/otp/sms/signup/"
+            ),
+            "otp_send_phone_action": _safe_reverse(
+                "auth-otp-sms-send", "/api/users/v1/auth/otp/sms/send/"
+            ),
+            "otp_login_email_action": _safe_reverse(
+                "auth-otp-email-login", "/api/users/v1/auth/otp/email/login/"
+            ),
+            "otp_signup_email_action": _safe_reverse(
+                "auth-otp-email-signup", "/api/users/v1/auth/otp/email/signup/"
+            ),
+            "otp_send_email_action": _safe_reverse(
+                "auth-otp-email-send", "/api/users/v1/auth/otp/email/send/"
+            ),
+            "otp_send_action": _safe_reverse(
+                "auth-otp-sms-send", "/api/users/v1/auth/otp/sms/send/"
+            ),
+            "otp_verify_action": _safe_reverse(
+                "auth-otp-sms-login", "/api/users/v1/auth/otp/sms/login/"
+            ),
+        }
+
+    def get_social_urls(self) -> dict[str, str]:
+        """
+        Lazily build social SSO endpoint URLs.
+        """
+        return {
+            "sso_google_url": _safe_reverse(
+                "social-google-login", "/api/users/v1/auth/social/google/"
+            ),
+            "sso_apple_url": "#apple",
+            "sso_meta_url": "#meta",
+        }
+
+    def get_branding_context(self) -> dict[str, typing.Any]:
+        """
+        Lazily build project branding metadata.
+        """
+        return {
+            "PROJECT_LABEL": getattr(settings, "PROJECT_LABEL", "[Project Label]"),
+            "brand_logo_url": getattr(settings, "BRAND_LOGO_URL", None),
+        }
+
+    def get_auth_routes(self) -> dict[str, str]:
+        """
+        Lazily build UI authentication page routes.
+        """
+        return {
+            "login_url": _safe_reverse("ui-login", "/#/login/"),
+            "signup_url": _safe_reverse("ui-signup", "/#/signup/"),
+            "forgot_password_url": _safe_reverse(
+                "ui-forgot-password", "/#/forgot-password/"
+            ),
+            "logout_url": _safe_reverse("ui-logout", "/logout/"),
+        }
+
+    def get_legal_routes(self) -> dict[str, str]:
+        """
+        Lazily build legal and status page links.
+        """
+        return {
+            "privacy_url": getattr(settings, "PRIVACY_URL", "#privacy"),
+            "terms_url": getattr(settings, "TERMS_URL", "#terms"),
+            "status_url": getattr(settings, "STATUS_URL", "#status"),
+        }
+
+    def get_redirect_context(self) -> dict[str, str]:
+        """
+        Lazily resolve ``landing_page_url`` and validated ``redirect_url``.
+        """
+        landing_page_url = str(getattr(settings, "LOGIN_REDIRECT_URL", "/") or "/")
+        request = getattr(self, "request", None)
+        redirect_url = (
+            get_auth_redirect_url(request) if request is not None else landing_page_url
         )
-        context.setdefault("brand_logo_url", getattr(settings, "BRAND_LOGO_URL", None))
+        return {
+            "landing_page_url": landing_page_url,
+            "redirect_url": redirect_url,
+        }
 
-    def add_routing_context(self, context: dict):
+    def get_language_context(self) -> dict[str, typing.Any]:
         """
-        Inject client-side routing endpoints and legal/status page links into context.
-
-        Args:
-            context (dict): The template context dictionary to modify.
+        Lazily build ``current_lang``, ``supported_languages``, and ``set_language_url``.
         """
-        # Legal & Status URLs
-        context.setdefault("login_url", _safe_reverse("ui-login", "/#/login/"))
-        context.setdefault("signup_url", _safe_reverse("ui-signup", "/#/signup/"))
-        context.setdefault(
-            "forgot_password_url",
-            _safe_reverse("ui-forgot-password", "/#/forgot-password/"),
-        )
+        return {
+            "current_lang": self.language,
+            "supported_languages": _get_supported_languages(),
+            "set_language_url": _safe_reverse("set-language", "/set-language/"),
+        }
 
-        context.setdefault("privacy_url", getattr(settings, "PRIVACY_URL", "#privacy"))
-        context.setdefault("terms_url", getattr(settings, "TERMS_URL", "#terms"))
-        context.setdefault("status_url", getattr(settings, "STATUS_URL", "#status"))
-
-    def add_labels_context(self, context: dict):
+    def get_labels_context(self, context: dict[str, typing.Any]) -> LabelDict:
         """
-        Inject template labels from database configuration with backend overrides.
-
-        Args:
-            context (dict): The template context dictionary to modify.
+        Lazily resolve localized UI labels for the active language.
         """
         backend_labels = context.get("labels") or self.labels
-        context["labels"] = resolve_labels(
+        return resolve_labels(
             backend_labels=backend_labels,
             interface_type=self.template_label_interface_type,
+            language=context.get("current_lang") or self.language,
         )
 
-    def get_context_data(self, social_urls: bool = False, **kwargs):
+    @staticmethod
+    def _set_context_defaults(
+        context: dict[str, typing.Any],
+        defaults: dict[str, typing.Any],
+    ) -> None:
         """
-        Assemble comprehensive template context with URLs, branding, routing, and labels.
+        Populate ``context`` with key/value pairs from ``defaults`` without overwriting existing keys.
+        """
+        for key, val in defaults.items():
+            context.setdefault(key, val)
+
+    def add_url_context(self, context: dict[str, typing.Any]) -> None:
+        """
+        Inject password, OTP, and social SSO endpoints when enabled.
+        """
+        if self.include_url_actions:
+            self._set_context_defaults(context, self.get_url_actions())
+
+        if self.include_otp_actions:
+            self._set_context_defaults(context, self.get_otp_actions())
+
+        if self.include_social_urls:
+            self._set_context_defaults(context, self.get_social_urls())
+
+    def add_branding_context(self, context: dict[str, typing.Any]) -> None:
+        """
+        Inject branding metadata when ``include_branding`` is True.
+        """
+        if self.include_branding:
+            self._set_context_defaults(context, self.get_branding_context())
+
+    def add_routing_context(self, context: dict[str, typing.Any]) -> None:
+        """
+        Inject enabled routing contexts (auth routes, legal routes, redirect URL).
+        """
+        if self.include_auth_routes:
+            self._set_context_defaults(context, self.get_auth_routes())
+
+        if self.include_legal_routes:
+            self._set_context_defaults(context, self.get_legal_routes())
+
+        if self.include_redirect_url:
+            self._set_context_defaults(context, self.get_redirect_context())
+
+    def add_language_context(self, context: dict[str, typing.Any]) -> None:
+        """
+        Inject language-switching context when ``include_language_context`` is True.
+        """
+        if self.include_language_context:
+            self._set_context_defaults(context, self.get_language_context())
+
+    def add_labels_context(self, context: dict[str, typing.Any]) -> None:
+        """
+        Inject localized template labels when ``include_labels`` is True.
+        """
+        if self.include_labels:
+            context["labels"] = self.get_labels_context(context)
+
+    def get_context_data(self, **kwargs):
+        """
+        Assemble template context from opt-in lazy context builders.
 
         Args:
-            social_urls (bool, optional): If True, include social login URLs. Defaults to False.
             **kwargs: Additional keyword arguments passed from the dispatcher.
 
         Returns:
@@ -171,9 +382,92 @@ class BaseTemplateView(TemplateView):
         """
         context = super().get_context_data(**kwargs)
 
-        self.add_url_context(social_urls, context)
+        self.add_url_context(context)
         self.add_branding_context(context)
         self.add_routing_context(context)
+        self.add_language_context(context)
         self.add_labels_context(context)
 
         return context
+
+
+class CoreTemplateView(CoreTemplateContextMixin, TemplateView):
+    """
+    Base TemplateView combining ``CoreTemplateContextMixin`` with ``TemplateView``
+    and request-level language cookie persistence.
+    """
+
+    template_name = None
+
+    def render_to_response(self, context, **response_kwargs):
+        """
+        Render the template response and persist ``?lang=`` in the language cookie.
+
+        Args:
+            context (dict): Template context dictionary.
+            **response_kwargs: Keyword arguments passed to ``TemplateResponse``.
+
+        Returns:
+            HttpResponse: Rendered template response.
+        """
+        response = super().render_to_response(context, **response_kwargs)
+        current_lang, from_query = self._resolve_language()
+        if from_query:
+            cookie_name = getattr(settings, "LANGUAGE_COOKIE_NAME", "django_language")
+            response.set_cookie(
+                cookie_name,
+                current_lang,
+                httponly=False,
+                samesite="Lax",
+                path="/",
+            )
+        return response
+
+
+class SetLanguageView(View):
+    """
+    Switch the active UI language via ``GET`` or ``POST`` and persist it in cookies.
+
+    Validates ``lang`` against ``SUPPORTED_LANGUAGES`` and redirects safely to
+    ``next``, ``HTTP_REFERER``, or ``"/"``.
+    """
+
+    def _handle(self, request):
+        lang = (request.POST.get("lang") or request.GET.get("lang") or "").strip()
+        next_candidate = (
+            request.POST.get("next")
+            or request.GET.get("next")
+            or request.META.get("HTTP_REFERER")
+            or ""
+        ).strip()
+
+        target = (
+            next_candidate
+            if next_candidate and is_safe_redirect_url(request, next_candidate)
+            else "/"
+        )
+        response = redirect(target)
+
+        if lang in _get_supported_language_codes():
+            cookie_name = getattr(settings, "LANGUAGE_COOKIE_NAME", "django_language")
+            response.set_cookie(
+                cookie_name,
+                lang,
+                httponly=False,
+                samesite="Lax",
+                path="/",
+            )
+
+        return response
+
+    def get(self, request, *args, **kwargs):
+        """
+        Handle ``GET`` language switch requests.
+        """
+        return self._handle(request)
+
+    def post(self, request, *args, **kwargs):
+        """
+        Handle ``POST`` language switch requests.
+        """
+        return self._handle(request)

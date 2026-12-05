@@ -11,13 +11,12 @@ import typing
 from django.shortcuts import redirect
 
 from core.apps.users import app_settings
-from core.apps.users.utils import get_auth_redirect_url
-from core.utils.views import BaseTemplateView
+from core.utils.views import CoreTemplateView, get_auth_redirect_url
 
 LOGGER = logging.getLogger(__name__)
 
 
-class BaseAuthTemplateView(BaseTemplateView):
+class BaseAuthTemplateView(CoreTemplateView):
     """
     Base TemplateView for authentication-related server-rendered views.
 
@@ -29,6 +28,34 @@ class BaseAuthTemplateView(BaseTemplateView):
     initial_tab: str = "signin"
     initial_method: str = "password"
     auth_mode: str = "all"
+
+    include_branding = True
+    include_auth_routes = True
+    include_legal_routes = True
+    include_redirect_url = True
+    include_language_context = True
+    include_labels = True
+
+    @property
+    def include_url_actions(self) -> bool:
+        """
+        Enable password/recovery action URLs when password login is enabled.
+        """
+        return bool(app_settings.ENABLE_PASSWORD_LOGIN)
+
+    @property
+    def include_otp_actions(self) -> bool:
+        """
+        Enable OTP action URLs when OTP login is enabled.
+        """
+        return bool(app_settings.ENABLE_OTP_LOGIN)
+
+    @property
+    def include_social_urls(self) -> bool:
+        """
+        Enable social SSO URLs when social login is enabled.
+        """
+        return bool(app_settings.ENABLE_SOCIAL_LOGIN)
 
     def get_context_data(self, **kwargs: typing.Any) -> dict[str, typing.Any]:
         """
@@ -42,7 +69,7 @@ class BaseAuthTemplateView(BaseTemplateView):
         Returns:
             dict[str, Any]: Template context dictionary.
         """
-        context: dict = super().get_context_data(social_urls=True, **kwargs)
+        context: dict = super().get_context_data(**kwargs)
 
         # Tab & Mode Configuration
         context.setdefault("initial_tab", self.initial_tab)

@@ -1,5 +1,5 @@
 """
-Template and UI localization settings loaded when ``ENABLE_PROJECT_TEMPLATES`` is enabled.
+Default template and UI localization settings for ``core.config.settings.base``.
 """
 
 import os
@@ -10,7 +10,15 @@ _CORE_APP_DIR = os.path.join(
     "apps",
 )
 
-TEMPLATE_LABELS_FILES = {
+DEFAULT_LANGUAGE_COOKIE_NAME = "django_language"
+DEFAULT_SUPPORTED_LANGUAGES = [
+    ("en", "English"),
+    ("es", "Español"),
+    ("fr", "Français"),
+    ("hi", "हिन्दी"),
+]
+
+DEFAULT_TEMPLATE_LABELS_FILES = {
     "users_template_label": os.path.join(
         _CORE_APP_DIR,
         "configurations",

@@ -40,11 +40,11 @@ from core.apps.users.constants import SocialProviderChoices
 from core.apps.users.services.social import SocialAuthServiceFactory
 from core.apps.users.utils import (
     clear_user_attempts,
-    get_auth_redirect_url,
     is_user_locked,
     record_user_failed_attempt,
     unlock_user_account,
 )
+from core.utils.views.template import get_auth_redirect_url
 
 if typing.TYPE_CHECKING:
     from core.apps.users.models_abstract import AbstractUser
@@ -114,7 +114,10 @@ def _build_auth_response(
         {
             **tokens,
             "user": user_data,
-            "redirect_url": get_auth_redirect_url(request),
+            "redirect_url": get_auth_redirect_url(
+                request,
+                only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+            ),
         },
         status=status_code,
     )
