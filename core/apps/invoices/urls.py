@@ -1,3 +1,7 @@
+"""
+Versioned URL configuration for the ``invoices`` application.
+"""
+
 from django.urls import include, path
 
 from core.apps.invoices.api.views import (

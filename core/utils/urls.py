@@ -19,6 +19,9 @@ def resolve_root_view(root_url_path):
 
     Returns:
         callable: Django view callable suitable for ``path("", ...)``.
+
+    Raises:
+        ImportError: If ``root_url_path`` is a dotted string that cannot be imported.
     """
     target = (
         import_string(root_url_path)

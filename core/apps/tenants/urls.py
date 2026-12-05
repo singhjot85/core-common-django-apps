@@ -1,3 +1,7 @@
+"""
+Versioned URL configuration for the ``tenants`` application.
+"""
+
 from django.urls import include, path
 
 from core.apps.tenants.api.views import TenantBrandingViewSet

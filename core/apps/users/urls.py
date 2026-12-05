@@ -1,3 +1,7 @@
+"""
+Versioned URL configuration for the ``users`` application.
+"""
+
 from dj_rest_auth.views import (
     PasswordChangeView,
     PasswordResetConfirmView,
