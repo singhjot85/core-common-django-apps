@@ -79,7 +79,9 @@ core/
 │       ├── environment.py         # Jinja2 environment factory
 │       ├── filters/               # Modular filters (dates.py, currency.py)
 │       └── globals/               # Modular globals (urls.py)
-│   └── labels.py                  # Centralized i18n translations & LabelDict proxy
+│   └── views/
+│       ├── template.py            # CoreTemplateContextMixin, CoreTemplateView, SetLanguageView
+│       └── labels.py              # Centralized i18n translations & language-aware LabelDict proxy
 └── apps/
     ├── crm/
     │   └── templates/
