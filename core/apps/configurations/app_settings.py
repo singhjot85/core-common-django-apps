@@ -14,3 +14,8 @@ class ConfigurationsSettings(BaseSettings):
         data_type=str,
         help_text="Path to development seeders directory (relative to CORE_BASE_DIR or absolute path).",
     )
+    USE_DB_TEMPLATE_LABELS = Settings(
+        default=True,
+        data_type=bool,
+        help_text="Enable database-backed template label overrides via Configuration.",
+    )

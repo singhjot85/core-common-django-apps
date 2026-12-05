@@ -9,7 +9,7 @@ from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 from django.views.generic.base import TemplateView
 
-from core.utils.labels import resolve_labels
+from core.utils.views.labels import resolve_labels
 
 
 def _safe_reverse(viewname: str, fallback: str) -> str:

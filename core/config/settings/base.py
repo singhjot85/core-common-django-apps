@@ -78,6 +78,8 @@ DOCS_PATH = "core.config.urls.docs"
 ENABLE_PROJECT_TEMPLATES = True
 TEMPLATE_URLS = "core.config.urls.template_urls"
 ROOT_URL_PATH = "core.apps.users.api.template_views.LoginView"
+if ENABLE_PROJECT_TEMPLATES:
+    from core.config.settings.template import *  # noqa: F403
 
 TENANT_TYPE_PUBLIC = "public"
 TENANT_TYPE_ORGANIZATION = "organization"
