@@ -328,6 +328,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Comprehensive API documentation for my backend service.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.2.0",
 }
 
 # ------------------
