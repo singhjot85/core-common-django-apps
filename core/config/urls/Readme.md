@@ -9,7 +9,7 @@ Core owns `ROOT_URLCONF` (`core.config.urls.urls`) and `PUBLIC_SCHEMA_URLCONF` (
 | :--- | :--- |
 | [`urls.py`](./urls.py) | Tenant-schema `ROOT_URLCONF` (`ui-root`, `docs`, `private_admin_site`, tenant APIs, optional templates) |
 | [`public_urls.py`](./public_urls.py) | Public-schema `PUBLIC_SCHEMA_URLCONF` (`ui-root`, `docs`, `public_admin_site`, public APIs, optional templates) |
-| [`docs.py`](./docs.py) | OpenAPI schema, Swagger UI, and ReDoc routes (`schema`, `swagger-ui`, `redoc`) |
+| [`docs.py`](./docs.py) | OpenAPI schema, Swagger UI, and ReDoc routes (`schema`, `swagger`, `redoc`) |
 | [`template_urls.py`](./template_urls.py) | Default auth UI routes (`ui-login`, `ui-signup`, `ui-register`, `ui-forgot-password`) |
 | [`api/api_path_mapping.py`](./api/api_path_mapping.py) | Core `(file_path, api_path)` tuples (`core_tenant_url_mapping`, `core_public_url_mapping`) |
 | [`api/api_urls.py`](./api/api_urls.py) | Default tenant API `urlpatterns` built with `resolve_and_build_paths` |

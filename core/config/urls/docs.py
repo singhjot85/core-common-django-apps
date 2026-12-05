@@ -12,9 +12,9 @@ from drf_spectacular.views import (
 urlpatterns = [
     path("", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "swagger-ui/",
+        "swagger/",
         SpectacularSwaggerView.as_view(url_name="schema"),
-        name="swagger-ui",
+        name="swagger",
     ),
     path(
         "redoc/",
