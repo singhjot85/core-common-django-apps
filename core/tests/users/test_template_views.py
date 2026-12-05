@@ -4,13 +4,17 @@ Unit tests for User Authentication Template Views.
 
 from unittest.mock import MagicMock
 
+import pytest
 from constance.test import override_config
+from django.conf import settings
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
 from django.urls import reverse
 
 from core.apps.users.api.template_views import (
     ForgotPasswordView,
     LoginView,
+    LogoutView,
     RegisterView,
     SignupView,
 )
@@ -74,6 +78,8 @@ class TestAuthTemplateViews:
         assert reverse("ui-signup") == "/signup/"
         assert reverse("ui-register") == "/register/"
         assert reverse("ui-forgot-password") == "/forgot-password/"
+        assert reverse("ui-logout") == "/logout/"
+        assert reverse("set-language") == "/set-language/"
 
     def test_login_view_authenticated_user_redirects_safely(self):
         """Authenticated users visiting /login/ should be safely redirected."""
@@ -116,10 +122,79 @@ class TestAuthTemplateViews:
         assert response_inapp.url == "http://testserver/dashboard/"
 
     def test_login_view_otp_only_mode(self):
-        """When password login is disabled, auth_mode defaults to otp_only."""
+        """When password login is disabled, auth_mode is otp_only and initial_method is otp."""
         factory = RequestFactory()
         request = factory.get("/login/")
-        with override_config(CORE_USERS_ENABLE_PASSWORD_LOGIN=False):
+        with override_config(
+            CORE_USERS_ENABLE_PASSWORD_LOGIN=False,
+            CORE_USERS_ENABLE_OTP_LOGIN=True,
+        ):
             response = LoginView.as_view()(request)
             assert response.status_code == 200
             assert response.context_data["auth_mode"] == "otp_only"
+            assert response.context_data["initial_method"] == "otp"
+            assert "login_action" not in response.context_data
+            assert "otp_login_phone_action" in response.context_data
+
+    def test_social_login_disabled_omits_social_urls(self):
+        """When ENABLE_SOCIAL_LOGIN is False, social SSO URLs are omitted from context."""
+        factory = RequestFactory()
+        request = factory.get("/login/")
+        with override_config(CORE_USERS_ENABLE_SOCIAL_LOGIN=False):
+            response = LoginView.as_view()(request)
+            assert response.status_code == 200
+            assert "sso_google_url" not in response.context_data
+
+    def test_signup_and_register_redirect_authenticated_users(self):
+        """Authenticated users visiting /signup/ or /register/ are redirected safely."""
+        factory = RequestFactory()
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+
+        for view_cls, path_str in (
+            (SignupView, "/signup/"),
+            (RegisterView, "/register/"),
+        ):
+            request = factory.get(f"{path_str}?next=/dashboard/")
+            request.user = mock_user
+            response = view_cls.as_view()(request)
+            assert response.status_code == 302
+            assert response.url == "/dashboard/"
+
+    def test_forgot_password_does_not_redirect_authenticated_users(self):
+        """ForgotPasswordView renders even when user is authenticated."""
+        factory = RequestFactory()
+        request = factory.get("/forgot-password/")
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        request.user = mock_user
+
+        response = ForgotPasswordView.as_view()(request)
+        assert response.status_code == 200
+        assert response.context_data["show_forgot_password"] is True
+
+    @pytest.mark.django_db
+    def test_logout_view_clears_auth_cookies_and_redirects(self):
+        """LogoutView clears JWT cookies and redirects to safe next or ui-login."""
+        factory = RequestFactory()
+        request = factory.post("/logout/", {"next": "/goodbye/"})
+        SessionMiddleware(lambda r: None).process_request(request)
+        request.session.save()
+
+        response = LogoutView.as_view()(request)
+        assert response.status_code == 302
+        assert response.url == "/goodbye/"
+        assert response.cookies[settings.ACCESS_TOKEN_COOKIE_NAME].value == ""
+        assert response.cookies[settings.REFRESH_TOKEN_COOKIE_NAME].value == ""
+
+    @pytest.mark.django_db
+    def test_logout_view_rejects_external_next_and_defaults_to_login(self):
+        """LogoutView rejects unsafe next URL and falls back to ui-login."""
+        factory = RequestFactory()
+        request = factory.get("/logout/?next=https://evil.com/phish")
+        SessionMiddleware(lambda r: None).process_request(request)
+        request.session.save()
+
+        response = LogoutView.as_view()(request)
+        assert response.status_code == 302
+        assert response.url == "/login/"
