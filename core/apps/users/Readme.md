@@ -174,10 +174,10 @@ The users app provides modular templates under `core/templates/core/views/`:
 - **JWT Lifetime Jitter**: SimpleJWT access tokens are issued with a randomized lifetime between **65% and 75%** of `ACCESS_TOKEN_LIFETIME` (e.g. 100 mins base $\rightarrow$ 65 to 75 mins) to prevent synchronized expiration stampedes.
 - **Zero-Enumeration Security**: Failed logins always return generic errors (`"Username or password combination is incorrect."` or `"Incorrect OTP."`) with remaining attempt counts without disclosing user existence.
 - **Account Lockout & Unlock**: After exhausting attempts, OTP cache is invalidated, the account is locked, and an async task dispatches a secure 24-hour one-time unlock link email (`/api/users/v1/auth/unlock/?token=...`).
-- **Database `<module>_template_label` Configuration & Multi-Language Fixtures**: Form labels across all auth templates (`Email`, `Password`, `First Name`, `Last Name`, buttons, tabs) are managed by `core/utils/labels.py` backed by the core `Configuration` model (`interface_type="users_template_label"`). Priority is:
+- **Database `<module>_template_label` Configuration & Multi-Language Fixtures**: Form labels across all auth templates (`Email`, `Password`, `First Name`, `Last Name`, buttons, tabs) are managed by `core/utils/views/labels.py` backed by a required JSON file (`TEMPLATE_LABELS_FILES`) and optional `Configuration` overrides (`interface_type="users_template_label"`) when `USE_DB_TEMPLATE_LABELS` is enabled. Priority is:
   1. Backend-provided labels (passed via view `labels = {...}` or context `labels={...}`).
-  2. Database-backed / cached `Configuration` (`users_template_label`) extracting the project's current UI language (`settings.UI_LANGUAGE` or `LANGUAGE_CODE`).
-  3. Static centralized i18n template defaults (`DEFAULT_AUTH_LABELS`) if DB configuration is unmigrated, missing, or unreachable.
+  2. Database-backed / cached `Configuration` (`users_template_label`) when `USE_DB_TEMPLATE_LABELS` is `True`.
+  3. Required JSON template labels file (`users_template_label.json`).
   4. Automatic humanized title-case fallback for unregistered keys.
 - **Fixtures & Seeders**:
   - Production Fixture: `core/apps/configurations/fixtures/configuration/users_template_label.json` containing multi-language mapped labels (`en`, `es`, `fr`).

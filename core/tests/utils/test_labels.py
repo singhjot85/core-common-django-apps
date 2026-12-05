@@ -4,6 +4,7 @@ Unit tests for centralized UI labels, database-backed configurations, and seeder
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from django.test import RequestFactory, override_settings
 
 from core.apps.configurations import get_configuration_model
@@ -11,11 +12,12 @@ from core.apps.configurations.fixtures.seeders import ConfigurationSeeder
 from core.apps.users.api.template_views import LoginView
 from core.libraries.seeder.registry import fixture_registry, seeder_registry
 from core.setup.configurations.seeders import DevUsersTemplateLabelSeeder
-from core.utils.labels import (
+from core.utils.views.labels import (
     LabelDict,
     extract_label_for_language,
     get_current_ui_language,
     get_db_template_labels,
+    get_json_template_labels,
     resolve_labels,
 )
 
@@ -144,8 +146,10 @@ class TestDatabaseLabelConfigurationAndLanguageMapping:
             )
             # Overridden by DB
             assert resolved.sign_in == "DB Sign In"
-            # Non-overridden falls back to humanized default
+            # Non-overridden falls back to required JSON
             assert resolved.password == "Password"  # pragma: allowlist secret
+            # Unregistered key falls back to humanized default
+            assert resolved.billing_zip_code == "Billing Zip Code"
 
     def test_resolve_labels_backend_overrides_db_and_humanized(self):
         mock_db_details = {
@@ -166,6 +170,45 @@ class TestDatabaseLabelConfigurationAndLanguageMapping:
             assert resolved.email == "DB Email"
             # Humanized default retained for untouched keys
             assert resolved.password == "Password"  # pragma: allowlist secret
+
+    def test_label_dict_resolves_language_keyed_labels(self):
+        """LabelDict resolves language-keyed dicts using its configured lang."""
+        raw_labels = {
+            "greeting": {"en": "Hello", "es": "Hola", "hi": "नमस्ते"},
+            "empty_es": {"en": "Fallback En", "es": "", "hi": "हिन्दी"},
+        }
+        labels_hi = LabelDict(backend_labels=raw_labels, lang="hi")
+        assert labels_hi.get("greeting") == "नमस्ते"
+        assert labels_hi["greeting"] == "नमस्ते"
+        assert labels_hi.greeting == "नमस्ते"
+        assert labels_hi.get("empty_es") == "हिन्दी"
+
+        labels_es = LabelDict(backend_labels=raw_labels, lang="es")
+        assert labels_es.get("greeting") == "Hola"
+        assert labels_es.get("empty_es") == "Fallback En"
+
+    def test_resolve_labels_skips_db_when_flag_disabled(self):
+        """When USE_DB_TEMPLATE_LABELS is False, DB is ignored and JSON is used."""
+        with (
+            override_settings(
+                CORE_CONFIGURATIONS_SETTINGS={"USE_DB_TEMPLATE_LABELS": False}
+            ),
+            patch.object(
+                Configuration,
+                "get_configuration",
+                return_value={"sign_in": {"en": "DB Should Not Apply"}},
+            ) as mock_get,
+        ):
+            resolved = resolve_labels(
+                interface_type="users_template_label", language="es"
+            )
+            mock_get.assert_not_called()
+            assert resolved.get("sign_in") == "Iniciar sesión"
+
+    def test_get_json_template_labels_raises_when_missing(self):
+        """Missing required JSON label file raises FileNotFoundError."""
+        with pytest.raises(FileNotFoundError):
+            get_json_template_labels("nonexistent_interface_type")
 
 
 class TestUsersTemplateLabelSeeders:

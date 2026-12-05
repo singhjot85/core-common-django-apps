@@ -10,11 +10,11 @@ from core.apps.users.api.views import (
     GoogleLoginView,
     PasswordAuthViewSet,
     SMSOTPAuthViewSet,
-    get_auth_redirect_url,
 )
 from core.apps.users.constants import OTPPurposeChoices
 from core.apps.users.factories import UserFactory
 from core.services.otp import OTPVerifyOutput
+from core.utils.views.template import get_auth_redirect_url
 
 User = get_user_model()
 

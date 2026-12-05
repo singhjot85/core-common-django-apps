@@ -1,61 +1,115 @@
 """
-Template views for User Authentication, Registration, and Password Recovery.
+Template views for User Authentication, Registration, Logout, and Password Recovery.
 
-These views render the unified Jinja2 `authenticated_view.jinja` template
-with context tailored to each user flow (Sign In, Create Account, Password Reset).
+These views render the unified Jinja2 ``authenticated_view.jinja`` template
+with context tailored to each user flow (Sign In, Create Account, Password Reset),
+and provide ``LogoutView`` for session and JWT cookie cleanup.
 """
 
 import logging
 import typing
 
+from django.contrib.auth import logout as auth_logout
 from django.shortcuts import redirect
+from django.views import View
 
 from core.apps.users import app_settings
-from core.apps.users.utils import get_auth_redirect_url
-from core.utils.views import BaseTemplateView
+from core.config.middlewares.jwt_cookie_auth import JWTCookieAuthenticationMiddleware
+from core.utils.views import CoreTemplateView, get_auth_redirect_url
+from core.utils.views.template import _safe_reverse, is_safe_redirect_url
 
 LOGGER = logging.getLogger(__name__)
 
 
-class BaseAuthTemplateView(BaseTemplateView):
+class BaseAuthTemplateView(CoreTemplateView):
     """
     Base TemplateView for authentication-related server-rendered views.
 
-    Supplies default configuration, action endpoints, SSO links,
-    and brand metadata to `core/views/authenticated_view.jinja`.
+    Supplies settings-driven configuration, action endpoints, SSO links,
+    and brand metadata to ``core/views/authenticated_view.jinja``.
     """
 
     template_name = "core/views/authenticated_view.jinja"
     initial_tab: str = "signin"
     initial_method: str = "password"
     auth_mode: str = "all"
+    redirect_authenticated_user: bool = True
+
+    include_branding = True
+    include_auth_routes = True
+    include_legal_routes = True
+    include_redirect_url = True
+    include_language_context = True
+    include_labels = True
+
+    @property
+    def include_url_actions(self) -> bool:
+        """
+        Enable password/recovery action URLs when password login is enabled.
+        """
+        return bool(app_settings.ENABLE_PASSWORD_LOGIN)
+
+    @property
+    def include_otp_actions(self) -> bool:
+        """
+        Enable OTP action URLs when OTP login is enabled.
+        """
+        return bool(app_settings.ENABLE_OTP_LOGIN)
+
+    @property
+    def include_social_urls(self) -> bool:
+        """
+        Enable social SSO URLs when social login is enabled.
+        """
+        return bool(app_settings.ENABLE_SOCIAL_LOGIN)
+
+    def dispatch(self, request, *args, **kwargs):
+        """
+        Redirect already-authenticated users when ``redirect_authenticated_user`` is True.
+
+        Validates the redirect target via ``get_auth_redirect_url`` to prevent open redirects.
+        """
+        if (
+            self.redirect_authenticated_user
+            and getattr(request, "user", None)
+            and request.user.is_authenticated
+        ):
+            redirect_url = get_auth_redirect_url(
+                request,
+                only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+            )
+            return redirect(redirect_url)
+
+        return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs: typing.Any) -> dict[str, typing.Any]:
         """
         Assemble template context for the authentication gateway.
 
-        Injects initial tab, method, auth mode, and auth view flags into the context.
+        Derives ``auth_mode`` and ``initial_method`` from ``ENABLE_PASSWORD_LOGIN``
+        and ``ENABLE_OTP_LOGIN`` settings.
 
         Args:
-            **kwargs: Keyword arguments passed to get_context_data.
+            **kwargs: Keyword arguments passed to ``get_context_data``.
 
         Returns:
             dict[str, Any]: Template context dictionary.
         """
-        context: dict = super().get_context_data(social_urls=True, **kwargs)
-
-        # Tab & Mode Configuration
-        context.setdefault("initial_tab", self.initial_tab)
-        context.setdefault("initial_method", self.initial_method)
-        context.setdefault("is_login_view", True)
+        context: dict = super().get_context_data(**kwargs)
 
         auth_mode = self.auth_mode
+        initial_method = self.initial_method
         if (
             auth_mode == "all"
             and not app_settings.ENABLE_PASSWORD_LOGIN
             and app_settings.ENABLE_OTP_LOGIN
         ):
             auth_mode = "otp_only"
+            initial_method = "otp"
+
+        context.setdefault("initial_tab", self.initial_tab)
+        context.setdefault("initial_method", initial_method)
+        context.setdefault("is_login_view", True)
         context.setdefault("auth_mode", auth_mode)
 
         return context
@@ -69,27 +123,6 @@ class LoginView(BaseAuthTemplateView):
     initial_tab = "signin"
     initial_method = "password"
 
-    def dispatch(self, request, *args, **kwargs):
-        """
-        Redirect already authenticated users to the target destination.
-
-        Validates that the redirect target is safe to prevent open redirect vulnerabilities.
-
-        Args:
-            request: The incoming HTTP request.
-            *args: Positional arguments passed to dispatch.
-            **kwargs: Keyword arguments passed to dispatch.
-
-        Returns:
-            HttpResponse: Redirect response if user is authenticated, otherwise standard dispatch.
-        """
-        if getattr(request, "user", None) and request.user.is_authenticated:
-            redirect_url = get_auth_redirect_url(request)
-            if redirect_url:
-                return redirect(redirect_url)
-
-        return super().dispatch(request, *args, **kwargs)
-
 
 class SignupView(BaseAuthTemplateView):
     """
@@ -102,7 +135,7 @@ class SignupView(BaseAuthTemplateView):
 
 class RegisterView(SignupView):
     """
-    Semantic alias for SignupView for registration endpoints.
+    Semantic alias for ``SignupView`` for registration endpoints.
     """
 
     pass
@@ -115,13 +148,14 @@ class ForgotPasswordView(BaseAuthTemplateView):
 
     initial_tab = "signin"
     initial_method = "password"
+    redirect_authenticated_user = False
 
     def get_context_data(self, **kwargs: typing.Any) -> dict[str, typing.Any]:
         """
         Assemble template context with password reset display flag.
 
         Args:
-            **kwargs: Keyword arguments passed to get_context_data.
+            **kwargs: Keyword arguments passed to ``get_context_data``.
 
         Returns:
             dict[str, Any]: Template context dictionary with ``show_forgot_password=True``.
@@ -129,3 +163,42 @@ class ForgotPasswordView(BaseAuthTemplateView):
         context = super().get_context_data(**kwargs)
         context["show_forgot_password"] = True
         return context
+
+
+class LogoutView(View):
+    """
+    Log out the current user, clear auth/JWT cookies, and redirect safely.
+
+    Accepts ``GET`` and ``POST`` requests, delegates JWT cookie deletion to
+    ``JWTCookieAuthenticationMiddleware.clear_auth_cookies``, and redirects to
+    a validated ``next`` URL or ``ui-login``.
+    """
+
+    def _handle(self, request):
+        auth_logout(request)
+        next_candidate = (
+            request.POST.get("next") or request.GET.get("next") or ""
+        ).strip()
+        if next_candidate and is_safe_redirect_url(
+            request,
+            next_candidate,
+            only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+        ):
+            target = next_candidate
+        else:
+            target = _safe_reverse("ui-login", "/login/")
+
+        response = redirect(target)
+        return JWTCookieAuthenticationMiddleware.clear_auth_cookies(response)
+
+    def get(self, request, *args, **kwargs):
+        """
+        Handle ``GET`` logout requests.
+        """
+        return self._handle(request)
+
+    def post(self, request, *args, **kwargs):
+        """
+        Handle ``POST`` logout requests.
+        """
+        return self._handle(request)

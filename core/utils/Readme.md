@@ -94,6 +94,11 @@ Base DRF model serializers enforcing field-level mutability contracts.
 * **[`base.py`](./serializers/base.py)**: [`ReadOnlyModelSerializer`](./serializers/base.py#L8-L44) (locks all fields to read-only) and [`DynamicReadOnlyModelSerializer`](./serializers/base.py#L46-L82).
 * **[`permission_based.py`](./serializers/permission_based.py)**: [`ConditionalReadOnlySerializer`](./serializers/permission_based.py#L4-L47) allowing field-level mutation based on request context and user permissions.
 
+### 10. [`views/`](./views/)
+Server-rendered template views, i18n language switching, and localized label resolution.
+* **[`template.py`](./views/template.py)**: [`CoreTemplateContextMixin`](./views/template.py), [`CoreTemplateView`](./views/template.py), [`SetLanguageView`](./views/template.py), and [`get_auth_redirect_url()`](./views/template.py).
+* **[`labels.py`](./views/labels.py)**: [`LabelDict`](./views/labels.py), [`resolve_labels()`](./views/labels.py), [`get_json_template_labels()`](./views/labels.py), and [`get_db_template_labels()`](./views/labels.py).
+
 ---
 
 ## 📄 Top-Level Modules

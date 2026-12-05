@@ -8,6 +8,11 @@ from core.config.logging import get_logging_config
 from core.config.settings.base_models import *
 from core.config.settings.databases import *
 from core.config.settings.task_queues import *
+from core.config.settings.template import (
+    DEFAULT_LANGUAGE_COOKIE_NAME,
+    DEFAULT_SUPPORTED_LANGUAGES,
+    DEFAULT_TEMPLATE_LABELS_FILES,
+)
 
 # ------------------
 #  Custom Settings
@@ -78,6 +83,9 @@ DOCS_PATH = "core.config.urls.docs"
 ENABLE_PROJECT_TEMPLATES = True
 TEMPLATE_URLS = "core.config.urls.template_urls"
 ROOT_URL_PATH = "core.apps.users.api.template_views.LoginView"
+LANGUAGE_COOKIE_NAME = DEFAULT_LANGUAGE_COOKIE_NAME
+SUPPORTED_LANGUAGES = DEFAULT_SUPPORTED_LANGUAGES
+TEMPLATE_LABELS_FILES = DEFAULT_TEMPLATE_LABELS_FILES
 
 TENANT_TYPE_PUBLIC = "public"
 TENANT_TYPE_ORGANIZATION = "organization"
