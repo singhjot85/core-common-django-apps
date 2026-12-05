@@ -7,8 +7,9 @@ Core owns `ROOT_URLCONF` (`core.config.urls.urls`) and `PUBLIC_SCHEMA_URLCONF` (
 
 | Module | Role |
 | :--- | :--- |
-| [`urls.py`](./urls.py) | Tenant-schema `ROOT_URLCONF` (`ui-root`, `private_admin_site`, tenant APIs, optional templates) |
-| [`public_urls.py`](./public_urls.py) | Public-schema `PUBLIC_SCHEMA_URLCONF` (`ui-root`, OpenAPI schema/docs, `public_admin_site`, public APIs, optional templates) |
+| [`urls.py`](./urls.py) | Tenant-schema `ROOT_URLCONF` (`ui-root`, `docs`, `private_admin_site`, tenant APIs, optional templates) |
+| [`public_urls.py`](./public_urls.py) | Public-schema `PUBLIC_SCHEMA_URLCONF` (`ui-root`, `docs`, `public_admin_site`, public APIs, optional templates) |
+| [`docs.py`](./docs.py) | OpenAPI schema, Swagger UI, and ReDoc routes (`schema`, `swagger-ui`, `redoc`) |
 | [`template_urls.py`](./template_urls.py) | Default auth UI routes (`ui-login`, `ui-signup`, `ui-register`, `ui-forgot-password`) |
 | [`api/api_path_mapping.py`](./api/api_path_mapping.py) | Core `(file_path, api_path)` tuples (`core_tenant_url_mapping`, `core_public_url_mapping`) |
 | [`api/api_urls.py`](./api/api_urls.py) | Default tenant API `urlpatterns` built with `resolve_and_build_paths` |
@@ -32,6 +33,8 @@ Route-building helpers (`resolve_root_view`, `resolve_and_build_paths`) live in 
 | `ENABLE_PROJECT_TEMPLATES` | `True` | Toggles mounting `TEMPLATE_URLS` at `TEMPLATE_PATH_NAME` |
 | `TEMPLATE_PATH_NAME` | `""` | Mount prefix for `TEMPLATE_URLS` |
 | `TEMPLATE_URLS` | `"core.config.urls.template_urls"` | UI template `urlpatterns` module |
+| `DOCS_PATH_NAME` | `"schema/"` | Mount prefix for OpenAPI schema, Swagger UI, and ReDoc |
+| `DOCS_PATH` | `"core.config.urls.docs"` | OpenAPI schema & docs `urlpatterns` module |
 
 ## How Host Projects Override URLs
 

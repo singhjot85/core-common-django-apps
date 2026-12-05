@@ -66,12 +66,14 @@ PUBLIC_SCHEMA_URLCONF = "core.config.urls.public_urls"
 API_PATH_NAME = "api/"
 API_PROTECTED_PATH_NAME = "api/protected/"
 TEMPLATE_PATH_NAME = ""
+DOCS_PATH_NAME = "schema/"
 
 # TODO: research protected api's and implement them
 API_TENANT_PATH = "core.config.urls.api.api_urls"
 API_PROTECTED_TENANT_PATH = "core.config.urls.api.api_urls"
 API_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
 API_PROTECTED_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
+DOCS_PATH = "core.config.urls.docs"
 
 ENABLE_PROJECT_TEMPLATES = True
 TEMPLATE_URLS = "core.config.urls.template_urls"

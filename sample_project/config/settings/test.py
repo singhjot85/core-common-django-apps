@@ -12,3 +12,19 @@ TEMPLATES[0]["DIRS"] = [
     *TEMPLATES[0]["DIRS"],
     SAMPLE_PROJECT_TEMPLATES_DIR,
 ]
+
+API_TENANT_PATH = "sample_project.config.api_urls"
+# TODO: research protected api's and implement them
+API_PROTECTED_TENANT_PATH = "sample_project.config.api_protected"
+
+PROJECT_MIGRATION_PATH = "sample_project.db_migrations"
+MIGRATION_MODULES = {
+    "configurations": f"{PROJECT_MIGRATION_PATH}.configurations",
+    "crm": f"{PROJECT_MIGRATION_PATH}.crm",
+    "integrations": f"{PROJECT_MIGRATION_PATH}.integrations",
+    "integrations_email": f"{PROJECT_MIGRATION_PATH}.integrations_email",
+    "integrations_sms": f"{PROJECT_MIGRATION_PATH}.integrations_sms",
+    "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
+    "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
+    "users": f"{PROJECT_MIGRATION_PATH}.users",
+}

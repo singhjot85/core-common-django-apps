@@ -46,7 +46,7 @@ def django_db_setup(django_test_environment, django_db_blocker):
                 tenant.status = "ready"
                 tenant.save(update_fields=["status"])
             Domain.objects.update_or_create(
-                domain="localhost",
+                domain="test.localhost",
                 defaults={"tenant": tenant, "is_primary": True},
             )
             tenant.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)

@@ -3,6 +3,7 @@ Tenant-schema URL configuration for the core framework.
 
 Routes:
     - Root URL: ``""`` via ``settings.ROOT_URL_PATH``
+    - OpenAPI / Docs: ``settings.DOCS_PATH_NAME`` via ``settings.DOCS_PATH``
     - Django Admin: ``/admin/`` (private_admin_site)
     - APIs: ``settings.API_PATH_NAME`` (``settings.API_TENANT_PATH``) and
       ``settings.API_PROTECTED_PATH_NAME`` (``settings.API_PROTECTED_TENANT_PATH``)
@@ -19,6 +20,7 @@ from core.utils.urls import resolve_root_view
 
 urlpatterns = [
     path("", resolve_root_view(settings.ROOT_URL_PATH), name="ui-root"),
+    path(settings.DOCS_PATH_NAME, include(settings.DOCS_PATH)),
     path("admin/", private_admin_site.urls),
     # TODO: research protected api's and implement them
     path(settings.API_PROTECTED_PATH_NAME, include(settings.API_PROTECTED_TENANT_PATH)),

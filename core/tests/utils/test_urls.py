@@ -100,6 +100,24 @@ class TestCoreAPIURLConfiguration:
         assert len(core.config.urls.urls.urlpatterns) > 0
         assert len(core.config.urls.public_urls.urlpatterns) > 0
 
+    def test_docs_urls_reversed_on_tenant_and_public(self):
+        """Verify schema, swagger-ui, and redoc reverse on both tenant and public urlconfs."""
+        assert reverse("schema", urlconf="core.config.urls.urls") == "/schema/"
+        assert (
+            reverse("swagger-ui", urlconf="core.config.urls.urls")
+            == "/schema/swagger-ui/"
+        )
+        assert reverse("redoc", urlconf="core.config.urls.urls") == "/schema/redoc/"
+
+        assert reverse("schema", urlconf="core.config.urls.public_urls") == "/schema/"
+        assert (
+            reverse("swagger-ui", urlconf="core.config.urls.public_urls")
+            == "/schema/swagger-ui/"
+        )
+        assert (
+            reverse("redoc", urlconf="core.config.urls.public_urls") == "/schema/redoc/"
+        )
+
     def test_sample_project_api_urlconfs_importable(self):
         """Verify sample_project API and protected URLconfs expose urlpatterns."""
         assert len(sample_project.config.api_urls.urlpatterns) > 0
