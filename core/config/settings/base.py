@@ -59,8 +59,23 @@ if not SECRET_KEY:
 LOGGING = get_logging_config(LOGGING_CONFIG_PATH)
 
 STATIC_URL = "/static/"
-ROOT_URLCONF = "core.config.urls"
-PUBLIC_SCHEMA_URLCONF = "core.config.public_urls"
+# NOTE: Host overrides these only in desperate scenarios
+ROOT_URLCONF = "core.config.urls.urls"
+PUBLIC_SCHEMA_URLCONF = "core.config.urls.public_urls"
+
+API_PATH_NAME = "api/"
+API_PROTECTED_PATH_NAME = "api/protected/"
+TEMPLATE_PATH_NAME = ""
+
+# TODO: research protected api's and implement them
+API_TENANT_PATH = "core.config.urls.api.api_urls"
+API_PROTECTED_TENANT_PATH = "core.config.urls.api.api_urls"
+API_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
+API_PROTECTED_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
+
+ENABLE_PROJECT_TEMPLATES = True
+TEMPLATE_URLS = "core.config.urls.template_urls"
+ROOT_URL_PATH = "core.apps.users.api.template_views.LoginView"
 
 TENANT_TYPE_PUBLIC = "public"
 TENANT_TYPE_ORGANIZATION = "organization"

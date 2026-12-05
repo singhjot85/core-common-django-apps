@@ -2,6 +2,8 @@
 Tests for URL pattern resolution and explicit route building in `core.utils.urls`.
 """
 
+import importlib
+
 import pytest
 from django.urls import URLResolver, resolve, reverse
 from rest_framework import viewsets
@@ -11,10 +13,13 @@ from rest_framework_nested.routers import (
     NestedSimpleRouter,
 )
 
-import core.config.public_urls
-import core.config.urls
-from core.config.api_protected import core_tenant_url_mapping, resolve_and_build_paths
+import core.config.urls.public_urls
+import core.config.urls.urls
+import sample_project.config.api_protected
+import sample_project.config.api_urls
+from core.config.urls.api.api_path_mapping import core_tenant_url_mapping
 from core.utils.routers import get_api_router_instance, get_nested_api_router_instance
+from core.utils.urls import resolve_and_build_paths, resolve_root_view
 
 core_api_url_patterns = resolve_and_build_paths(core_tenant_url_mapping)
 
@@ -22,88 +27,63 @@ core_api_url_patterns = resolve_and_build_paths(core_tenant_url_mapping)
 class TestResolveAndBuildPaths:
     """Test suite for `resolve_and_build_paths` utility."""
 
-    def test_resolve_and_build_paths_defaults(self):
-        """Test default prefix ('api') and version ('v1')."""
-        mapping = [("core.apps.users.urls", "v1", "users")]
-        resolvers = resolve_and_build_paths(mapping)
-
-        assert len(resolvers) == 1
-        assert isinstance(resolvers[0], URLResolver)
-        assert str(resolvers[0].pattern) == "api/users/v1/"
-
-    def test_resolve_and_build_paths_custom_prefix(self):
-        """Test custom prefix and None/empty prefix."""
-        mapping = [("core.apps.users.urls", "v1", "users")]
-
-        custom_prefix = resolve_and_build_paths(mapping, prefix="custom")
-        assert str(custom_prefix[0].pattern) == "custom/users/v1/"
-
-        no_prefix = resolve_and_build_paths(mapping, prefix=None)
-        assert str(no_prefix[0].pattern) == "users/v1/"
-
-        empty_prefix = resolve_and_build_paths(mapping, prefix="")
-        assert str(empty_prefix[0].pattern) == "users/v1/"
-
-    def test_resolve_and_build_paths_omitted_or_none_version(self):
-        """Test that None or empty version defaults to 'v1'."""
-        mapping = [
-            ("core.apps.users.urls", None, "users"),
-            ("core.apps.crm.urls", "", "customers"),
-        ]
-        resolvers = resolve_and_build_paths(mapping)
-
-        assert str(resolvers[0].pattern) == "api/users/v1/"
-        assert str(resolvers[1].pattern) == "api/customers/v1/"
-
     def test_resolve_and_build_paths_2_tuple(self):
-        """Test 2-tuple entry (file_path, api_path) defaults version to 'v1'."""
+        """Test 2-tuple entry (file_path, api_path) builds expected resolver."""
         mapping = [("core.apps.users.urls", "users")]
         resolvers = resolve_and_build_paths(mapping)
 
         assert len(resolvers) == 1
-        assert str(resolvers[0].pattern) == "api/users/v1/"
+        assert isinstance(resolvers[0], URLResolver)
+        assert str(resolvers[0].pattern) == "users/"
 
     def test_resolve_and_build_paths_slash_normalization(self):
-        """Test normalization of leading and trailing slashes in components."""
-        mapping = [("core.apps.users.urls", "/v2/", "/users/")]
-        resolvers = resolve_and_build_paths(mapping, prefix="/api/")
+        """Test normalization of leading and trailing slashes in api_path."""
+        mapping = [("core.apps.users.urls", "/users/")]
+        resolvers = resolve_and_build_paths(mapping)
 
-        assert str(resolvers[0].pattern) == "api/users/v2/"
+        assert str(resolvers[0].pattern) == "users/"
+
+    def test_resolve_and_build_paths_empty_api_path(self):
+        """Test empty api_path produces an empty route string."""
+        mapping = [("core.apps.users.urls", "")]
+        resolvers = resolve_and_build_paths(mapping)
+
+        assert str(resolvers[0].pattern) == ""
 
     def test_resolve_and_build_paths_invalid_tuple_raises_value_error(self):
-        """Test that invalid tuple lengths raise ValueError."""
+        """Test that non-2-tuple entries raise ValueError."""
         with pytest.raises(ValueError, match="Invalid URL mapping entry, got:"):
             resolve_and_build_paths([("invalid_single_entry",)])
 
         with pytest.raises(ValueError, match="Invalid URL mapping entry, got:"):
-            resolve_and_build_paths([("a", "b", "c", "d")])
+            resolve_and_build_paths([("a", "b", "c")])
 
     def test_resolve_and_build_paths_multiple_entries(self):
         """Test building paths for multiple mappings."""
         mapping = [
-            ("core.apps.users.urls", "v1", "users"),
-            ("core.apps.crm.urls", "v1", "customers"),
+            ("core.apps.users.urls", "users"),
+            ("core.apps.crm.urls", "customers"),
         ]
         resolvers = resolve_and_build_paths(mapping)
 
         assert len(resolvers) == 2
         patterns = [str(r.pattern) for r in resolvers]
-        assert "api/users/v1/" in patterns
-        assert "api/customers/v1/" in patterns
+        assert "users/" in patterns
+        assert "customers/" in patterns
 
 
 class TestCoreAPIURLConfiguration:
     """Test suite for core API URL wiring and reverse lookup."""
 
     def test_core_url_mapping_and_patterns_defined(self):
-        """Verify core_url_mapping contains expected registered apps."""
+        """Verify core_tenant_url_mapping contains expected registered apps."""
         registered_apps = [entry[0] for entry in core_tenant_url_mapping]
         assert "core.apps.users.urls" in registered_apps
         assert "core.apps.crm.urls" in registered_apps
 
         patterns = [str(r.pattern) for r in core_api_url_patterns]
-        assert "api/users/v1/" in patterns
-        assert "api/customers/v1/" in patterns
+        assert "users/" in patterns
+        assert "customers/" in patterns
 
     def test_reverse_known_endpoint(self):
         """Verify known endpoint can be reversed through core URL patterns."""
@@ -117,8 +97,35 @@ class TestCoreAPIURLConfiguration:
 
     def test_urls_and_public_urls_importable(self):
         """Verify root urlconfs can be imported without error."""
-        assert len(core.config.urls.urlpatterns) > 0
-        assert len(core.config.public_urls.urlpatterns) > 0
+        assert len(core.config.urls.urls.urlpatterns) > 0
+        assert len(core.config.urls.public_urls.urlpatterns) > 0
+
+    def test_sample_project_api_urlconfs_importable(self):
+        """Verify sample_project API and protected URLconfs expose urlpatterns."""
+        assert len(sample_project.config.api_urls.urlpatterns) > 0
+        assert len(sample_project.config.api_protected.urlpatterns) > 0
+
+    def test_resolve_root_view_cbv_string_and_callable(self):
+        """Verify resolve_root_view resolves dotted CBV paths and plain callables."""
+        cbv_view = resolve_root_view("core.apps.users.api.template_views.LoginView")
+        assert callable(cbv_view)
+
+        def dummy_view(request):
+            return None
+
+        assert resolve_root_view(dummy_view) is dummy_view
+
+    def test_enable_project_templates_false_omits_template_urls(self, settings):
+        """Verify template URLs are omitted when ENABLE_PROJECT_TEMPLATES is False."""
+        settings.ENABLE_PROJECT_TEMPLATES = False
+        try:
+            reloaded = importlib.reload(core.config.urls.urls)
+            url_names = [getattr(p, "name", None) for p in reloaded.urlpatterns]
+            assert "ui-root" in url_names
+            assert "ui-login" not in url_names
+        finally:
+            settings.ENABLE_PROJECT_TEMPLATES = True
+            importlib.reload(core.config.urls.urls)
 
 
 class TestRouterUtilities:
