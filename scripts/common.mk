@@ -11,6 +11,7 @@ CACHE_SERVICE ?= cache
 BROKER_SERVICE ?= broker
 TEST_DIR ?=
 TEST_FILTER ?=
+TEST_SETTINGS ?=
 CMD ?= 		# Generic Variable to be used as override for commands
 POETRY_COMMAND ?= install --no-root
 DEFAULT_TENANT_SCHEMA ?=
@@ -237,18 +238,18 @@ mme: docker-django-makemigrations-empty
 
 docker-django-pytest:
 	@echo "⌛ Running tests...\n"
-	${TEMP_DJANGO_CONTAINER} pytest ${TEST_DIR}
+	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) ${TEST_DIR}
 t: docker-django-pytest
 test: docker-django-pytest
 
 docker-django-pytest-filter:
 	@echo "⌛ Running tests...\n"
-	${TEMP_DJANGO_CONTAINER} pytest -k ${TEST_FILTER}
+	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) -k ${TEST_FILTER}
 tf: docker-django-pytest
 
 docker-django-pytest-debug:
 	@echo "⌛ Running tests with debugger...\n"
-	${DEBUGPY_TEMP_DJANGO_CONTAINER} pytest ${TEST_DIR}
+	${DEBUGPY_TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) ${TEST_DIR}
 td: docker-django-pytest-debug
 
 # --------------------------

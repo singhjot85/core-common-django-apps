@@ -59,8 +59,25 @@ if not SECRET_KEY:
 LOGGING = get_logging_config(LOGGING_CONFIG_PATH)
 
 STATIC_URL = "/static/"
-ROOT_URLCONF = "core.config.urls"
-PUBLIC_SCHEMA_URLCONF = "core.config.public_urls"
+# NOTE: Host overrides these only in desperate scenarios
+ROOT_URLCONF = "core.config.urls.urls"
+PUBLIC_SCHEMA_URLCONF = "core.config.urls.public_urls"
+
+API_PATH_NAME = "api/"
+API_PROTECTED_PATH_NAME = "api/protected/"
+TEMPLATE_PATH_NAME = ""
+DOCS_PATH_NAME = "schema/"
+
+# TODO: research protected api's and implement them
+API_TENANT_PATH = "core.config.urls.api.api_urls"
+API_PROTECTED_TENANT_PATH = "core.config.urls.api.api_urls"
+API_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
+API_PROTECTED_PUBLIC_PATH = "core.config.urls.api.api_public_urls"
+DOCS_PATH = "core.config.urls.docs"
+
+ENABLE_PROJECT_TEMPLATES = True
+TEMPLATE_URLS = "core.config.urls.template_urls"
+ROOT_URL_PATH = "core.apps.users.api.template_views.LoginView"
 
 TENANT_TYPE_PUBLIC = "public"
 TENANT_TYPE_ORGANIZATION = "organization"
@@ -311,6 +328,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Comprehensive API documentation for my backend service.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.2.0",
 }
 
 # ------------------

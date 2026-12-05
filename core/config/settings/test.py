@@ -17,7 +17,7 @@ DJANGO_ENV = "test"
 DATABASES = {
     "default": {
         "ENGINE": "django_tenants.postgresql_backend",
-        "NAME": "pytest_db",
+        "NAME": DATABASE_NAME,
         "USER": DATABASE_USER,
         "PASSWORD": DATABASE_PASSWORD,
         "HOST": DATABASE_HOST,
@@ -80,6 +80,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+DISABLE_SENSITIVE_CONTENT_FILTER = True
 
 # -----------------------------------------
 # REQUEST LOGGING MIDDLEWARE FOR TESTS

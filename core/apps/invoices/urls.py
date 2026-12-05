@@ -1,3 +1,9 @@
+"""
+Versioned URL configuration for the ``invoices`` application.
+"""
+
+from django.urls import include, path
+
 from core.apps.invoices.api.views import (
     BillingOrganizationViewSet,
     InvoiceAddressViewSet,
@@ -73,4 +79,6 @@ invoices_router.register(
     r"invoice-item-fees", InvoiceItemFeeViewSet, basename="invoice-item-fee"
 )
 
-urlpatterns = invoices_router.urls
+urlpatterns = [
+    path("v1/", include(invoices_router.urls)),
+]

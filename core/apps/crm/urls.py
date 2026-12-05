@@ -5,6 +5,8 @@ Registers top-level customer and customer-preference-type endpoints, as well as
 nested resources for customer contact details, addresses, KYC identifications, and preferences.
 """
 
+from django.urls import include, path
+
 from core.apps.crm.api.views import (
     CustomerAddressViewSet,
     CustomerEmailViewSet,
@@ -35,4 +37,6 @@ crm_router.register(
 )
 crm_router.register(r"preferences", CustomerPreferenceViewSet, basename="preferences")
 
-urlpatterns = [*base_crm_router.urls, *crm_router.urls]
+urlpatterns = [
+    path("v1/", include([*base_crm_router.urls, *crm_router.urls])),
+]

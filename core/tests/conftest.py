@@ -17,17 +17,11 @@ if typing.TYPE_CHECKING:
 tenant_schema_name = getattr(settings, "TENANT_SCHEMA_NAME", "test_schema")
 
 
-@pytest.fixture(scope="session")
-def django_db_setup(django_test_environment, django_db_blocker):
+@pytest.fixture(scope="session", autouse=True)
+def provision_test_tenant(django_db_setup, django_db_blocker):
     """
-    Session-scoped DB setup: provision the test tenant and schema exactly once
-    per pytest session.
-
-    Runs outside any per-test transaction, so the DDL issued by ``create_schema``
-    (CREATE SCHEMA IF NOT EXISTS …) never competes with the savepoint-rollback
-    mechanism that pytest-django uses between tests. This eliminates the
-    deadlock on ``tenants_tenants_schema_name_key`` that occurs when DDL is
-    executed inside a per-test transaction boundary.
+    Session-scoped tenant setup: provision the test tenant and schema once
+    per pytest session after ``django_db_setup`` creates and migrates ``pytest_db``.
     """
     Tenant: type["AbstractTenants"] = get_tenant_model()
     Domain: type["AbstractDomain"] = get_tenant_domain_model()
@@ -46,7 +40,7 @@ def django_db_setup(django_test_environment, django_db_blocker):
                 tenant.status = "ready"
                 tenant.save(update_fields=["status"])
             Domain.objects.update_or_create(
-                domain="localhost",
+                domain="test.localhost",
                 defaults={"tenant": tenant, "is_primary": True},
             )
             tenant.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)

@@ -5,6 +5,10 @@ PROJECT_LABEL = "Sample Project"
 
 WSGI_APPLICATION = "sample_project.config.wsgi.application"
 
+API_TENANT_PATH = "sample_project.config.api_urls"
+# TODO: research protected api's and implement them
+API_PROTECTED_TENANT_PATH = "sample_project.config.api_protected"
+
 SAMPLE_PROJECT_DIR = os.path.join(BASE_DIR.parent, PROJECT_NAME)
 SAMPLE_PROJECT_TEMPLATES_DIR = os.path.join(SAMPLE_PROJECT_DIR, "templates")
 

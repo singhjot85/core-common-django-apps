@@ -1,3 +1,7 @@
+"""
+Versioned URL configuration for the ``users`` application.
+"""
+
 from dj_rest_auth.views import (
     PasswordChangeView,
     PasswordResetConfirmView,
@@ -22,7 +26,7 @@ core_auth_router.register(r"password", PasswordAuthViewSet, basename="auth-passw
 core_auth_router.register(r"otp/email", EmailOTPAuthViewSet, basename="auth-otp-email")
 core_auth_router.register(r"otp/sms", SMSOTPAuthViewSet, basename="auth-otp-sms")
 
-urlpatterns = [
+v1_urlpatterns = [
     # Core Auth Router (Password, Email OTP, SMS OTP login, signup & send)
     path("auth/", include(core_auth_router.urls)),
     # Auxiliary Auth Endpoints
@@ -41,4 +45,8 @@ urlpatterns = [
         PasswordResetConfirmView.as_view(),
         name="password-reset-confirm",
     ),
+]
+
+urlpatterns = [
+    path("v1/", include(v1_urlpatterns)),
 ]
