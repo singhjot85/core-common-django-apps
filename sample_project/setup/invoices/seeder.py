@@ -18,7 +18,7 @@ from core.libraries.seeder import (
     FileBasedLoader,
     GetorCreateObject,
 )
-from core.setup.crm.seeder import DevCustomerSeeder
+from sample_project.setup.crm.seeder import DevCustomerSeeder
 
 BillingOrg = get_billing_organization_model()
 OrgEmail = get_organization_email_model()
@@ -33,7 +33,7 @@ class DevBillingOrganizationSeeder(BaseSeeder):
     """Dev seeder for mock billing organizations."""
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_billing_organization/organizations.json",
+        dir_name="invoices/dev_billing_organization",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -49,7 +49,7 @@ class DevOrganizationEmailSeeder(BaseSeeder):
     depends_on = [DevBillingOrganizationSeeder]
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_organization_email/emails.json",
+        dir_name="invoices/dev_organization_email",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -65,7 +65,7 @@ class DevOrganizationPhoneSeeder(BaseSeeder):
     depends_on = [DevBillingOrganizationSeeder]
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_organization_phone/phones.json",
+        dir_name="invoices/dev_organization_phone",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -82,7 +82,7 @@ class DevInvoicePartySeeder(BaseSeeder):
     execution_order: int = 3
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_invoice_party/parties.json",
+        dir_name="invoices/dev_invoice_party",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -98,7 +98,7 @@ class DevInvoicePartyEmailSeeder(BaseSeeder):
     depends_on = [DevInvoicePartySeeder]
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_invoice_party_email/emails.json",
+        dir_name="invoices/dev_invoice_party_email",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -114,7 +114,7 @@ class DevInvoicePartyPhoneSeeder(BaseSeeder):
     depends_on = [DevInvoicePartySeeder]
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_invoice_party_phone/phones.json",
+        dir_name="invoices/dev_invoice_party_phone",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(
@@ -128,7 +128,7 @@ class DevInvoiceItemSeeder(BaseSeeder):
     """Dev seeder for mock invoice catalog items."""
 
     loader = FileBasedLoader(
-        directory_name="setup/invoices/dev_invoice_item/items.json",
+        dir_name="invoices/dev_invoice_item",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = GetorCreateObject(

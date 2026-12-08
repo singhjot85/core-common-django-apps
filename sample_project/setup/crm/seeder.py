@@ -15,7 +15,7 @@ from core.libraries.seeder import (
     FileBasedLoader,
     GetorCreateObject,
 )
-from core.setup.users.seeders import DevUserSeeder
+from sample_project.setup.users.seeders import DevUserSeeder
 
 Customer = get_customer_model()
 CustomerPhone = get_customer_phone_model()
@@ -72,7 +72,7 @@ class DevCustomerSeeder(BaseSeeder):
     execution_order: int = 2
 
     loader = FileBasedLoader(
-        directory_name="setup/crm/dev_customer",
+        dir_name="crm/dev_customer",
         load_method=FileBasedLoader.LOAD_INDIVIDUAL,
     )
     method = GetorCreateObject(

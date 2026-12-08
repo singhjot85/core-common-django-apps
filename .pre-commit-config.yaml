@@ -63,7 +63,7 @@ repos:
         args:
           - "--baseline"
           - ".secrets.baseline"
-        exclude: '^(package-lock\.json|core/setup/.*\.json)$'
+        exclude: '^(package-lock\.json|sample_project/setup/.*\.json)$'
 
 # NOTE: Ruff replaces all these
 # # Formating Python Files.

@@ -34,7 +34,7 @@ class DevUserSeeder(BaseSeeder):
 
     execution_order: int = 1
     loader = FileBasedLoader(
-        directory_name="setup/users/dev_users/users.json",
+        dir_name="users/dev_users",
         load_method=FileBasedLoader.LOAD_COMPILED,
     )
     method = UserCreationMethod(

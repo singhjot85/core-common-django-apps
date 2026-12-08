@@ -4,8 +4,6 @@ Fixture seeders for CRM application.
 
 from __future__ import annotations
 
-import os
-
 from django.conf import settings
 
 from core.apps.crm import get_customer_preference_type_model
@@ -21,11 +19,9 @@ class CustomerPreferenceTypeSeeder(BaseSeeder):
     tenant_type: str = getattr(settings, "TENANT_TYPE_ORGANIZATION", "organization")
 
     loader = FileBasedLoader(
-        directory_name=os.path.join(
-            settings.CORE_APP_DIR,
-            "crm/fixtures/customer_preference_type",
-        ),
+        dir_name="customer_preference_type",
         load_method=FileBasedLoader.LOAD_INDIVIDUAL,
+        is_fixture=True,
     )
     method = GetorCreateObject(
         model=PreferenceType,

@@ -48,14 +48,17 @@ class BaseFileDataSource(AbstractDataSource):
 
     dir_name: str
     load_method: str
+    is_fixture: bool
 
     def __init__(
         self,
-        directory_name: str,
+        dir_name: str,
         load_method: str | None = None,
+        is_fixture: bool = False,
     ) -> None:
-        self.dir_name = directory_name
+        self.dir_name = dir_name
         self.load_method = load_method or self.LOAD_COMPILED
+        self.is_fixture = is_fixture
 
     def validate_data(
         self, data: typing.Any, file: pathlib.Path

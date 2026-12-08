@@ -36,11 +36,9 @@ class ConfigurationSeeder(BaseSeeder):
     tenant_type: str = getattr(settings, "TENANT_TYPE_ORGANIZATION", "organization")
 
     loader = FileBasedLoader(
-        directory_name=os.path.join(
-            settings.CORE_BASE_DIR,
-            "libraries/app_settings/fixtures/configuration",
-        ),
+        dir_name="configuration",
         load_method=FileBasedLoader.LOAD_INDIVIDUAL,
+        is_fixture=True,
     )
     method = SetConfigMethod(
         model=Configuration,

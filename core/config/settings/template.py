@@ -19,8 +19,8 @@ DEFAULT_USE_DB_TEMPLATE_LABELS = True
 DEFAULT_TEMPLATE_LABELS_FILES = {
     "users_template_label": os.path.join(
         _CORE_BASE_DIR,
-        "libraries",
-        "app_settings",
+        "apps",
+        "users",
         "fixtures",
         "configuration",
         "users_template_label.json",

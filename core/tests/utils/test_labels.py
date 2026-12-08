@@ -11,7 +11,6 @@ from core.apps.users.api.template_views import LoginView
 from core.libraries.app_settings import get_configuration_model
 from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 from core.libraries.seeder.registry import fixture_registry, seeder_registry
-from core.setup.app_settings.seeders import DevUsersTemplateLabelSeeder
 from core.utils.views.labels import (
     LabelDict,
     extract_label_for_language,
@@ -20,6 +19,7 @@ from core.utils.views.labels import (
     get_json_template_labels,
     resolve_labels,
 )
+from sample_project.setup.app_settings.seeders import DevUsersTemplateLabelSeeder
 
 Configuration = get_configuration_model()
 
@@ -223,9 +223,8 @@ class TestUsersTemplateLabelSeeders:
         assert ConfigurationSeeder.is_fixture is True
         assert ConfigurationSeeder.method.model == Configuration
         assert ConfigurationSeeder.loader.load_method == "individual"
-        assert (
-            "app_settings/fixtures/configuration" in ConfigurationSeeder.loader.dir_name
-        )
+        assert ConfigurationSeeder.loader.dir_name == "configuration"
+        assert ConfigurationSeeder.loader.is_fixture is True
 
     def test_dev_seeder_inherits_with_fixture_false(self):
         assert DevUsersTemplateLabelSeeder.is_fixture is False
