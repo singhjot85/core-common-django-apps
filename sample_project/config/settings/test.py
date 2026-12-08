@@ -5,7 +5,8 @@ from core.config.settings.test import *
 PROJECT_NAME = "sample_project"
 PROJECT_LABEL = "Sample Project"
 
-SAMPLE_PROJECT_DIR = os.path.join(BASE_DIR.parent, PROJECT_NAME)
+BASE_DIR = BASE_DIR.parent
+SAMPLE_PROJECT_DIR = os.path.join(BASE_DIR, PROJECT_NAME)
 DEV_SETUP_DIR = os.path.join(SAMPLE_PROJECT_DIR, "setup")
 SAMPLE_PROJECT_TEMPLATES_DIR = os.path.join(SAMPLE_PROJECT_DIR, "templates")
 

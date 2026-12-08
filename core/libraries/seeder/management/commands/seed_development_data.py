@@ -8,7 +8,6 @@ import json
 import os
 
 from django.conf import settings
-from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
@@ -67,13 +66,13 @@ def _seed_dev_tenants(*, sync_migrate: bool = True) -> list[str]:
     ``migrate_schemas`` synchronously for each newly created tenant.
     """
     tenants: list[str] = []
-    created_schemas: list[str] = []
+    created_tenants = []
 
     publicdomain = getattr(settings, "BASE_URL", "localhost")
     tenant = _create_tenant(get_public_schema_name(), publicdomain)
     if tenant:
         tenants.append(tenant.label)
-        created_schemas.append(tenant.schema_name)
+        created_tenants.append(tenant)
 
     dev_setup_dir = getattr(settings, "DEV_SETUP_DIR", None)
     if dev_setup_dir:
@@ -90,11 +89,11 @@ def _seed_dev_tenants(*, sync_migrate: bool = True) -> list[str]:
                 )
                 if tenant:
                     tenants.append(tenant.label)
-                    created_schemas.append(tenant.schema_name)
+                    created_tenants.append(tenant)
 
     if sync_migrate and is_multi_tenant():
-        for schema_name in created_schemas:
-            call_command("migrate_schemas", schema_name=schema_name, verbosity=0)
+        for tenant in created_tenants:
+            tenant.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)
 
     return tenants
 

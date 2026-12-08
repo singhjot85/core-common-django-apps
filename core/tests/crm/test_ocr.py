@@ -16,10 +16,12 @@ from core.apps.crm import (
 from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices, IdentityTypeChoices
 from core.apps.crm.factories import CustomerFactory, CustomerIdentificationFactory
+from core.apps.crm.interface_types import CRMInterfaceTypeChoices
 from core.apps.crm.tasks import (
     process_identification_record,
     process_unverified_identifications_cron,
 )
+from core.libraries.app_settings.factories import ConfigurationFactory
 from core.services import get_ocr_service
 from core.services.ocr import OCRInput, OCRResult, OCRService
 
@@ -71,6 +73,17 @@ class TestCRMOCRSettingsAndAdapters:
 @pytest.mark.django_db
 class TestOCRTasksAndBeatCron:
     """Test Celery background execution and Beat cron batch processing."""
+
+    @pytest.fixture(autouse=True)
+    def setup_crm_configuration(self):
+        """Ensure crm_configuration exists in the test DB for OCR settings lookup."""
+        ConfigurationFactory(
+            interface_type=CRMInterfaceTypeChoices.CRM_CONFIGURATION.value,
+            details={
+                "max_document_upload_size": 10 * 1024 * 1024,
+                "ocr_native_text_min_chars": 50,
+            },
+        )
 
     def test_process_identification_record_success(self):
         """Verified OCR extraction updates identification status, date, and extracted details."""

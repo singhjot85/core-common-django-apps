@@ -3,6 +3,7 @@ Unit tests for dev_setup management command, AutoDiscovery, and FileDataSource.
 """
 
 import os
+from contextlib import nullcontext
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -64,11 +65,11 @@ class TestAutoDiscovery:
         with pytest.raises(AutoDiscoveryError, match="root_path"):
             AutoDiscovery(root_path="", file_name="seeder.py")
 
-    def test_autodiscovery_validation_invalid_hooks(self):
+    def test_autodiscovery_validation_invalid_hooks(self, settings):
         with pytest.raises(AutoDiscoveryError, match="callable"):
             AutoDiscovery(
-                root_path="setup",
-                file_name="seeder.py",
+                root_path=settings.DEV_SETUP_DIR,
+                file_name="seeders.py",
                 pre_discovery_hooks=["not_a_callable"],
             )
 
@@ -82,25 +83,25 @@ class TestAutoDiscovery:
             hook_log.append(f"post:{module.__name__}")
 
         discovery = AutoDiscovery(
-            root_path=os.path.join(settings.CORE_BASE_DIR, "setup/crm"),
+            root_path=settings.DEV_SETUP_DIR,
             scan_all=False,
             scan_dirs=["."],
-            file_name="seeder.py",
+            file_name="seeders.py",
             pre_discovery_hooks=[pre_hook],
             post_discovery_hooks=[post_hook],
         )
         discovery.autodiscover()
-        assert any("pre:seeder.py" in log for log in hook_log)
+        assert any("pre:seeders.py" in log for log in hook_log)
         assert any("post:sample_project.setup.seeders" in log for log in hook_log)
 
     def test_autodiscovery_nonexistent_root_path_raises(self):
         with pytest.raises(AutoDiscoveryError, match="does not exist relative to"):
             AutoDiscovery(root_path="nonexistent/directory/path", file_name="seeder.py")
 
-    def test_autodiscovery_resolve_module_name_outside_base_dir_raises(self):
+    def test_autodiscovery_resolve_module_name_outside_base_dir_raises(self, settings):
         discovery = AutoDiscovery(
-            root_path="setup",
-            file_name="seeder.py",
+            root_path=settings.DEV_SETUP_DIR,
+            file_name="seeders.py",
         )
         with pytest.raises(AutoDiscoveryError, match="not located within"):
             discovery._resolve_module_name(Path("/tmp/outside_module.py"))
@@ -111,7 +112,7 @@ class TestFileDataSource:
 
     def test_file_data_source_compiled_mode(self, settings):
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/users/dev_users/users.json"),
+            os.path.join(settings.DEV_SETUP_DIR, "dev_users/users.json"),
             load_method=FileDataSource.LOAD_COMPILED,
         )
         data = ds.get_data()
@@ -121,7 +122,7 @@ class TestFileDataSource:
 
     def test_file_data_source_individual_directory_mode(self, settings):
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/crm/dev_customer"),
+            os.path.join(settings.DEV_SETUP_DIR, "dev_customer"),
             load_method=FileDataSource.LOAD_INDIVIDUAL,
         )
         data = ds.get_data()
@@ -190,6 +191,10 @@ class TestSeedDevelopmentDataCommand:
 
         out = StringIO()
         with (
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.transaction.atomic",
+                return_value=nullcontext(),
+            ),
             patch(
                 "core.libraries.seeder.management.commands.seed_development_data._seed_dev_tenants",
                 return_value=["Public"],
@@ -291,3 +296,38 @@ class TestAddDevTenants:
             mock_tenants.assert_called_once_with(sync_migrate=True)
 
         assert "Tenants seeded: ['Test Org']" in out.getvalue()
+
+    def test_seed_dev_tenants_calls_create_schema_when_sync_migrate(self):
+        """_seed_dev_tenants calls tenant.create_schema synchronously for created tenants."""
+        from unittest.mock import MagicMock  # noqa: PLC0415
+
+        from core.libraries.seeder.management.commands.seed_development_data import (  # noqa: PLC0415
+            _seed_dev_tenants,
+        )
+
+        mock_tenant = MagicMock(label="Acme", schema_name="acme")
+        with (
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data._create_tenant",
+                side_effect=[None, mock_tenant],
+            ),
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.is_multi_tenant",
+                return_value=True,
+            ),
+            patch("os.path.exists", return_value=True),
+            patch(
+                "builtins.open",
+                create=True,
+            ),
+            patch(
+                "json.load",
+                return_value=[{"schema_name": "acme", "domain": "acme.localhost"}],
+            ),
+        ):
+            tenants = _seed_dev_tenants(sync_migrate=True)
+
+        assert tenants == ["Acme"]
+        mock_tenant.create_schema.assert_called_once_with(
+            check_if_exists=True, sync_schema=True, verbosity=0
+        )
