@@ -58,7 +58,7 @@ class TestAutoDiscovery:
         assert isinstance(modules, list)
         assert len(modules) > 0
         module_names = [m.__name__ for m in modules]
-        assert "sample_project.setup.crm.seeder" in module_names
+        assert "sample_project.setup.seeders" in module_names
 
     def test_autodiscovery_validation_missing_root_path(self):
         with pytest.raises(AutoDiscoveryError, match="root_path"):
@@ -91,7 +91,7 @@ class TestAutoDiscovery:
         )
         discovery.autodiscover()
         assert any("pre:seeder.py" in log for log in hook_log)
-        assert any("post:sample_project.setup.crm.seeder" in log for log in hook_log)
+        assert any("post:sample_project.setup.seeders" in log for log in hook_log)
 
     def test_autodiscovery_nonexistent_root_path_raises(self):
         with pytest.raises(AutoDiscoveryError, match="does not exist relative to"):
@@ -142,7 +142,10 @@ class TestFileDataSource:
         """Host project overriding BASE_DIR must not break CORE_BASE_DIR or CORE_APP_DIR data loading."""
         settings.BASE_DIR = Path("/non/existent/host/project/root")
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/users/dev_users/users.json")
+            os.path.join(
+                settings.CORE_BASE_DIR.parent,
+                "sample_project/setup/dev_users/users.json",
+            )
         )
         data = ds.get_data()
         assert isinstance(data, list)

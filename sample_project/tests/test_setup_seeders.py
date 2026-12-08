@@ -15,16 +15,16 @@ class TestDevSetupJSONFiles:
 
     DEV_PATHS = [
         SETUP_DIR / "tenants.json",
-        SETUP_DIR / "users" / "dev_users" / "users.json",
-        SETUP_DIR / "crm" / "dev_customer" / "charlie.json",
-        SETUP_DIR / "crm" / "dev_customer" / "diana.json",
-        SETUP_DIR / "invoices" / "dev_billing_organization" / "organizations.json",
-        SETUP_DIR / "invoices" / "dev_organization_email" / "emails.json",
-        SETUP_DIR / "invoices" / "dev_organization_phone" / "phones.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party" / "parties.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party_email" / "emails.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party_phone" / "phones.json",
-        SETUP_DIR / "invoices" / "dev_invoice_item" / "items.json",
+        SETUP_DIR / "dev_users" / "users.json",
+        SETUP_DIR / "dev_customer" / "charlie.json",
+        SETUP_DIR / "dev_customer" / "diana.json",
+        SETUP_DIR / "dev_billing_organization" / "organizations.json",
+        SETUP_DIR / "dev_organization_email" / "emails.json",
+        SETUP_DIR / "dev_organization_phone" / "phones.json",
+        SETUP_DIR / "dev_invoice_party" / "parties.json",
+        SETUP_DIR / "dev_invoice_party_email" / "emails.json",
+        SETUP_DIR / "dev_invoice_party_phone" / "phones.json",
+        SETUP_DIR / "dev_invoice_item" / "items.json",
     ]
 
     @pytest.mark.parametrize(
@@ -55,7 +55,7 @@ class TestDevSetupJSONFiles:
 
     def test_dev_users_cover_superusers_and_regular(self):
         """Dev users should define superuser and regular users."""
-        path = SETUP_DIR / "users" / "dev_users" / "users.json"
+        path = SETUP_DIR / "dev_users" / "users.json"
         data = json.loads(path.read_text())
         superusers = [u for u in data if u.get("create_superuser")]
         regular_users = [u for u in data if not u.get("create_superuser")]

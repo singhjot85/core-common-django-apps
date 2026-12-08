@@ -19,7 +19,7 @@ from core.utils.views.labels import (
     get_json_template_labels,
     resolve_labels,
 )
-from sample_project.setup.app_settings.seeders import DevUsersTemplateLabelSeeder
+from sample_project.setup.seeders import DevUsersTemplateLabelSeeder
 
 Configuration = get_configuration_model()
 
