@@ -7,11 +7,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.test import RequestFactory, override_settings
 
-from core.apps.configurations import get_configuration_model
-from core.apps.configurations.fixtures.seeders import ConfigurationSeeder
 from core.apps.users.api.template_views import LoginView
+from core.libraries.app_settings import get_configuration_model
+from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 from core.libraries.seeder.registry import fixture_registry, seeder_registry
-from core.setup.configurations.seeders import DevUsersTemplateLabelSeeder
 from core.utils.views.labels import (
     LabelDict,
     extract_label_for_language,
@@ -20,6 +19,7 @@ from core.utils.views.labels import (
     get_json_template_labels,
     resolve_labels,
 )
+from sample_project.setup.seeders import DevUsersTemplateLabelSeeder
 
 Configuration = get_configuration_model()
 
@@ -190,9 +190,7 @@ class TestDatabaseLabelConfigurationAndLanguageMapping:
     def test_resolve_labels_skips_db_when_flag_disabled(self):
         """When USE_DB_TEMPLATE_LABELS is False, DB is ignored and JSON is used."""
         with (
-            override_settings(
-                CORE_CONFIGURATIONS_SETTINGS={"USE_DB_TEMPLATE_LABELS": False}
-            ),
+            override_settings(USE_DB_TEMPLATE_LABELS=False),
             patch.object(
                 Configuration,
                 "get_configuration",
@@ -225,10 +223,8 @@ class TestUsersTemplateLabelSeeders:
         assert ConfigurationSeeder.is_fixture is True
         assert ConfigurationSeeder.method.model == Configuration
         assert ConfigurationSeeder.loader.load_method == "individual"
-        assert (
-            "configurations/fixtures/configuration"
-            in ConfigurationSeeder.loader.dir_name
-        )
+        assert ConfigurationSeeder.loader.dir_name == "configuration"
+        assert ConfigurationSeeder.loader.is_fixture is True
 
     def test_dev_seeder_inherits_with_fixture_false(self):
         assert DevUsersTemplateLabelSeeder.is_fixture is False
@@ -242,9 +238,12 @@ class TestUsersTemplateLabelSeeders:
             "details": {"sign_in": {"en": "Sign In"}},
         }
 
-        with patch.object(
-            Configuration, "set_config", return_value=MagicMock()
-        ) as mock_set:
+        with (
+            patch.object(Configuration, "validate_configuration"),
+            patch.object(
+                Configuration, "set_config", return_value=MagicMock()
+            ) as mock_set,
+        ):
             seeder.method.seed(sample_data, seeder)
             mock_set.assert_called_once_with(
                 interface_type="users_template_label",

@@ -92,3 +92,9 @@ class RegistryException(Exception):
     """Raise when re-registring something to registry."""
 
     pass
+
+
+from core.libraries.app_settings.errors import (  # noqa: E402, F401
+    CoreException,
+    CoreValidationException,
+)

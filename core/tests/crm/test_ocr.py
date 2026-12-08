@@ -16,10 +16,12 @@ from core.apps.crm import (
 from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices, IdentityTypeChoices
 from core.apps.crm.factories import CustomerFactory, CustomerIdentificationFactory
+from core.apps.crm.interface_types import CRMInterfaceTypeChoices
 from core.apps.crm.tasks import (
     process_identification_record,
     process_unverified_identifications_cron,
 )
+from core.libraries.app_settings.factories import ConfigurationFactory
 from core.services import get_ocr_service
 from core.services.ocr import OCRInput, OCRResult, OCRService
 
@@ -32,15 +34,28 @@ class TestCRMOCRSettingsAndAdapters:
 
     def test_crm_app_settings_and_db_config(self):
         """CRM settings expose configurable thresholds and get_ocr_service() returns OCRService."""
+        from unittest.mock import patch  # noqa: PLC0415
+
+        from core.libraries.app_settings import get_configuration_model  # noqa: PLC0415
+
+        ConfigurationModel = get_configuration_model()
         assert isinstance(get_ocr_service(), OCRService)
         assert not hasattr(app_settings, "OCR_SERVICE")
-        assert app_settings.max_document_upload_size == 10 * 1024 * 1024
-        assert app_settings.ocr_native_text_min_chars == 50
-        assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
-        assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
-        config = app_settings.get_crm_config()
-        assert "max_document_upload_size" in config
-        assert "ocr_native_text_min_chars" in config
+        with (
+            patch.object(
+                ConfigurationModel,
+                "get_configuration",
+                return_value={
+                    "max_document_upload_size": 10 * 1024 * 1024,
+                    "ocr_native_text_min_chars": 50,
+                },
+            ),
+            patch.object(ConfigurationModel, "validate_configuration"),
+        ):
+            assert app_settings.max_document_upload_size == 10 * 1024 * 1024
+            assert app_settings.ocr_native_text_min_chars == 50
+            assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
+            assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
 
     def test_crm_ocr_log_adapter_records_without_error(self, caplog):
         """CRMOCRServiceLogAdapter emits operational info/warning logs cleanly."""
@@ -58,6 +73,17 @@ class TestCRMOCRSettingsAndAdapters:
 @pytest.mark.django_db
 class TestOCRTasksAndBeatCron:
     """Test Celery background execution and Beat cron batch processing."""
+
+    @pytest.fixture(autouse=True)
+    def setup_crm_configuration(self):
+        """Ensure crm_configuration exists in the test DB for OCR settings lookup."""
+        ConfigurationFactory(
+            interface_type=CRMInterfaceTypeChoices.CRM_CONFIGURATION.value,
+            details={
+                "max_document_upload_size": 10 * 1024 * 1024,
+                "ocr_native_text_min_chars": 50,
+            },
+        )
 
     def test_process_identification_record_success(self):
         """Verified OCR extraction updates identification status, date, and extracted details."""

@@ -5,9 +5,13 @@ Unit tests for ``core.utils.app_settings`` descriptor resolution and types.
 import pytest
 from django.test import override_settings
 
+from core.libraries.app_settings import (
+    AppSettingException,
+    BaseSettings,
+    Settings,
+    SettingsType,
+)
 from core.services.base import BaseService, BaseServiceLogAdapter
-from core.utils.app_settings import BaseSettings, Settings, SettingsType
-from core.utils.app_settings.base import AppSettingException
 
 
 class _DummyService:

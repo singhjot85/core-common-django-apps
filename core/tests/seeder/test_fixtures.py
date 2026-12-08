@@ -4,11 +4,13 @@ import pathlib
 import pytest
 from django.conf import settings
 
-from core.apps.configurations.fixtures.seeders import ConfigurationSeeder
 from core.apps.crm.fixtures.seeder import CustomerPreferenceTypeSeeder
+from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 
-APPS_DIR = pathlib.Path(__file__).resolve().parents[2] / "apps"
-SETUP_DIR = pathlib.Path(__file__).resolve().parents[2] / "setup"
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+CORE_BASE_DIR = REPO_ROOT / "core"
+APPS_DIR = CORE_BASE_DIR / "apps"
+APP_SETTINGS_FIXTURES = CORE_BASE_DIR / "libraries" / "app_settings" / "fixtures"
 
 
 class TestFixtureJSONFiles:
@@ -18,31 +20,10 @@ class TestFixtureJSONFiles:
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "language.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "newsletter.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "dark_mode.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration"
-        / "ui_configuration.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration"
-        / "users_template_label.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration_schema"
-        / "schemas.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_configs.json",
-        APPS_DIR
-        / "tenants"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_config.json",
+        APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
+        APPS_DIR / "users" / "fixtures" / "configuration" / "users_template_label.json",
+        APPS_DIR / "crm" / "fixtures" / "configuration" / "crm_configuration.json",
+        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", FIXTURE_PATHS, ids=lambda p: p.name)
@@ -74,11 +55,20 @@ class TestFixtureJSONFiles:
         assert "data_type" in data, f"Missing 'data_type' in {data}"
 
     @pytest.mark.parametrize(
-        "filename", ["ui_configuration.json", "users_template_label.json"]
+        "path",
+        [
+            APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
+            APPS_DIR
+            / "users"
+            / "fixtures"
+            / "configuration"
+            / "users_template_label.json",
+            APPS_DIR / "crm" / "fixtures" / "configuration" / "crm_configuration.json",
+        ],
+        ids=lambda p: p.name,
     )
-    def test_configuration_entries_have_required_fields(self, filename):
+    def test_configuration_entries_have_required_fields(self, path):
         """Configuration fixture entries must have name, interface_type, details."""
-        path = APPS_DIR / "configurations" / "fixtures" / "configuration" / filename
         data = json.loads(path.read_text())
         entries = data if isinstance(data, list) else [data]
         for entry in entries:
@@ -88,13 +78,7 @@ class TestFixtureJSONFiles:
 
     def test_schema_entries_have_required_fields(self):
         """ConfigurationSchema fixture entries must have interface_type, schema."""
-        path = (
-            APPS_DIR
-            / "configurations"
-            / "fixtures"
-            / "configuration_schema"
-            / "schemas.json"
-        )
+        path = APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json"
         data = json.loads(path.read_text())
         for entry in data:
             assert "interface_type" in entry
@@ -102,21 +86,7 @@ class TestFixtureJSONFiles:
             assert isinstance(entry["schema"], dict)
 
     PUBLIC_FIXTURE_PATHS = [
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration_schema"
-        / "schemas.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_configs.json",
-        APPS_DIR
-        / "tenants"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_config.json",
+        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", PUBLIC_FIXTURE_PATHS, ids=lambda p: p.name)
@@ -146,56 +116,3 @@ class TestFixtureSeedersSchemaConfiguration:
             CustomerPreferenceTypeSeeder.tenant_type
             == settings.TENANT_TYPE_ORGANIZATION
         )
-
-
-class TestDevSetupJSONFiles:
-    """Validate that all dev setup JSON files exist and are valid."""
-
-    DEV_PATHS = [
-        SETUP_DIR / "tenants" / "tenants.json",
-        SETUP_DIR / "users" / "dev_users" / "users.json",
-        SETUP_DIR / "crm" / "dev_customer" / "charlie.json",
-        SETUP_DIR / "crm" / "dev_customer" / "diana.json",
-        SETUP_DIR / "invoices" / "dev_billing_organization" / "organizations.json",
-        SETUP_DIR / "invoices" / "dev_organization_email" / "emails.json",
-        SETUP_DIR / "invoices" / "dev_organization_phone" / "phones.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party" / "parties.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party_email" / "emails.json",
-        SETUP_DIR / "invoices" / "dev_invoice_party_phone" / "phones.json",
-        SETUP_DIR / "invoices" / "dev_invoice_item" / "items.json",
-    ]
-
-    @pytest.mark.parametrize(
-        "dev_path", DEV_PATHS, ids=lambda p: str(p.relative_to(SETUP_DIR))
-    )
-    def test_dev_json_exists(self, dev_path):
-        """Each dev setup JSON file must exist."""
-        assert dev_path.exists(), f"Missing dev fixture: {dev_path}"
-
-    @pytest.mark.parametrize(
-        "dev_path", DEV_PATHS, ids=lambda p: str(p.relative_to(SETUP_DIR))
-    )
-    def test_dev_json_is_valid(self, dev_path):
-        """Each dev JSON file must be parseable and non-empty."""
-        if not dev_path.exists():
-            pytest.skip(f"File missing: {dev_path}")
-
-        data = json.loads(dev_path.read_text())
-        assert isinstance(data, (list, dict))
-        assert len(data) > 0
-
-    def test_dev_tenants_have_schema_definition(self):
-        """Dev tenants should define tenant configurations."""
-        path = SETUP_DIR / "tenants" / "tenants.json"
-        data = json.loads(path.read_text())
-        schemas = {entry["schema_name"] for entry in data}
-        assert {"acme", "blackrock"}.issubset(schemas)
-
-    def test_dev_users_cover_superusers_and_regular(self):
-        """Dev users should define superuser and regular users."""
-        path = SETUP_DIR / "users" / "dev_users" / "users.json"
-        data = json.loads(path.read_text())
-        superusers = [u for u in data if u.get("create_superuser")]
-        regular_users = [u for u in data if not u.get("create_superuser")]
-        assert len(superusers) >= 1
-        assert len(regular_users) >= 1

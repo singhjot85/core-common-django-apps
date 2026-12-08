@@ -13,11 +13,11 @@ TENANTS_DOMAIN_MODEL = "tenants.Domain"
 TENANTS_CONTACT_INFO_MODEL = "tenants.TenantContactInfo"
 TENANTS_BRANDING_MODEL = "tenants.TenantBranding"
 
-# Configuration App
-CONFIGURATION_APP = "core.apps.configurations"
-CONFIGURATIONS_CONFIGURATION_MODEL = "configurations.Configuration"
-CONFIGURATIONS_CONFIGURATION_SCHEMA_MODEL = "configurations.ConfigurationSchema"
-CONFIGURATIONS_TENANT_CONFIGURATION_MODEL = "configurations.TenantConfiguration"
+# App Settings & Seeder Library Apps
+APP_SETTINGS_APP = "core.libraries.app_settings"
+APP_SETTINGS_CONFIGURATION_MODEL = "app_settings.Configuration"
+APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL = "app_settings.ConfigurationSchema"
+SEEDER_APP = "core.libraries.seeder"
 
 # CRM App
 CRM_APP = "core.apps.crm"
@@ -94,6 +94,7 @@ SHARED_EXTRA_DEPENDENCIES = [
     "rest_framework_simplejwt.token_blacklist",
     "dj_rest_auth",
     "constance",
+    "django_jsonform",
     "drf_spectacular",
     "storages",
 ]
@@ -104,7 +105,8 @@ TENANT_ONLY_EXTRA_DEPENDENCIES = []
 
 PROJECT_APPS = [
     TENANTS_APP,
-    CONFIGURATION_APP,
+    APP_SETTINGS_APP,
+    SEEDER_APP,
     CRM_APP,
     INVOICES_APP,
     USERS_APP,
@@ -134,7 +136,8 @@ DJANGO_TENANT_PRIVATE_APPS = [
     *SHARED_EXTRA_DEPENDENCIES,
     *TENANT_ONLY_EXTRA_DEPENDENCIES,
     CRM_APP,
-    CONFIGURATION_APP,
+    APP_SETTINGS_APP,
+    SEEDER_APP,
     INVOICES_APP,
     USERS_APP,
     INTEGRATIONS_APP,

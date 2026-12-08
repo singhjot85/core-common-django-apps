@@ -649,6 +649,21 @@ files = [
 redis = ["redis"]
 
 [[package]]
+name = "django-jsonform"
+version = "2.23.2"
+description = "A user-friendly JSON editing form for Django admin."
+optional = false
+python-versions = ">=3.4"
+groups = ["main"]
+files = [
+    {file = "django_jsonform-2.23.2-py3-none-any.whl", hash = "sha256:1b7f94c5a2bd22c844e035a9940a9c8586f7b8fc3346ef2a6a13ba608e0059d7"},
+    {file = "django_jsonform-2.23.2.tar.gz", hash = "sha256:6fa2ba7c082be51d738e6c66e35075a3cb9ebc2f941e3a477c988900a7fe3269"},
+]
+
+[package.dependencies]
+django = ">=2.0"
+
+[[package]]
 name = "django-model-utils"
 version = "5.0.0"
 description = "Django model mixins and utilities"
@@ -3385,4 +3400,4 @@ social-auth = ["google-auth"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4"
-content-hash = "f175a7cc22645c38b1368a3cc713f91f3c66d9dafb544e701b6a11fd791a9088"
+content-hash = "f5b9adcc1cb1654e4d4a12963ba5fb2a37b8af96c29ea645fbd093045ef6c3fc"

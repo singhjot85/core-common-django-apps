@@ -16,7 +16,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
-from core.exceptions import ObjectNotFound
+from core.exceptions import CoreException, ObjectNotFound
+from core.libraries.app_settings.errors import handle_core_exception
 
 LOGGER = logging.getLogger("django.request")
 
@@ -45,6 +46,9 @@ def api_exception_handler(
         return response
 
     # 2. Handle known Django / core exceptions
+    if isinstance(exc, CoreException):
+        return handle_core_exception(exc)
+
     if isinstance(exc, (ObjectNotFound, ObjectDoesNotExist)):
         return Response(
             {"detail": str(exc), "code": "not_found"},

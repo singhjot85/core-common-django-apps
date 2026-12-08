@@ -1,3 +1,7 @@
-from core.libraries.seeder.loaders.static import FactoryBasedLoader, FileBasedLoader
+from core.libraries.seeder.loaders.static import (
+    FactoryBasedLoader,
+    FileBasedFixtureLoader,
+    FileBasedLoader,
+)
 
-__all__ = ["FactoryBasedLoader", "FileBasedLoader"]
+__all__ = ["FactoryBasedLoader", "FileBasedFixtureLoader", "FileBasedLoader"]

@@ -15,7 +15,11 @@ from core.libraries.seeder.fields import (
     ReverseSingularRelation,
     SeederField,
 )
-from core.libraries.seeder.loaders import FactoryBasedLoader, FileBasedLoader
+from core.libraries.seeder.loaders import (
+    FactoryBasedLoader,
+    FileBasedFixtureLoader,
+    FileBasedLoader,
+)
 from core.libraries.seeder.methods import (
     BaseObjectMethods,
     CreateObject,
@@ -36,6 +40,7 @@ __all__ = [
     "CreateObject",
     "FactoryBasedLoader",
     "FieldException",
+    "FileBasedFixtureLoader",
     "FileBasedLoader",
     "ForwardSingularRelation",
     "GetorCreateObject",

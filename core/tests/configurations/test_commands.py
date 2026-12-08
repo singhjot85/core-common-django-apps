@@ -3,23 +3,25 @@ Unit tests for dev_setup management command, AutoDiscovery, and FileDataSource.
 """
 
 import os
+from contextlib import nullcontext
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django_tenants.utils import schema_context
 
-from core.apps.configurations import app_settings
-from core.apps.configurations.management.commands.add_dev_tenants import (
+from core.apps.tenants import get_domain_model, get_tenant_model
+from core.libraries.seeder.management.commands.seed_development_data import (
     _create_tenant,
-)
-from core.apps.configurations.management.commands.run_dev_seeders import (
     auto_discover_seeders,
 )
-from core.apps.tenants import get_domain_model, get_tenant_model
+from core.libraries.seeder.management.commands.seed_fixtures import (
+    autodiscover_fixtures,
+)
 from core.libraries.seeder.registry import seeder_registry
 from core.seeder.datasource import FileDataSource
 from core.utils.autodiscovery import AutoDiscovery, AutoDiscoveryError
@@ -47,7 +49,8 @@ class TestAutoDiscovery:
 
     def test_autodiscovery_scans_and_imports_modules(self):
         discovery = AutoDiscovery(
-            root_path=app_settings.DEV_SEEDER_SETUP_PATH,
+            root_path=getattr(settings, "DEV_SETUP_DIR", None)
+            or str(Path(__file__).resolve().parents[3] / "sample_project" / "setup"),
             scan_all=True,
             scan_depth=4,
             file_name=["seeder.py", "seeders.py"],
@@ -56,17 +59,17 @@ class TestAutoDiscovery:
         assert isinstance(modules, list)
         assert len(modules) > 0
         module_names = [m.__name__ for m in modules]
-        assert "core.setup.crm.seeder" in module_names
+        assert "sample_project.setup.seeders" in module_names
 
     def test_autodiscovery_validation_missing_root_path(self):
         with pytest.raises(AutoDiscoveryError, match="root_path"):
             AutoDiscovery(root_path="", file_name="seeder.py")
 
-    def test_autodiscovery_validation_invalid_hooks(self):
+    def test_autodiscovery_validation_invalid_hooks(self, settings):
         with pytest.raises(AutoDiscoveryError, match="callable"):
             AutoDiscovery(
-                root_path="setup",
-                file_name="seeder.py",
+                root_path=settings.DEV_SETUP_DIR,
+                file_name="seeders.py",
                 pre_discovery_hooks=["not_a_callable"],
             )
 
@@ -80,25 +83,25 @@ class TestAutoDiscovery:
             hook_log.append(f"post:{module.__name__}")
 
         discovery = AutoDiscovery(
-            root_path=os.path.join(settings.CORE_BASE_DIR, "setup/crm"),
+            root_path=settings.DEV_SETUP_DIR,
             scan_all=False,
             scan_dirs=["."],
-            file_name="seeder.py",
+            file_name="seeders.py",
             pre_discovery_hooks=[pre_hook],
             post_discovery_hooks=[post_hook],
         )
         discovery.autodiscover()
-        assert any("pre:seeder.py" in log for log in hook_log)
-        assert any("post:core.setup.crm.seeder" in log for log in hook_log)
+        assert any("pre:seeders.py" in log for log in hook_log)
+        assert any("post:sample_project.setup.seeders" in log for log in hook_log)
 
     def test_autodiscovery_nonexistent_root_path_raises(self):
         with pytest.raises(AutoDiscoveryError, match="does not exist relative to"):
             AutoDiscovery(root_path="nonexistent/directory/path", file_name="seeder.py")
 
-    def test_autodiscovery_resolve_module_name_outside_base_dir_raises(self):
+    def test_autodiscovery_resolve_module_name_outside_base_dir_raises(self, settings):
         discovery = AutoDiscovery(
-            root_path="setup",
-            file_name="seeder.py",
+            root_path=settings.DEV_SETUP_DIR,
+            file_name="seeders.py",
         )
         with pytest.raises(AutoDiscoveryError, match="not located within"):
             discovery._resolve_module_name(Path("/tmp/outside_module.py"))
@@ -109,7 +112,7 @@ class TestFileDataSource:
 
     def test_file_data_source_compiled_mode(self, settings):
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/users/dev_users/users.json"),
+            os.path.join(settings.DEV_SETUP_DIR, "dev_users/users.json"),
             load_method=FileDataSource.LOAD_COMPILED,
         )
         data = ds.get_data()
@@ -119,7 +122,7 @@ class TestFileDataSource:
 
     def test_file_data_source_individual_directory_mode(self, settings):
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/crm/dev_customer"),
+            os.path.join(settings.DEV_SETUP_DIR, "dev_customer"),
             load_method=FileDataSource.LOAD_INDIVIDUAL,
         )
         data = ds.get_data()
@@ -140,37 +143,72 @@ class TestFileDataSource:
         """Host project overriding BASE_DIR must not break CORE_BASE_DIR or CORE_APP_DIR data loading."""
         settings.BASE_DIR = Path("/non/existent/host/project/root")
         ds = FileDataSource(
-            os.path.join(settings.CORE_BASE_DIR, "setup/users/dev_users/users.json")
+            os.path.join(
+                settings.CORE_BASE_DIR.parent,
+                "sample_project/setup/dev_users/users.json",
+            )
         )
         data = ds.get_data()
         assert isinstance(data, list)
         assert len(data) > 0
 
 
-class TestDevSetupCommand:
-    """Unit tests for run_dev_seeders management command."""
+class TestSeedFixturesCommand:
+    """Unit tests for seed_fixtures management command."""
 
-    def test_run_dev_seeders_raises_in_production(self, settings):
+    def test_seed_fixtures_runs_in_production_and_dev(self, settings):
+        settings.DEBUG = False
+        settings.DJANGO_ENV = "production"
+
+        out = StringIO()
+        with patch(
+            "core.libraries.seeder.management.commands.seed_fixtures.SeedFixtures.run"
+        ) as mock_run:
+            mock_run.return_value = []
+            call_command("seed_fixtures", stdout=out)
+            assert mock_run.called
+
+        assert "Fixture seeding completed successfully." in out.getvalue()
+
+    def test_autodiscover_fixtures_loads_app_fixtures(self):
+        discovered = autodiscover_fixtures()
+        assert len(discovered) > 0
+
+
+class TestSeedDevelopmentDataCommand:
+    """Unit tests for seed_development_data management command."""
+
+    def test_seed_development_data_raises_in_production(self, settings):
         settings.DEBUG = False
         settings.DJANGO_ENV = "production"
 
         with pytest.raises(CommandError, match="development environment"):
-            call_command("run_dev_seeders")
+            call_command("seed_development_data")
 
-    def test_run_dev_seeders_executes_in_development(self, settings):
+    def test_seed_development_data_executes_in_development(self, settings):
         settings.DEBUG = True
         settings.DJANGO_ENV = "dev"
 
         out = StringIO()
-        with patch(
-            "core.apps.configurations.management.commands.run_dev_seeders.SeedDevelopmentData.run"
-        ) as mock_run:
+        with (
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.transaction.atomic",
+                return_value=nullcontext(),
+            ),
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data._seed_dev_tenants",
+                return_value=["Public"],
+            ) as mock_tenants,
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.SeedDevelopmentData.run"
+            ) as mock_run,
+        ):
             mock_run.return_value = ["dummy_seeded_instance"]
-            call_command("run_dev_seeders", stdout=out)
+            call_command("seed_development_data", stdout=out)
+            assert mock_tenants.called
             assert mock_run.called
 
-        output = out.getvalue()
-        assert "Successfully completed development setup" in output
+        assert "Development seeding completed successfully." in out.getvalue()
 
     def test_auto_discover_seeders_registers_seeders(self):
         auto_discover_seeders()
@@ -232,31 +270,64 @@ class TestAddDevTenants:
     def test_create_tenant_non_multitenant_returns_none(self):
         """_create_tenant returns None when not in multi-tenant environment."""
         with patch(
-            "core.apps.configurations.management.commands.add_dev_tenants.is_multi_tenant",
+            "core.libraries.seeder.management.commands.seed_development_data.is_multi_tenant",
             return_value=False,
         ):
             result = _create_tenant("test_schema", "test.localhost")
             assert result is None
 
-    def test_add_dev_tenants_command_in_production_raises(self, settings):
-        """add_dev_tenants raises CommandError in production environment."""
-        settings.DEBUG = False
-        settings.DJANGO_ENV = "production"
-
-        with pytest.raises(CommandError, match="development environment"):
-            call_command("add_dev_tenants")
-
-    def test_add_dev_tenants_command_success(self, settings):
-        """add_dev_tenants executes and seeds tenants in development."""
+    def test_seed_development_data_calls_seed_dev_tenants(self, settings):
+        """seed_development_data seeds tenants before dev models."""
         settings.DEBUG = True
         settings.DJANGO_ENV = "dev"
 
         out = StringIO()
-        with patch(
-            "core.apps.configurations.management.commands.add_dev_tenants._seed_dev_tenants",
-            return_value=["Test Org"],
+        with (
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data._seed_dev_tenants",
+                return_value=["Test Org"],
+            ) as mock_tenants,
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.SeedDevelopmentData.run",
+                return_value=[],
+            ),
         ):
-            call_command("add_dev_tenants", stdout=out)
+            call_command("seed_development_data", stdout=out)
+            mock_tenants.assert_called_once_with(sync_migrate=True)
 
-        output = out.getvalue()
-        assert "Successfully seeded tenants" in output
+        assert "Tenants seeded: ['Test Org']" in out.getvalue()
+
+    def test_seed_dev_tenants_calls_create_schema_when_sync_migrate(self):
+        """_seed_dev_tenants calls tenant.create_schema synchronously for created tenants."""
+        from unittest.mock import MagicMock  # noqa: PLC0415
+
+        from core.libraries.seeder.management.commands.seed_development_data import (  # noqa: PLC0415
+            _seed_dev_tenants,
+        )
+
+        mock_tenant = MagicMock(label="Acme", schema_name="acme")
+        with (
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data._create_tenant",
+                side_effect=[None, mock_tenant],
+            ),
+            patch(
+                "core.libraries.seeder.management.commands.seed_development_data.is_multi_tenant",
+                return_value=True,
+            ),
+            patch("os.path.exists", return_value=True),
+            patch(
+                "builtins.open",
+                create=True,
+            ),
+            patch(
+                "json.load",
+                return_value=[{"schema_name": "acme", "domain": "acme.localhost"}],
+            ),
+        ):
+            tenants = _seed_dev_tenants(sync_migrate=True)
+
+        assert tenants == ["Acme"]
+        mock_tenant.create_schema.assert_called_once_with(
+            check_if_exists=True, sync_schema=True, verbosity=0
+        )

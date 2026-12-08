@@ -28,6 +28,7 @@ dependencies = [
     "phonenumbers (>=9.0.42,<10.0.0)",
     "drf-nested-routers (>=0.95.3,<0.96.0)",
     "django-storages (>=1.14.6,<2.0.0)",
+    "django-jsonform (>=2.23.2,<3.0.0)",
 ]
 
 
@@ -73,7 +74,7 @@ DJANGO_SETTINGS_MODULE = "sample_project.config.settings.test"
 python_files = ["test_*.py", "*_tests.py"]
 python_classes = ["Test*", "*Tests"]
 python_functions = ["test_*"]
-testpaths = ["tests", "core/tests", "core/libraries", "core/services"]
+testpaths = ["tests", "core/tests", "core/libraries", "core/services", "sample_project/tests"]
 addopts = [
     "-vv",
     "--tb=short",

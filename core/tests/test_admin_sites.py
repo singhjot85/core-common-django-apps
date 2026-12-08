@@ -1,7 +1,7 @@
-from core.apps.configurations import get_configuration_model
 from core.apps.crm import get_customer_model
 from core.apps.invoices import get_billing_organization_model, get_invoice_model
 from core.apps.tenants import get_domain_model, get_tenant_model
+from core.libraries.app_settings import get_configuration_model
 from core.utils.admin import private_admin_site, public_admin_site
 
 

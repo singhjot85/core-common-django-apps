@@ -18,9 +18,6 @@ Find the right utility by what you want to accomplish:
 | **Switch tenant DB schema** | [`core_schema_context`](./database.py#L14-L33) | `from core.utils.database import core_schema_context` |
 | **Base entity model (UUID + soft-delete)** | [`BaseModel`](./models/model_bases.py#L89-L120) | `from core.utils.models import BaseModel` |
 | **Safe single-object DB fetch** | [`get_object_or_raise()`](./models/helpers.py#L9-L20) | `from core.utils.models import get_object_or_raise` |
-| **Track unsaved field modifications** | [`DirtyFieldsMixin`](./dirtyfields/dirtyfields.py#L19-L220) | `from core.utils.dirtyfields import DirtyFieldsMixin` |
-| **Generate unique username/slug** | [`generate_unique_username()`](./generators/username.py#L123-L150) | `from core.utils.generators import generate_unique_username` |
-| **Declarative app settings & toggles** | [`BaseSettings`](./app_settings/base.py), [`Setting`](./app_settings/types.py) | `from core.utils.app_settings import BaseSettings, Setting, Constance` |
 | **Read-only REST serializer** | [`ReadOnlyModelSerializer`](./serializers/base.py#L8-L44) | `from core.utils.serializers import ReadOnlyModelSerializer` |
 | **Staff/role conditional serializer** | [`ConditionalReadOnlySerializer`](./serializers/permission_based.py#L4-L47) | `from core.utils.serializers import ConditionalReadOnlySerializer` |
 | **Register pluggable classes** | [`ClassRegistry`](./registry/class_registry.py#L8-L84), [`@auto_register`](./registry/class_registry.py#L138-L171) | `from core.utils.registry import ClassRegistry, auto_register` |
@@ -30,7 +27,6 @@ Find the right utility by what you want to accomplish:
 | **Environment & tenant checks** | [`is_production()`](./checks.py#L16-L21), [`is_multi_tenant()`](./checks.py#L9-L14) | `from core.utils.checks import is_production, is_multi_tenant` |
 | **Environment-aware DRF API router** | [`get_api_router_instance()`](./routers.py#L7-L16) | `from core.utils.routers import get_api_router_instance` |
 | **String case conversion** | [`camel_to_snake_case()`](./strings.py#L4-L26) | `from core.utils.strings import camel_to_snake_case` |
-| **Runtime dynamic choices/enums** | [`LazyDynamicChoiceTypes`](./lazy_objects.py#L51-L89), [`TupleEnum`](./lazy_objects.py#L37-L49) | `from core.utils.lazy_objects import LazyDynamicChoiceTypes, TupleEnum` |
 | **Graph traversal & DAG resolution** | [`DirectedGraph`](./datatypes/graph.py#L64-L125), [`InstanceDAGBuilder`](./datatypes/implementations.py#L18-L122) | `from core.utils.datatypes import BaseDAGBuilder, InstanceDAGBuilder` |
 
 ---

@@ -12,6 +12,7 @@ from core.config.settings.template import (
     DEFAULT_LANGUAGE_COOKIE_NAME,
     DEFAULT_SUPPORTED_LANGUAGES,
     DEFAULT_TEMPLATE_LABELS_FILES,
+    DEFAULT_USE_DB_TEMPLATE_LABELS,
 )
 
 # ------------------
@@ -25,12 +26,10 @@ LOGGING_CONFIG_PATH = "config.logs"
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Path to /backend
 APP_DIR = os.path.join(BASE_DIR, APP_NAME)  # Path to /backend/apps
-SETUP_DIR = os.path.join(BASE_DIR, "setup")  # Path to /backend/setup
+DEV_SETUP_DIR = None
 CORE_BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Path to core-submodule/
 CORE_APP_DIR = os.path.join(CORE_BASE_DIR, APP_NAME)  # Path to core-submodule/apps
-CORE_SETUP_DIR = os.path.join(CORE_BASE_DIR, "setup")  # Path to core-submodule/setup
 SANDBOX_TEMPLATES_DIRS = [
-    CORE_SETUP_DIR,
     os.path.join(CORE_BASE_DIR, "templates"),
     os.path.join(BASE_DIR, "templates"),
 ]
@@ -86,6 +85,7 @@ ROOT_URL_PATH = "core.apps.users.api.template_views.LoginView"
 LANGUAGE_COOKIE_NAME = DEFAULT_LANGUAGE_COOKIE_NAME
 SUPPORTED_LANGUAGES = DEFAULT_SUPPORTED_LANGUAGES
 TEMPLATE_LABELS_FILES = DEFAULT_TEMPLATE_LABELS_FILES
+USE_DB_TEMPLATE_LABELS = DEFAULT_USE_DB_TEMPLATE_LABELS
 
 TENANT_TYPE_PUBLIC = "public"
 TENANT_TYPE_ORGANIZATION = "organization"
@@ -314,6 +314,9 @@ LOGIN_REDIRECT_URL = DEFAULT_REDIRECT if DEFAULT_REDIRECT else "/"
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
 REFRESH_TOKEN_COOKIE_NAME = "refresh_token"
 DISABLE_SENSITIVE_CONTENT_FILTER = False
+DEFAULT_ERROR_CODE = "UNKWN0001"
+DEFAULT_ERROR_MSG = "An unexpected error occurred."
+DEFAULT_VALIDATION_ERROR_MSG = "Validation failed."
 
 
 # ------------------

@@ -9,16 +9,16 @@ from typing import Dict, List
 CORE_APP_BUNDLES: Dict[str, List[str]] = {
     "$bundle_core_base": [
         "core.apps.tenants",
-        "core.apps.configurations",
+        "core.libraries.app_settings",
         "core.apps.users",
     ],
     "$bundle_crm": [
-        "core.apps.configurations",
+        "core.libraries.app_settings",
         "core.apps.users",
         "core.apps.crm",
     ],
     "$bundle_invoices": [
-        "core.apps.configurations",
+        "core.libraries.app_settings",
         "core.apps.users",
         "core.apps.crm",
         "core.apps.invoices",
@@ -30,7 +30,7 @@ CORE_APP_BUNDLES: Dict[str, List[str]] = {
     ],
     "$bundle_all_core": [
         "core.apps.tenants",
-        "core.apps.configurations",
+        "core.libraries.app_settings",
         "core.apps.users",
         "core.apps.crm",
         "core.apps.invoices",

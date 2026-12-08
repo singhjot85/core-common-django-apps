@@ -33,5 +33,6 @@ This directory contains standalone, reusable libraries that provide foundational
 
 | Library | Path | Role | Status |
 | :--- | :--- | :--- | :--- |
+| **App Settings** | [`core/libraries/app_settings/`](./app_settings/) | Declarative app settings (`Settings`, `Constance`, `Configuration`), JSON Schema validation, `LazyDynamicChoices`, and `ErrorCodes`. | Active |
 | **Seeder** | [`core/libraries/seeder/`](./seeder/) | Declarative, dependency-driven database seeding and fixture engine with multi-tenant schema isolation. | Active / Migrated |
 | **App Resolver** | [`core/libraries/app_resolver/`](./app_resolver/) | Application list resolution, bundle expansion, dependency overrides, and topological sorting. | Active |

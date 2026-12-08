@@ -67,7 +67,7 @@ class DevCustomerSeeder(BaseSeeder):
         },
     )
     loader = FileBasedLoader(
-        directory_name="dev_customer",
+        dir_name="dev_customer",
         load_method=FileBasedLoader.LOAD_INDIVIDUAL,
     )
     schemas = [settings.TENANT_TYPE_ORGANIZATION]
