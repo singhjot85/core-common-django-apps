@@ -8,6 +8,7 @@ import json
 
 import pytest
 from django.db import models
+from django.test import override_settings
 
 from core.libraries.seeder.exceptions import (
     FieldException,
@@ -165,33 +166,33 @@ class TestSeederFields:
 class TestFileBasedLoader:
     """Validate FileBasedLoader discovery and parsing."""
 
-    def test_get_data_with_single_compiled_file(self, tmp_path, settings):
-        settings.DEV_SETUP_DIR = str(tmp_path)
+    def test_get_data_with_single_compiled_file(self, tmp_path):
         compiled_dir = tmp_path / "compiled"
         compiled_dir.mkdir()
         (compiled_dir / "records.json").write_text(
             json.dumps([{"name": "Item 1"}, {"name": "Item 2"}])
         )
 
-        loader = FileBasedLoader(dir_name="compiled")
-        records = loader.get_data()
+        with override_settings(DEV_SETUP_DIR=str(tmp_path)):
+            loader = FileBasedLoader(dir_name="compiled")
+            records = loader.get_data()
 
         assert len(records) == 2
         assert records[0]["name"] == "Item 1"
         assert records[1]["name"] == "Item 2"
 
-    def test_get_data_with_directory_individual(self, tmp_path, settings):
-        settings.DEV_SETUP_DIR = str(tmp_path)
+    def test_get_data_with_directory_individual(self, tmp_path):
         items_dir = tmp_path / "items"
         items_dir.mkdir()
         (items_dir / "item1.json").write_text(json.dumps({"name": "Item 1"}))
         (items_dir / "item2.json").write_text(json.dumps({"name": "Item 2"}))
 
-        loader = FileBasedLoader(
-            dir_name="items",
-            load_method=FileBasedLoader.LOAD_INDIVIDUAL,
-        )
-        records = loader.get_data()
+        with override_settings(DEV_SETUP_DIR=str(tmp_path)):
+            loader = FileBasedLoader(
+                dir_name="items",
+                load_method=FileBasedLoader.LOAD_INDIVIDUAL,
+            )
+            records = loader.get_data()
 
         assert len(records) == 2
         names = {r["name"] for r in records}
@@ -201,16 +202,15 @@ class TestFileBasedLoader:
         loader = FileBasedLoader(dir_name="non_existent_directory_12345")
         assert loader.get_data() == []
 
-    def test_get_data_resolves_from_dev_setup_dir(self, tmp_path, settings):
+    def test_get_data_resolves_from_dev_setup_dir(self, tmp_path):
         dev_setup = tmp_path / "dev_setup"
         data_dir = dev_setup / "dev_data"
         data_dir.mkdir(parents=True)
         (data_dir / "data.json").write_text(json.dumps([{"name": "Dev Record"}]))
 
-        settings.DEV_SETUP_DIR = str(dev_setup)
-
-        loader = FileBasedLoader(dir_name="dev_data")
-        records = loader.get_data()
+        with override_settings(DEV_SETUP_DIR=str(dev_setup)):
+            loader = FileBasedLoader(dir_name="dev_data")
+            records = loader.get_data()
 
         assert [r["name"] for r in records] == ["Dev Record"]
 
