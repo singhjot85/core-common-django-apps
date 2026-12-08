@@ -4,7 +4,7 @@ Development seeders for configurations app.
 
 from __future__ import annotations
 
-from core.apps.configurations.fixtures.seeders import ConfigurationSeeder
+from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 
 
 class DevUsersTemplateLabelSeeder(ConfigurationSeeder):

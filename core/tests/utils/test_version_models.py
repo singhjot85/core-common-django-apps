@@ -3,8 +3,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from core.apps.configurations import get_configuration_model
 from core.apps.invoices import get_invoice_template_model
+from core.libraries.app_settings import get_configuration_model
 from core.utils.models import BaseSemanticVersionModel, BaseTemplateModel
 from core.utils.models.version import (
     InvalidVersionException,

@@ -15,10 +15,7 @@ from typing import Any
 
 from django.conf import settings
 
-from core.apps.configurations import (
-    app_settings as configurations_app_settings,
-    get_configuration_model,
-)
+from core.libraries.app_settings import get_configuration_model
 
 LOGGER = logging.getLogger(__name__)
 
@@ -278,7 +275,7 @@ def resolve_labels(
         )
 
     json_labels = get_json_template_labels(interface_type, file_path=file_path)
-    if configurations_app_settings.USE_DB_TEMPLATE_LABELS:
+    if getattr(settings, "USE_DB_TEMPLATE_LABELS", True):
         db_labels = get_db_template_labels(
             interface_type=interface_type, extract_language=False
         )

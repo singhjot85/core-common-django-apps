@@ -2,8 +2,7 @@
 Settings descriptor container for email integration defaults and backend drivers.
 """
 
-from core.utils.app_settings import BaseSettings
-from core.utils.app_settings.types import Settings, SettingsType
+from core.libraries.app_settings import BaseSettings, Settings, SettingsType
 
 
 class IntegrationsEmailSettings(BaseSettings):

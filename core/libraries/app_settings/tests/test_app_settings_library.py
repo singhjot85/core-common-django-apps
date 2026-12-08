@@ -190,7 +190,7 @@ class TestConfigurationSchemaValidation:
             )
 
         with patch(
-            "core.apps.configurations.get_configuration_model",
+            "core.libraries.app_settings.get_configuration_model",
             return_value=MagicMock(),
         ):
             ValidSchemaSettings()

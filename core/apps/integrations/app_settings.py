@@ -2,7 +2,7 @@
 Settings definitions for the core integrations framework.
 """
 
-from core.utils.app_settings import BaseSettings
+from core.libraries.app_settings import BaseSettings
 
 
 class IntegrationsSettings(BaseSettings):

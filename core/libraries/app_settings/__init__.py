@@ -2,6 +2,11 @@
 Reusable application settings, dynamic choices, and declarative error codes library.
 """
 
+import typing
+
+from django.apps import apps as django_apps
+from django.conf import settings
+
 from core.libraries.app_settings.base_settings import BaseSettings
 from core.libraries.app_settings.errors import (
     AppSettingException,
@@ -28,6 +33,37 @@ from core.libraries.app_settings.types import (
     SettingsType,
 )
 
+if typing.TYPE_CHECKING:
+    from core.libraries.app_settings.models_abstract import (
+        AbstractConfiguration,
+        AbstractConfigurationSchema,
+    )
+
+
+def get_configuration_model():
+    """
+    Return the active swappable ``Configuration`` model.
+    """
+    return typing.cast(
+        type["AbstractConfiguration"],
+        django_apps.get_model(
+            settings.APP_SETTINGS_CONFIGURATION_MODEL, require_ready=False
+        ),
+    )
+
+
+def get_configuration_schema_model():
+    """
+    Return the active swappable ``ConfigurationSchema`` model.
+    """
+    return typing.cast(
+        type["AbstractConfigurationSchema"],
+        django_apps.get_model(
+            settings.APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL, require_ready=False
+        ),
+    )
+
+
 __all__ = [
     "AppSettingException",
     "BaseDescriptor",
@@ -46,6 +82,8 @@ __all__ = [
     "SettingsType",
     "TupleEnum",
     "error_codes",
+    "get_configuration_model",
+    "get_configuration_schema_model",
     "get_interface_type_choices",
     "handle_core_exception",
 ]

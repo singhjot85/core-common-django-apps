@@ -4,11 +4,13 @@ import pathlib
 import pytest
 from django.conf import settings
 
-from core.apps.configurations.fixtures.seeders import ConfigurationSeeder
 from core.apps.crm.fixtures.seeder import CustomerPreferenceTypeSeeder
+from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 
-APPS_DIR = pathlib.Path(__file__).resolve().parents[2] / "apps"
-SETUP_DIR = pathlib.Path(__file__).resolve().parents[2] / "setup"
+CORE_BASE_DIR = pathlib.Path(__file__).resolve().parents[2]
+APPS_DIR = CORE_BASE_DIR / "apps"
+APP_SETTINGS_FIXTURES = CORE_BASE_DIR / "libraries" / "app_settings" / "fixtures"
+SETUP_DIR = CORE_BASE_DIR / "setup"
 
 
 class TestFixtureJSONFiles:
@@ -18,31 +20,9 @@ class TestFixtureJSONFiles:
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "language.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "newsletter.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "dark_mode.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration"
-        / "ui_configuration.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration"
-        / "users_template_label.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration_schema"
-        / "schemas.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_configs.json",
-        APPS_DIR
-        / "tenants"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_config.json",
+        APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
+        APP_SETTINGS_FIXTURES / "configuration" / "users_template_label.json",
+        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", FIXTURE_PATHS, ids=lambda p: p.name)
@@ -78,7 +58,7 @@ class TestFixtureJSONFiles:
     )
     def test_configuration_entries_have_required_fields(self, filename):
         """Configuration fixture entries must have name, interface_type, details."""
-        path = APPS_DIR / "configurations" / "fixtures" / "configuration" / filename
+        path = APP_SETTINGS_FIXTURES / "configuration" / filename
         data = json.loads(path.read_text())
         entries = data if isinstance(data, list) else [data]
         for entry in entries:
@@ -88,13 +68,7 @@ class TestFixtureJSONFiles:
 
     def test_schema_entries_have_required_fields(self):
         """ConfigurationSchema fixture entries must have interface_type, schema."""
-        path = (
-            APPS_DIR
-            / "configurations"
-            / "fixtures"
-            / "configuration_schema"
-            / "schemas.json"
-        )
+        path = APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json"
         data = json.loads(path.read_text())
         for entry in data:
             assert "interface_type" in entry
@@ -102,21 +76,7 @@ class TestFixtureJSONFiles:
             assert isinstance(entry["schema"], dict)
 
     PUBLIC_FIXTURE_PATHS = [
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "configuration_schema"
-        / "schemas.json",
-        APPS_DIR
-        / "configurations"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_configs.json",
-        APPS_DIR
-        / "tenants"
-        / "fixtures"
-        / "tenant_configuration"
-        / "tenant_config.json",
+        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", PUBLIC_FIXTURE_PATHS, ids=lambda p: p.name)

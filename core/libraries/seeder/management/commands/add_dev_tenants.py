@@ -10,7 +10,6 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core.apps.configurations import app_settings
 from core.apps.tenants import get_domain_model, get_tenant_model
 from core.utils.checks import is_development, is_multi_tenant
 from core.utils.database import get_public_schema_name
@@ -66,7 +65,7 @@ def _seed_dev_tenants():
         tenants.append(tenant.label)
 
     # Seed multiple tenants from a given file
-    setup_path = app_settings.DEV_SEEDER_SETUP_PATH
+    setup_path = getattr(settings, "DEV_SEEDER_SETUP_PATH", "setup")
     file_path = os.path.join(settings.BASE_DIR, setup_path, "tenants", "tenants.json")
 
     LOGGER.info(f"Paths >>> {file_path}, {settings.BASE_DIR}, {setup_path}")

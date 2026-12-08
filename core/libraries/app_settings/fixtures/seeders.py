@@ -10,7 +10,7 @@ import typing
 
 from django.conf import settings
 
-from core.apps.configurations import get_configuration_model
+from core.libraries.app_settings import get_configuration_model
 from core.libraries.seeder import BaseObjectMethods, BaseSeeder, FileBasedLoader
 
 Configuration = get_configuration_model()
@@ -37,8 +37,8 @@ class ConfigurationSeeder(BaseSeeder):
 
     loader = FileBasedLoader(
         directory_name=os.path.join(
-            settings.CORE_APP_DIR,
-            "configurations/fixtures/configuration",
+            settings.CORE_BASE_DIR,
+            "libraries/app_settings/fixtures/configuration",
         ),
         load_method=FileBasedLoader.LOAD_INDIVIDUAL,
     )

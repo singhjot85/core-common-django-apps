@@ -10,7 +10,6 @@ import os
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from core.apps.configurations import app_settings
 from core.libraries.seeder.runner import SeedDevelopmentData
 from core.utils.autodiscovery import AutoDiscovery
 from core.utils.checks import is_development
@@ -52,14 +51,13 @@ def _autodiscover(setup_path) -> list:
 
 def auto_discover_seeders():
     # 1. Discover development seeders from configured setup path
-    setup_path = os.path.join(settings.BASE_DIR, app_settings.DEV_SEEDER_SETUP_PATH)
+    setup_dir = getattr(settings, "DEV_SEEDER_SETUP_PATH", "setup")
+    setup_path = os.path.join(settings.BASE_DIR, setup_dir)
     discovered = _autodiscover(setup_path)
 
     if not discovered:
         # 2. If nothing found, load from core setup
-        setup_path = os.path.join(
-            settings.CORE_BASE_DIR, app_settings.DEV_SEEDER_SETUP_PATH
-        )
+        setup_path = os.path.join(settings.CORE_BASE_DIR, setup_dir)
         discovered = _autodiscover(setup_path)
 
     return discovered

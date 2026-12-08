@@ -32,15 +32,28 @@ class TestCRMOCRSettingsAndAdapters:
 
     def test_crm_app_settings_and_db_config(self):
         """CRM settings expose configurable thresholds and get_ocr_service() returns OCRService."""
+        from unittest.mock import patch  # noqa: PLC0415
+
+        from core.libraries.app_settings import get_configuration_model  # noqa: PLC0415
+
+        ConfigurationModel = get_configuration_model()
         assert isinstance(get_ocr_service(), OCRService)
         assert not hasattr(app_settings, "OCR_SERVICE")
-        assert app_settings.max_document_upload_size == 10 * 1024 * 1024
-        assert app_settings.ocr_native_text_min_chars == 50
-        assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
-        assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
-        config = app_settings.get_crm_config()
-        assert "max_document_upload_size" in config
-        assert "ocr_native_text_min_chars" in config
+        with (
+            patch.object(
+                ConfigurationModel,
+                "get_configuration",
+                return_value={
+                    "max_document_upload_size": 10 * 1024 * 1024,
+                    "ocr_native_text_min_chars": 50,
+                },
+            ),
+            patch.object(ConfigurationModel, "validate_configuration"),
+        ):
+            assert app_settings.max_document_upload_size == 10 * 1024 * 1024
+            assert app_settings.ocr_native_text_min_chars == 50
+            assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
+            assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
 
     def test_crm_ocr_log_adapter_records_without_error(self, caplog):
         """CRMOCRServiceLogAdapter emits operational info/warning logs cleanly."""

@@ -84,7 +84,9 @@ class Configuration(BaseDescriptor):
         """
         Validate raw configuration value against ``schema`` and persist default in DB.
         """
-        from core.apps.configurations import get_configuration_model  # noqa: PLC0415
+        from core.libraries.app_settings import (  # noqa: PLC0415
+            get_configuration_model,
+        )
 
         raw_value = self.get_raw_value(instance)
         self.validate(raw_value)
@@ -109,13 +111,18 @@ class Configuration(BaseDescriptor):
         """
         Retrieve configuration value from cache or database.
         """
-        from core.apps.configurations import get_configuration_model  # noqa: PLC0415
+        from core.libraries.app_settings import (  # noqa: PLC0415
+            get_configuration_model,
+        )
 
         ConfigurationModel = get_configuration_model()
 
         try:
             config_details = ConfigurationModel.get_configuration(
                 interface_type=self.interface_type
+            )
+            ConfigurationModel.validate_configuration(
+                self.interface_type, config_details
             )
             return config_details.get(self.name.lower(), self.default)
         except Exception as e:

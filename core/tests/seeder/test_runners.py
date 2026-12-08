@@ -7,11 +7,11 @@ from unittest.mock import patch
 import pytest
 from rest_framework.exceptions import MethodNotAllowed
 
-from core.apps.configurations import get_configuration_model
 from core.apps.crm import get_customer_model
 from core.apps.invoices import get_invoice_party_model
 from core.apps.users import get_user_model
 from core.exceptions import SeederException
+from core.libraries.app_settings import get_configuration_model
 from core.seeder.base import BaseMeta, BaseSeeder
 from core.seeder.registry import fixture_registry, seeder_registry
 from core.seeder.runners import SeedDevelopmentData, SeederRunner, SeedFixtures

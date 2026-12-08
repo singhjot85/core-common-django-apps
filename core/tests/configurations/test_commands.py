@@ -8,18 +8,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django_tenants.utils import schema_context
 
-from core.apps.configurations import app_settings
-from core.apps.configurations.management.commands.add_dev_tenants import (
+from core.apps.tenants import get_domain_model, get_tenant_model
+from core.libraries.seeder.management.commands.add_dev_tenants import (
     _create_tenant,
 )
-from core.apps.configurations.management.commands.run_dev_seeders import (
+from core.libraries.seeder.management.commands.run_dev_seeders import (
     auto_discover_seeders,
 )
-from core.apps.tenants import get_domain_model, get_tenant_model
 from core.libraries.seeder.registry import seeder_registry
 from core.seeder.datasource import FileDataSource
 from core.utils.autodiscovery import AutoDiscovery, AutoDiscoveryError
@@ -47,7 +47,7 @@ class TestAutoDiscovery:
 
     def test_autodiscovery_scans_and_imports_modules(self):
         discovery = AutoDiscovery(
-            root_path=app_settings.DEV_SEEDER_SETUP_PATH,
+            root_path=getattr(settings, "DEV_SEEDER_SETUP_PATH", "setup"),
             scan_all=True,
             scan_depth=4,
             file_name=["seeder.py", "seeders.py"],
@@ -163,7 +163,7 @@ class TestDevSetupCommand:
 
         out = StringIO()
         with patch(
-            "core.apps.configurations.management.commands.run_dev_seeders.SeedDevelopmentData.run"
+            "core.libraries.seeder.management.commands.run_dev_seeders.SeedDevelopmentData.run"
         ) as mock_run:
             mock_run.return_value = ["dummy_seeded_instance"]
             call_command("run_dev_seeders", stdout=out)
@@ -232,7 +232,7 @@ class TestAddDevTenants:
     def test_create_tenant_non_multitenant_returns_none(self):
         """_create_tenant returns None when not in multi-tenant environment."""
         with patch(
-            "core.apps.configurations.management.commands.add_dev_tenants.is_multi_tenant",
+            "core.libraries.seeder.management.commands.add_dev_tenants.is_multi_tenant",
             return_value=False,
         ):
             result = _create_tenant("test_schema", "test.localhost")
@@ -253,7 +253,7 @@ class TestAddDevTenants:
 
         out = StringIO()
         with patch(
-            "core.apps.configurations.management.commands.add_dev_tenants._seed_dev_tenants",
+            "core.libraries.seeder.management.commands.add_dev_tenants._seed_dev_tenants",
             return_value=["Test Org"],
         ):
             call_command("add_dev_tenants", stdout=out)

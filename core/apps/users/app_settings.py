@@ -1,7 +1,11 @@
 import typing
 
-from core.utils.app_settings import BaseSettings
-from core.utils.app_settings.types import Constance, Settings, SettingsType
+from core.libraries.app_settings import (
+    BaseSettings,
+    Constance,
+    Settings,
+    SettingsType,
+)
 
 if typing.TYPE_CHECKING:
     from core.apps.users.api.serializers import (
