@@ -7,7 +7,19 @@
             "$ref": {
                 "first_name": "Charlie"
             }
-        }
+        },
+        "emails": [
+            {
+                "email": "charlie@private.localhost",
+                "email_type": "primary"
+            }
+        ],
+        "phones": [
+            {
+                "phone": "+911234567892",
+                "phone_type": "primary"
+            }
+        ]
     },
     {
         "first_name": "Diana",
@@ -17,6 +29,18 @@
             "$ref": {
                 "first_name": "Diana"
             }
-        }
+        },
+        "emails": [
+            {
+                "email": "diana@private.localhost",
+                "email_type": "primary"
+            }
+        ],
+        "phones": [
+            {
+                "phone": "+911234567893",
+                "phone_type": "primary"
+            }
+        ]
     }
 ]

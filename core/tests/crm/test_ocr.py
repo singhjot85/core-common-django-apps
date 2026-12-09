@@ -19,7 +19,7 @@ from core.apps.crm.factories import CustomerFactory, CustomerIdentificationFacto
 from core.apps.crm.interface_types import CRMInterfaceTypeChoices
 from core.apps.crm.tasks import (
     process_identification_record,
-    process_unverified_identifications_cron,
+    process_unverified_identifications,
 )
 from core.libraries.swappable_settings.factories import ConfigurationFactory
 from core.services import get_ocr_service
@@ -164,8 +164,8 @@ class TestOCRTasksAndBeatCron:
             if identification.document:
                 identification.document.delete(save=False)
 
-    def test_process_unverified_identifications_cron_batch(self):
-        """Batch cron verifies pending CustomerIdentification records via OCR_SERVICE."""
+    def test_process_unverified_identifications_batch(self):
+        """Periodic batch task verifies pending CustomerIdentification records via OCR_SERVICE."""
         customer = CustomerFactory(first_name="Batch", last_name="User")
         dummy_pdf1 = SimpleUploadedFile(
             "doc1.pdf", b"%PDF-1.4 doc1", content_type="application/pdf"
@@ -198,7 +198,7 @@ class TestOCRTasksAndBeatCron:
                 "core.apps.crm.tasks.get_ocr_service",
                 return_value=MagicMock(process=MagicMock(return_value=mock_ok)),
             ):
-                stats = process_unverified_identifications_cron(batch_size=10)
+                stats = process_unverified_identifications(batch_size=10)
 
             assert stats["total"] >= 2
             assert stats["verified"] >= 2

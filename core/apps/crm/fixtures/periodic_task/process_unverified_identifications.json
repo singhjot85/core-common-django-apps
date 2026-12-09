@@ -1,0 +1,15 @@
+{
+    "name": "crm.process_unverified_identifications",
+    "task": "core.apps.crm.tasks.process_unverified_identifications",
+    "enabled": true,
+    "crontab": {
+        "minute": "*/5",
+        "hour": "*",
+        "day_of_week": "*",
+        "day_of_month": "*",
+        "month_of_year": "*"
+    },
+    "tenant_config": {
+        "run_for_all_tenants": true
+    }
+}

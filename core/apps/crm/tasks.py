@@ -1,9 +1,5 @@
 """
-Asynchronous Celery and Celery Beat cron tasks for CRM Customer Identifications.
-
-TODO: Document scanning is a Celery Beat cron-scheduled batch task (`process_unverified_identifications_cron`)
-rather than a per-upload manual trigger. Once Celery Beat is deployed and configured in the project,
-periodic batch polling will process pending records automatically on a schedule.
+Celery Beat periodic tasks and OCR processing helpers for CRM Customer Identifications.
 """
 
 import logging
@@ -110,45 +106,17 @@ def process_identification_record(identification) -> bool:
 
 @shared_task(
     bind=True,
-    name="core.apps.crm.tasks.process_customer_identification_ocr",
-    max_retries=3,
-    default_retry_delay=60,
+    name="core.apps.crm.tasks.process_unverified_identifications",
 )
-def process_customer_identification_ocr(self, identification_id: str) -> None:
+def process_unverified_identifications(self, batch_size: int = 50) -> dict[str, int]:
     """
-    Process an individual CustomerIdentification record by primary key.
-
-    TODO: This task should not be manually queued per upload; once Celery Beat is configured,
-    background document processing is performed periodically by Celery Beat running
-    `process_unverified_identifications_cron` at its configured cron schedule.
-    """
-    CustomerIdentification = get_customer_identification_model()
-    try:
-        identification = CustomerIdentification.available_objects.get(
-            pk=identification_id
-        )
-    except CustomerIdentification.DoesNotExist:
-        LOGGER.error("Customer identification %s not found.", identification_id)
-        return
-
-    process_identification_record(identification)
-
-
-@shared_task(
-    bind=True,
-    name="core.apps.crm.tasks.process_unverified_identifications_cron",
-)
-def process_unverified_identifications_cron(
-    self, batch_size: int = 50
-) -> dict[str, int]:
-    """
-    Periodic Celery Beat cron task to scan and process unverified identification documents.
+    Periodic Celery Beat task to scan and process unverified identification documents.
 
     Queries pending or unverified CustomerIdentification records that have uploaded documents,
     and runs the OCR verification engine across them in batches.
 
     Args:
-        batch_size (int): Maximum records to process per cron invocation. Defaults to 50.
+        batch_size (int): Maximum records to process per invocation. Defaults to 50.
 
     Returns:
         dict[str, int]: Summary count of processed, verified, and failed records.

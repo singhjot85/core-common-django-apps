@@ -89,7 +89,7 @@ Clients upload file binaries directly to cloud object storage, bypassing the Dja
   2. **Generate Presigned URL:** Django validates permissions and generates a time-limited S3/GCS presigned `PUT` URL.
   3. **Direct Upload:** Client executes a `PUT` request with the binary payload directly to S3/GCS.
   4. **Register Identification:** Client submits the resulting object key to the nested identifications endpoint (`POST /customers/{customer_pk}/identifications/`).
-  5. **Async Processing:** Background tasks (OCR/KYC validation) are queued via `queue_task()` without blocking the request thread.
+  5. **Async Processing:** Background OCR/KYC validation is executed periodically by Celery Beat (`process_unverified_identifications`) across provisioned tenants.
 - **Trade-offs:** Requires a two-step client flow, but eliminates backend I/O bottlenecks and supports horizontal scale.
 
 ### Security & Multi-Tenancy Rules
@@ -104,10 +104,10 @@ The `core.services.ocr` service package provides heuristic and OCR extraction fo
 - Verification and PII masking: Candidate numbers are validated against checksums (e.g. Verhoeff for Aadhaar) and sanitized (`XXXXXXXX<last4>`).
 
 ### Periodic Batch Processing
-> **TODO:** Document scanning is a periodic Celery Beat cron-scheduled batch task (`process_unverified_identifications_cron`), **not** a per-upload manual trigger.
-> Once Celery Beat is deployed and configured in the project, periodic batch polling will process pending records automatically on a schedule.
+Document scanning runs as a periodic Celery Beat batch task (`process_unverified_identifications`), fanned out across all provisioned tenants via `PeriodicTaskConfig(run_for_all_tenants=True)`.
 
-- Cron task: `core.apps.crm.tasks.process_unverified_identifications_cron(batch_size=50)`
+- Task: `core.apps.crm.tasks.process_unverified_identifications(batch_size=50)`
+- Fixture JSON: `core/apps/crm/fixtures/periodic_task/process_unverified_identifications.json` (every 5 minutes, seeded by `PeriodicTaskSeeder` in `core/apps/scheduling/fixtures/seeder.py`).
 - Target records: `CustomerIdentification` with `status__in=["pending", "un-verified"]` and non-empty `document`.
 - On success: sets `status="verified"`, `is_verified=True`, `verified_on=today`, and saves extracted fields to `details`.
 - On failure: sets `status="verification-failed"`, `is_verified=False`, and records error code in `details`.

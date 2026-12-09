@@ -19,11 +19,7 @@ class TestDevSetupJSONFiles:
         SETUP_DIR / "dev_customer" / "charlie.json",
         SETUP_DIR / "dev_customer" / "diana.json",
         SETUP_DIR / "dev_billing_organization" / "organizations.json",
-        SETUP_DIR / "dev_organization_email" / "emails.json",
-        SETUP_DIR / "dev_organization_phone" / "phones.json",
         SETUP_DIR / "dev_invoice_party" / "parties.json",
-        SETUP_DIR / "dev_invoice_party_email" / "emails.json",
-        SETUP_DIR / "dev_invoice_party_phone" / "phones.json",
         SETUP_DIR / "dev_invoice_item" / "items.json",
     ]
 
