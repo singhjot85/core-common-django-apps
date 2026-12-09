@@ -5,6 +5,7 @@ from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )
+from core.libraries.swappable_settings.admin import CoreConstanceAdmin
 from core.utils.admin import private_admin_site, public_admin_site
 
 
@@ -56,3 +57,16 @@ class TestAdminSitesRegistration:
         assert private_admin_site.site_header == "Tenant Administration"
         assert private_admin_site.site_title == "Tenant Admin"
         assert private_admin_site.index_title == "Tenant Portal"
+
+    def test_constance_fieldset_meta_parsing(self):
+        """Verify Constance fieldset metadata parsing for _SETTINGS and raw keys."""
+        assert CoreConstanceAdmin.parse_fieldset_meta("CORE_USERS_SETTINGS") == {
+            "source": "AppSettings",
+            "app_label": "Core Users",
+            "raw_key": "CORE_USERS_SETTINGS",
+        }
+        assert CoreConstanceAdmin.parse_fieldset_meta("CUSTOM_GROUP") == {
+            "source": "RawConstances",
+            "app_label": "None",
+            "raw_key": "CUSTOM_GROUP",
+        }
