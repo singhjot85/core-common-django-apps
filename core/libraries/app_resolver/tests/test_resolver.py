@@ -32,7 +32,7 @@ class TestAppResolverUnits:
         resolved = resolve_app_list(apps)
         assert resolved == [
             "core.apps.tenants",
-            "core.libraries.app_settings",
+            "core.libraries.swappable_settings",
             "core.apps.users",
         ]
 
@@ -51,7 +51,7 @@ class TestAppResolverUnits:
         # Because users depends on configurations and tenants, topological sort places prerequisites first
         assert resolved == [
             "core.apps.tenants",
-            "core.libraries.app_settings",
+            "core.libraries.swappable_settings",
             "core.apps.users",
         ]
         assert resolved.count("core.apps.users") == 1
@@ -76,7 +76,7 @@ class TestAppResolverUnits:
         """Override tuple replaces matching core app in place."""
         apps = [
             "core.apps.tenants",
-            "core.libraries.app_settings",
+            "core.libraries.swappable_settings",
             ("users", "custom.apps.users"),
             "core.apps.users",
         ]
@@ -141,13 +141,13 @@ class TestAppResolverUnits:
         apps = [
             "core.apps.invoices",
             "core.apps.tenants",
-            "core.libraries.app_settings",
+            "core.libraries.swappable_settings",
         ]
         resolved = resolve_app_list(apps)
         assert resolved.index("core.apps.tenants") < resolved.index(
-            "core.libraries.app_settings"
+            "core.libraries.swappable_settings"
         )
-        assert resolved.index("core.libraries.app_settings") < resolved.index(
+        assert resolved.index("core.libraries.swappable_settings") < resolved.index(
             "core.apps.invoices"
         )
 
@@ -204,5 +204,5 @@ class TestMultiTenantAppResolution:
         assert "core.apps.users" not in result.tenant_apps
 
         # Verify CRM and configurations were unpacked from $bundle_crm
-        assert "core.libraries.app_settings" in result.installed_apps
+        assert "core.libraries.swappable_settings" in result.installed_apps
         assert "core.apps.crm" in result.installed_apps

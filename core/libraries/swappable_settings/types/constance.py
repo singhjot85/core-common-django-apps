@@ -11,11 +11,11 @@ from functools import cached_property
 from constance import config
 from django.conf import settings
 
-from core.libraries.app_settings.errors import AppSettingException
-from core.libraries.app_settings.types.base import BaseDescriptor
+from core.libraries.swappable_settings.errors import AppSettingException
+from core.libraries.swappable_settings.types.base import BaseDescriptor
 
 if typing.TYPE_CHECKING:
-    from core.libraries.app_settings.base_settings import BaseSettings
+    from core.libraries.swappable_settings.base_settings import BaseSettings
 
 CONSTANCE_CONFIG_ENTRY: typing.TypeAlias = tuple[typing.Any, str, type]
 

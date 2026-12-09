@@ -21,7 +21,7 @@ API_PROTECTED_TENANT_PATH = "sample_project.config.api_protected"
 
 PROJECT_MIGRATION_PATH = "sample_project.db_migrations"
 MIGRATION_MODULES = {
-    "app_settings": f"{PROJECT_MIGRATION_PATH}.app_settings",
+    "swappable_settings": f"{PROJECT_MIGRATION_PATH}.swappable_settings",
     "crm": f"{PROJECT_MIGRATION_PATH}.crm",
     "integrations": f"{PROJECT_MIGRATION_PATH}.integrations",
     "integrations_email": f"{PROJECT_MIGRATION_PATH}.integrations_email",

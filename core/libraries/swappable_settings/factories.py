@@ -1,10 +1,10 @@
 """
-Model factories for ``core.libraries.app_settings``.
+Model factories for ``core.libraries.swappable_settings``.
 """
 
 import factory
 
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )

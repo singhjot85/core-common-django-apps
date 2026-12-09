@@ -1,11 +1,11 @@
 """
-Shared pytest fixtures for ``core.libraries.app_settings`` tests.
+Shared pytest fixtures for ``core.libraries.swappable_settings`` tests.
 """
 
 import pytest
 from django.utils.functional import empty
 
-from core.libraries.app_settings.lazy_objects import (
+from core.libraries.swappable_settings.lazy_objects import (
     InterfaceTypeChoices,
     LazyDynamicChoices,
     LazyErrorCodes,

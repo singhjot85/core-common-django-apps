@@ -10,11 +10,11 @@ import typing
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django_jsonform.validators import JSONSchemaValidator
 
-from core.libraries.app_settings.errors import AppSettingException
-from core.libraries.app_settings.types.base import BaseDescriptor
+from core.libraries.swappable_settings.errors import AppSettingException
+from core.libraries.swappable_settings.types.base import BaseDescriptor
 
 if typing.TYPE_CHECKING:
-    from core.libraries.app_settings.base_settings import BaseSettings
+    from core.libraries.swappable_settings.base_settings import BaseSettings
 
 LOGGER = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ class Configuration(BaseDescriptor):
         """
         Validate raw configuration value against ``schema`` and persist default in DB.
         """
-        from core.libraries.app_settings import (  # noqa: PLC0415
+        from core.libraries.swappable_settings import (  # noqa: PLC0415
             get_configuration_model,
         )
 
@@ -111,7 +111,7 @@ class Configuration(BaseDescriptor):
         """
         Retrieve configuration value from cache or database.
         """
-        from core.libraries.app_settings import (  # noqa: PLC0415
+        from core.libraries.swappable_settings import (  # noqa: PLC0415
             get_configuration_model,
         )
 

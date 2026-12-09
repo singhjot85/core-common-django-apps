@@ -6,7 +6,7 @@ import enum
 
 from django.db.models import TextChoices
 
-from core.libraries.app_settings.lazy_objects.base import BaseLazyRegistry
+from core.libraries.swappable_settings.lazy_objects.base import BaseLazyRegistry
 
 
 class DynamicChoiceType:

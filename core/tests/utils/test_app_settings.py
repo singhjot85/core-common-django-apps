@@ -5,7 +5,7 @@ Unit tests for ``core.utils.app_settings`` descriptor resolution and types.
 import pytest
 from django.test import override_settings
 
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     AppSettingException,
     BaseSettings,
     Settings,

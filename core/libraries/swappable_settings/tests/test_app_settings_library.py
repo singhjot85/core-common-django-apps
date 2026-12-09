@@ -1,5 +1,5 @@
 """
-Unit tests for ``core.libraries.app_settings``:
+Unit tests for ``core.libraries.swappable_settings``:
 - LazyDynamicChoices and interface_types autodiscovery
 - ErrorCodes, ErrorDefinition, LazyErrorCodes, CoreException, CoreValidationException, and handle_core_exception
 - Configuration JSON schema validation via django-jsonform
@@ -14,7 +14,7 @@ from django.test import override_settings
 
 from core.config.api_exception_handler import api_exception_handler
 from core.exceptions import CoreException, CoreValidationException
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     AppSettingException,
     BaseSettings,
     Configuration,
@@ -69,7 +69,7 @@ class TestLazyDynamicChoices:
             FLAG = Settings(default=True, data_type=bool)
 
         with patch(
-            "core.libraries.app_settings.base_settings.load_file_from_package",
+            "core.libraries.swappable_settings.base_settings.load_file_from_package",
             side_effect=lambda name, target_class=None: (
                 fake_module if name == "interface_types" else None
             ),
@@ -132,7 +132,7 @@ class TestErrorCodesAndCoreException:
             FLAG = Settings(default=True, data_type=bool)
 
         with patch(
-            "core.libraries.app_settings.base_settings.load_file_from_package",
+            "core.libraries.swappable_settings.base_settings.load_file_from_package",
             side_effect=lambda name, target_class=None: (
                 fake_module if name == "error_codes" else None
             ),
@@ -144,7 +144,7 @@ class TestErrorCodesAndCoreException:
     def test_api_exception_handler_delegates_to_handle_core_exception(self):
         """api_exception_handler returns code + display detail and logs tech_msg."""
         exc = CoreException(_SampleErrorCodes.PWD001, status_code=403)
-        with patch("core.libraries.app_settings.errors.LOGGER.error") as mock_log:
+        with patch("core.libraries.swappable_settings.errors.LOGGER.error") as mock_log:
             response = api_exception_handler(exc, context={"view": MagicMock()})
 
         assert response.status_code == 403
@@ -190,7 +190,7 @@ class TestConfigurationSchemaValidation:
             )
 
         with patch(
-            "core.libraries.app_settings.get_configuration_model",
+            "core.libraries.swappable_settings.get_configuration_model",
             return_value=MagicMock(),
         ):
             ValidSchemaSettings()
@@ -204,12 +204,12 @@ class TestConfigurationSchemaValidation:
                 ValidSchemaSettings()
 
     def test_settings_type_import_still_works(self):
-        """Basic Settings descriptor works from core.libraries.app_settings."""
+        """Basic Settings descriptor works from core.libraries.swappable_settings."""
 
         class BasicLibSettings(BaseSettings):
             SETTINGS_KEY = "BASIC_LIB_SETTINGS"
             CLS = Settings(
-                default="core.libraries.app_settings.lazy_objects.error_codes.ErrorDefinition",
+                default="core.libraries.swappable_settings.lazy_objects.error_codes.ErrorDefinition",
                 data_type=SettingsType.IMPORT.value,
             )
 

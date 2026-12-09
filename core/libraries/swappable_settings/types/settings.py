@@ -8,8 +8,8 @@ from enum import Enum
 from django.apps import apps
 from django.utils.module_loading import import_string
 
-from core.libraries.app_settings.errors import AppSettingException
-from core.libraries.app_settings.types.base import BaseDescriptor
+from core.libraries.swappable_settings.errors import AppSettingException
+from core.libraries.swappable_settings.types.base import BaseDescriptor
 
 
 class SettingsType(Enum):

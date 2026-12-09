@@ -6,7 +6,7 @@ from constance.admin import Config, ConstanceAdmin
 from django.contrib import admin
 from django_jsonform.widgets import JSONFormWidget
 
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )

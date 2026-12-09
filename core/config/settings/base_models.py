@@ -14,9 +14,9 @@ TENANTS_CONTACT_INFO_MODEL = "tenants.TenantContactInfo"
 TENANTS_BRANDING_MODEL = "tenants.TenantBranding"
 
 # App Settings & Seeder Library Apps
-APP_SETTINGS_APP = "core.libraries.app_settings"
-APP_SETTINGS_CONFIGURATION_MODEL = "app_settings.Configuration"
-APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL = "app_settings.ConfigurationSchema"
+SWAPPABLE_SETTINGS_APP = "core.libraries.swappable_settings"
+SWAPPABLE_SETTINGS_CONFIGURATION_MODEL = "swappable_settings.Configuration"
+SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL = "swappable_settings.ConfigurationSchema"
 SEEDER_APP = "core.libraries.seeder"
 
 # Scheduling App
@@ -111,7 +111,7 @@ TENANT_ONLY_EXTRA_DEPENDENCIES = []
 PROJECT_APPS = [
     TENANTS_APP,
     SCHEDULING_APP,
-    APP_SETTINGS_APP,
+    SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
     CRM_APP,
     INVOICES_APP,
@@ -143,7 +143,7 @@ DJANGO_TENANT_PRIVATE_APPS = [
     *SHARED_EXTRA_DEPENDENCIES,
     *TENANT_ONLY_EXTRA_DEPENDENCIES,
     CRM_APP,
-    APP_SETTINGS_APP,
+    SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
     INVOICES_APP,
     USERS_APP,

@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from core.exceptions import CoreException, ObjectNotFound
-from core.libraries.app_settings.errors import handle_core_exception
+from core.libraries.swappable_settings.errors import handle_core_exception
 
 LOGGER = logging.getLogger("django.request")
 

@@ -20,8 +20,8 @@ from core.apps.invoices import (
     get_organization_phone_model,
 )
 from core.apps.users import get_user_model
-from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 from core.libraries.seeder import BaseSeeder, FileBasedLoader, GetorCreateObject
+from core.libraries.swappable_settings.fixtures.seeders import ConfigurationSeeder
 
 User = get_user_model()
 Customer = get_customer_model()

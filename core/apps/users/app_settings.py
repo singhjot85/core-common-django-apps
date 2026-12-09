@@ -1,6 +1,6 @@
 import typing
 
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     BaseSettings,
     Constance,
     Settings,

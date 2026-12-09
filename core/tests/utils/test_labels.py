@@ -8,9 +8,9 @@ import pytest
 from django.test import RequestFactory, override_settings
 
 from core.apps.users.api.template_views import LoginView
-from core.libraries.app_settings import get_configuration_model
-from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 from core.libraries.seeder.registry import fixture_registry, seeder_registry
+from core.libraries.swappable_settings import get_configuration_model
+from core.libraries.swappable_settings.fixtures.seeders import ConfigurationSeeder
 from core.utils.views.labels import (
     LabelDict,
     extract_label_for_language,

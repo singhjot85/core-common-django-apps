@@ -1,5 +1,5 @@
 """
-Abstract database models for ``core.libraries.app_settings``: ``AbstractConfiguration`` and ``AbstractConfigurationSchema``.
+Abstract database models for ``core.libraries.swappable_settings``: ``AbstractConfiguration`` and ``AbstractConfigurationSchema``.
 """
 
 from django.conf import settings
@@ -12,7 +12,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models
 from django_jsonform.validators import JSONSchemaValidator
 
-from core.libraries.app_settings.lazy_objects import get_interface_type_choices
+from core.libraries.swappable_settings.lazy_objects import get_interface_type_choices
 from core.utils.models import BaseModel, BaseSemanticVersionModel
 
 
@@ -29,7 +29,7 @@ class AbstractConfiguration(BaseSemanticVersionModel):
     )
     details = models.JSONField(blank=True, default=dict, encoder=DjangoJSONEncoder)
     schema = models.ForeignKey(
-        settings.APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL,
+        settings.SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL,
         on_delete=models.PROTECT,
         related_name="configurations",
         null=True,
@@ -57,7 +57,7 @@ class AbstractConfiguration(BaseSemanticVersionModel):
             ValidationError:
             - ``details`` fails JSON Schema validation against the latest stored schema.
         """
-        from core.libraries.app_settings import (  # noqa: PLC0415
+        from core.libraries.swappable_settings import (  # noqa: PLC0415
             get_configuration_schema_model,
         )
 

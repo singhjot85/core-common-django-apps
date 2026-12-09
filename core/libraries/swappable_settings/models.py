@@ -1,8 +1,8 @@
 """
-Concrete swappable database models for ``core.libraries.app_settings``.
+Concrete swappable database models for ``core.libraries.swappable_settings``.
 """
 
-from core.libraries.app_settings.models_abstract import (
+from core.libraries.swappable_settings.models_abstract import (
     AbstractConfiguration,
     AbstractConfigurationSchema,
 )
@@ -14,7 +14,7 @@ class Configuration(AbstractConfiguration):
     """
 
     class Meta(AbstractConfiguration.Meta):
-        swappable = "APP_SETTINGS_CONFIGURATION_MODEL"
+        swappable = "SWAPPABLE_SETTINGS_CONFIGURATION_MODEL"
 
 
 class ConfigurationSchema(AbstractConfigurationSchema):
@@ -23,4 +23,4 @@ class ConfigurationSchema(AbstractConfigurationSchema):
     """
 
     class Meta(AbstractConfigurationSchema.Meta):
-        swappable = "APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL"
+        swappable = "SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL"

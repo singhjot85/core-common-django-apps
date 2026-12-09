@@ -1,14 +1,14 @@
 """
-Singleton lazy registries for ``core.libraries.app_settings``.
+Singleton lazy registries for ``core.libraries.swappable_settings``.
 """
 
-from core.libraries.app_settings.lazy_objects.base import BaseLazyRegistry
-from core.libraries.app_settings.lazy_objects.error_codes import (
+from core.libraries.swappable_settings.lazy_objects.base import BaseLazyRegistry
+from core.libraries.swappable_settings.lazy_objects.error_codes import (
     ErrorCodes,
     ErrorDefinition,
     LazyErrorCodes,
 )
-from core.libraries.app_settings.lazy_objects.interface_types import (
+from core.libraries.swappable_settings.lazy_objects.interface_types import (
     DynamicChoiceType,
     LazyDynamicChoices,
     TupleEnum,

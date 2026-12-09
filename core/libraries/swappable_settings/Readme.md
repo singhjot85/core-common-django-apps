@@ -1,20 +1,20 @@
-# App Settings Library (`core.libraries.app_settings`)
+# App Settings Library (`core.libraries.swappable_settings`)
 
-Location: [`core/libraries/app_settings/`](./__init__.py)
+Location: [`core/libraries/swappable_settings/`](./__init__.py)
 
 ## Purpose
-`core.libraries.app_settings` provides declarative per-app settings (`Settings`, `Constance`, `Configuration`), runtime choice registries (`LazyDynamicChoices`), declarative error codes (`ErrorCodes`, `ErrorDefinition`, `CoreException`), and database-backed versioned JSON configuration storage (`Configuration`, `ConfigurationSchema`).
+`core.libraries.swappable_settings` provides declarative per-app settings (`Settings`, `Constance`, `Configuration`), runtime choice registries (`LazyDynamicChoices`), declarative error codes (`ErrorCodes`, `ErrorDefinition`, `CoreException`), and database-backed versioned JSON configuration storage (`Configuration`, `ConfigurationSchema`).
 
 ## Models
-- `AbstractConfiguration` / `Configuration` (`APP_SETTINGS_CONFIGURATION_MODEL`): Versioned JSON payload store scoped by schema and `interface_type`, validated against `ConfigurationSchema` via `validate_configuration()`.
-- `AbstractConfigurationSchema` / `ConfigurationSchema` (`APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL`): JSON Schema specifications used for `django-jsonform` admin forms and validation.
+- `AbstractConfiguration` / `Configuration` (`SWAPPABLE_SETTINGS_CONFIGURATION_MODEL`): Versioned JSON payload store scoped by schema and `interface_type`, validated against `ConfigurationSchema` via `validate_configuration()`.
+- `AbstractConfigurationSchema` / `ConfigurationSchema` (`SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL`): JSON Schema specifications used for `django-jsonform` admin forms and validation.
 
 ## Settings (`core/config/settings/base.py` & `base_models.py`)
 
 | Setting | Default | Purpose |
 | :--- | :--- | :--- |
-| `APP_SETTINGS_CONFIGURATION_MODEL` | `"app_settings.Configuration"` | Swappable configuration model |
-| `APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL` | `"app_settings.ConfigurationSchema"` | Swappable schema model |
+| `SWAPPABLE_SETTINGS_CONFIGURATION_MODEL` | `"swappable_settings.Configuration"` | Swappable configuration model |
+| `SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL` | `"swappable_settings.ConfigurationSchema"` | Swappable schema model |
 | `DEFAULT_ERROR_CODE` | `"UNKWN0001"` | Fallback error code for `CoreException` |
 | `DEFAULT_ERROR_MSG` | `"An unexpected error occurred."` | Fallback message for `CoreException` |
 | `DEFAULT_VALIDATION_ERROR_MSG` | `"Validation failed."` | Fallback message for `CoreValidationException` |

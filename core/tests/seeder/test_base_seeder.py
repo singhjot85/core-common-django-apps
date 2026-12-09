@@ -4,7 +4,7 @@ from django.db import connection
 
 from core.apps import tenants
 from core.exceptions import InvalidTypeError, SeederException
-from core.libraries.app_settings import get_configuration_model
+from core.libraries.swappable_settings import get_configuration_model
 from core.seeder import runners
 from core.seeder.base import BaseMeta, BaseSeeder
 from core.seeder.registry import fixture_registry, seeder_registry

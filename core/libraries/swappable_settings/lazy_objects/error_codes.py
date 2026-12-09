@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import typing
 
-from core.libraries.app_settings.lazy_objects.base import BaseLazyRegistry
+from core.libraries.swappable_settings.lazy_objects.base import BaseLazyRegistry
 
 
 class ErrorDefinition:

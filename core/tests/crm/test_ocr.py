@@ -21,7 +21,7 @@ from core.apps.crm.tasks import (
     process_identification_record,
     process_unverified_identifications_cron,
 )
-from core.libraries.app_settings.factories import ConfigurationFactory
+from core.libraries.swappable_settings.factories import ConfigurationFactory
 from core.services import get_ocr_service
 from core.services.ocr import OCRInput, OCRResult, OCRService
 
@@ -36,7 +36,9 @@ class TestCRMOCRSettingsAndAdapters:
         """CRM settings expose configurable thresholds and get_ocr_service() returns OCRService."""
         from unittest.mock import patch  # noqa: PLC0415
 
-        from core.libraries.app_settings import get_configuration_model  # noqa: PLC0415
+        from core.libraries.swappable_settings import (  # noqa: PLC0415
+            get_configuration_model,
+        )
 
         ConfigurationModel = get_configuration_model()
         assert isinstance(get_ocr_service(), OCRService)

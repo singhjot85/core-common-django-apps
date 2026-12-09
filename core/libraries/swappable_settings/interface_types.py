@@ -1,5 +1,5 @@
 """
-Default configuration interface types for ``core.libraries.app_settings``.
+Default configuration interface types for ``core.libraries.swappable_settings``.
 """
 
 from django.db.models import TextChoices

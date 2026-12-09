@@ -181,6 +181,6 @@ The users app provides modular templates under `core/templates/core/views/`:
   4. Automatic humanized title-case fallback for unregistered keys.
 - **Fixtures & Seeders**:
   - Production Fixture: `core/apps/users/fixtures/configuration/users_template_label.json` containing multi-language mapped labels (`en`, `es`, `fr`).
-  - Production Fixture Seeder: `ConfigurationSeeder` in `core/libraries/app_settings/fixtures/seeders.py` (`is_fixture = True`).
+  - Production Fixture Seeder: `ConfigurationSeeder` in `core/libraries/swappable_settings/fixtures/seeders.py` (`is_fixture = True`).
   - Development Seeder: `DevUsersTemplateLabelSeeder` in `sample_project/setup/seeders.py` (`is_fixture = False`).
   - Enforces `set_cache=False` during persistence to prevent cache stampedes.

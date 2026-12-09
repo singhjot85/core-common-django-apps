@@ -10,8 +10,8 @@ import typing
 
 from django.conf import settings
 
-from core.libraries.app_settings import get_configuration_model
 from core.libraries.seeder import BaseObjectMethods, BaseSeeder, FileBasedLoader
+from core.libraries.swappable_settings import get_configuration_model
 
 Configuration = get_configuration_model()
 

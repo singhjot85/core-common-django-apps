@@ -7,14 +7,14 @@ import typing
 from django.apps import apps as django_apps
 from django.conf import settings
 
-from core.libraries.app_settings.base_settings import BaseSettings
-from core.libraries.app_settings.errors import (
+from core.libraries.swappable_settings.base_settings import BaseSettings
+from core.libraries.swappable_settings.errors import (
     AppSettingException,
     CoreException,
     CoreValidationException,
     handle_core_exception,
 )
-from core.libraries.app_settings.lazy_objects import (
+from core.libraries.swappable_settings.lazy_objects import (
     BaseLazyRegistry,
     ErrorCodes,
     ErrorDefinition,
@@ -25,7 +25,7 @@ from core.libraries.app_settings.lazy_objects import (
     error_codes,
     get_interface_type_choices,
 )
-from core.libraries.app_settings.types import (
+from core.libraries.swappable_settings.types import (
     BaseDescriptor,
     Configuration,
     Constance,
@@ -34,7 +34,7 @@ from core.libraries.app_settings.types import (
 )
 
 if typing.TYPE_CHECKING:
-    from core.libraries.app_settings.models_abstract import (
+    from core.libraries.swappable_settings.models_abstract import (
         AbstractConfiguration,
         AbstractConfigurationSchema,
     )
@@ -47,7 +47,7 @@ def get_configuration_model():
     return typing.cast(
         type["AbstractConfiguration"],
         django_apps.get_model(
-            settings.APP_SETTINGS_CONFIGURATION_MODEL, require_ready=False
+            settings.SWAPPABLE_SETTINGS_CONFIGURATION_MODEL, require_ready=False
         ),
     )
 
@@ -59,7 +59,7 @@ def get_configuration_schema_model():
     return typing.cast(
         type["AbstractConfigurationSchema"],
         django_apps.get_model(
-            settings.APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL, require_ready=False
+            settings.SWAPPABLE_SETTINGS_CONFIGURATION_SCHEMA_MODEL, require_ready=False
         ),
     )
 

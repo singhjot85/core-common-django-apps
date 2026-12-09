@@ -1,5 +1,5 @@
 """
-Metaclass and ``BaseSettings`` container for ``core.libraries.app_settings``.
+Metaclass and ``BaseSettings`` container for ``core.libraries.swappable_settings``.
 """
 
 from __future__ import annotations
@@ -9,10 +9,13 @@ import typing
 
 from django.db.models import TextChoices
 
-from core.libraries.app_settings.errors import AppSettingException
-from core.libraries.app_settings.lazy_objects import InterfaceTypeChoices, error_codes
-from core.libraries.app_settings.lazy_objects.error_codes import ErrorCodes
-from core.libraries.app_settings.types.base import BaseDescriptor
+from core.libraries.swappable_settings.errors import AppSettingException
+from core.libraries.swappable_settings.lazy_objects import (
+    InterfaceTypeChoices,
+    error_codes,
+)
+from core.libraries.swappable_settings.lazy_objects.error_codes import ErrorCodes
+from core.libraries.swappable_settings.types.base import BaseDescriptor
 from core.utils.file_handling import classes_from_file, load_file_from_package
 
 

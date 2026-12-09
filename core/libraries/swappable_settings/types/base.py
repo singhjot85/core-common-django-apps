@@ -1,5 +1,5 @@
 """
-Abstract base descriptor for ``core.libraries.app_settings``.
+Abstract base descriptor for ``core.libraries.swappable_settings``.
 """
 
 from __future__ import annotations
@@ -8,10 +8,10 @@ import typing
 
 from django.conf import settings
 
-from core.libraries.app_settings.errors import AppSettingException
+from core.libraries.swappable_settings.errors import AppSettingException
 
 if typing.TYPE_CHECKING:
-    from core.libraries.app_settings.base_settings import BaseSettings
+    from core.libraries.swappable_settings.base_settings import BaseSettings
 
 
 class BaseDescriptor:

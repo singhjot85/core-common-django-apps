@@ -1,5 +1,5 @@
 """
-Exceptions and reusable DRF exception handler helper for ``core.libraries.app_settings``.
+Exceptions and reusable DRF exception handler helper for ``core.libraries.swappable_settings``.
 """
 
 from __future__ import annotations
@@ -11,7 +11,9 @@ from django.conf import settings
 from rest_framework.response import Response
 
 if typing.TYPE_CHECKING:
-    from core.libraries.app_settings.lazy_objects.error_codes import ErrorDefinition
+    from core.libraries.swappable_settings.lazy_objects.error_codes import (
+        ErrorDefinition,
+    )
 
 LOGGER = logging.getLogger("django.request")
 

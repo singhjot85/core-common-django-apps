@@ -5,12 +5,14 @@ import pytest
 from django.conf import settings
 
 from core.apps.crm.fixtures.seeder import CustomerPreferenceTypeSeeder
-from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
+from core.libraries.swappable_settings.fixtures.seeders import ConfigurationSeeder
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 CORE_BASE_DIR = REPO_ROOT / "core"
 APPS_DIR = CORE_BASE_DIR / "apps"
-APP_SETTINGS_FIXTURES = CORE_BASE_DIR / "libraries" / "app_settings" / "fixtures"
+SWAPPABLE_SETTINGS_FIXTURES = (
+    CORE_BASE_DIR / "libraries" / "swappable_settings" / "fixtures"
+)
 
 
 class TestFixtureJSONFiles:
@@ -20,10 +22,10 @@ class TestFixtureJSONFiles:
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "language.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "newsletter.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "dark_mode.json",
-        APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
+        SWAPPABLE_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
         APPS_DIR / "users" / "fixtures" / "configuration" / "users_template_label.json",
         APPS_DIR / "crm" / "fixtures" / "configuration" / "crm_configuration.json",
-        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
+        SWAPPABLE_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", FIXTURE_PATHS, ids=lambda p: p.name)
@@ -57,7 +59,7 @@ class TestFixtureJSONFiles:
     @pytest.mark.parametrize(
         "path",
         [
-            APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
+            SWAPPABLE_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
             APPS_DIR
             / "users"
             / "fixtures"
@@ -78,7 +80,7 @@ class TestFixtureJSONFiles:
 
     def test_schema_entries_have_required_fields(self):
         """ConfigurationSchema fixture entries must have interface_type, schema."""
-        path = APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json"
+        path = SWAPPABLE_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json"
         data = json.loads(path.read_text())
         for entry in data:
             assert "interface_type" in entry
@@ -86,7 +88,7 @@ class TestFixtureJSONFiles:
             assert isinstance(entry["schema"], dict)
 
     PUBLIC_FIXTURE_PATHS = [
-        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
+        SWAPPABLE_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", PUBLIC_FIXTURE_PATHS, ids=lambda p: p.name)
