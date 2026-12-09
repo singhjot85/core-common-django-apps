@@ -5,5 +5,4 @@ registers them in the global and fixture registries.
 """
 
 import core.apps.crm.fixtures.seeder  # noqa: F401
-import core.libraries.app_settings.fixtures.seeders  # noqa: F401
 import sample_project.setup.seeders  # noqa: F401

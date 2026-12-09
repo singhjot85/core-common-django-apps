@@ -5,12 +5,10 @@ import pytest
 from django.conf import settings
 
 from core.apps.crm.fixtures.seeder import CustomerPreferenceTypeSeeder
-from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 CORE_BASE_DIR = REPO_ROOT / "core"
 APPS_DIR = CORE_BASE_DIR / "apps"
-APP_SETTINGS_FIXTURES = CORE_BASE_DIR / "libraries" / "app_settings" / "fixtures"
 
 
 class TestFixtureJSONFiles:
@@ -20,10 +18,8 @@ class TestFixtureJSONFiles:
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "language.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "newsletter.json",
         APPS_DIR / "crm" / "fixtures" / "customer_preference_type" / "dark_mode.json",
-        APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
         APPS_DIR / "users" / "fixtures" / "configuration" / "users_template_label.json",
         APPS_DIR / "crm" / "fixtures" / "configuration" / "crm_configuration.json",
-        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
     ]
 
     @pytest.mark.parametrize("fixture_path", FIXTURE_PATHS, ids=lambda p: p.name)
@@ -57,7 +53,6 @@ class TestFixtureJSONFiles:
     @pytest.mark.parametrize(
         "path",
         [
-            APP_SETTINGS_FIXTURES / "configuration" / "ui_configuration.json",
             APPS_DIR
             / "users"
             / "fixtures"
@@ -76,38 +71,9 @@ class TestFixtureJSONFiles:
             assert "interface_type" in entry
             assert "details" in entry
 
-    def test_schema_entries_have_required_fields(self):
-        """ConfigurationSchema fixture entries must have interface_type, schema."""
-        path = APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json"
-        data = json.loads(path.read_text())
-        for entry in data:
-            assert "interface_type" in entry
-            assert "schema" in entry
-            assert isinstance(entry["schema"], dict)
-
-    PUBLIC_FIXTURE_PATHS = [
-        APP_SETTINGS_FIXTURES / "configuration_schema" / "schemas.json",
-    ]
-
-    @pytest.mark.parametrize("fixture_path", PUBLIC_FIXTURE_PATHS, ids=lambda p: p.name)
-    def test_public_fixture_entries_have_schema_name(self, fixture_path):
-        """Public fixture JSON objects must declare _schema_name: public."""
-        if not fixture_path.exists():
-            pytest.skip(f"File missing: {fixture_path}")
-        data = json.loads(fixture_path.read_text())
-        for entry in data:
-            assert "_schema_name" in entry, (
-                f"Missing '_schema_name' in {entry} ({fixture_path.name})"
-            )
-            assert entry["_schema_name"] == "public", f"Unexpected schema in {entry}"
-
 
 class TestFixtureSeedersSchemaConfiguration:
     """Validate that production fixture seeder classes have correct metadata."""
-
-    def test_configuration_seeders_are_public_tenant_type(self):
-        """Configuration seeder must be registered as a fixture seeder."""
-        assert ConfigurationSeeder.is_fixture is True
 
     def test_customer_preference_type_seeder_is_organization_tenant_type(self):
         """CustomerPreferenceTypeSeeder is configured for organization tenant type."""

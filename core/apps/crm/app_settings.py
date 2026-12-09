@@ -3,7 +3,7 @@ App settings and runtime configuration for CRM application.
 """
 
 from core.apps.crm.interface_types import CRMInterfaceTypeChoices
-from core.libraries.app_settings import BaseSettings, Configuration
+from core.libraries.swappable_settings import BaseSettings, Configuration
 
 
 class CRMSettings(BaseSettings):

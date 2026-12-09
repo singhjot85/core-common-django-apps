@@ -15,7 +15,7 @@ from typing import Any
 
 from django.conf import settings
 
-from core.libraries.app_settings import get_configuration_model
+from core.libraries.swappable_settings import get_configuration_model
 
 LOGGER = logging.getLogger(__name__)
 

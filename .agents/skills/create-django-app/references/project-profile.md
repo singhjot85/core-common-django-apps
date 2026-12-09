@@ -13,8 +13,8 @@ SKILL.md never hard-codes anything. Missing keys fall back to plain-Django defau
   "swappable_models": true,
   "base_model": "core.utils.models.BaseModel",
   "app_settings": {
-    "base_class": "core.utils.app_settings.BaseSettings",
-    "types_module": "core.utils.app_settings.types",
+    "base_class": "core.libraries.swappable_settings.BaseSettings",
+    "types_module": "core.libraries.swappable_settings.types",
     "tiers": ["Settings", "Constance", "Configuration"],
     "import_data_type": "SettingsType.IMPORT.value",
     "settings_key_prefix": "CORE"

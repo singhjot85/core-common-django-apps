@@ -61,7 +61,6 @@ class CustomerIdentificationInline(admin.TabularInline):
     model = CustomerIdentification
     extra = 1
     fields = (
-        "statustype",
         "object_id",
         "is_verified",
         "is_removed",

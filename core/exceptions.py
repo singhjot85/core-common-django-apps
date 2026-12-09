@@ -94,7 +94,7 @@ class RegistryException(Exception):
     pass
 
 
-from core.libraries.app_settings.errors import (  # noqa: E402, F401
+from core.libraries.swappable_settings.errors import (  # noqa: E402, F401
     CoreException,
     CoreValidationException,
 )

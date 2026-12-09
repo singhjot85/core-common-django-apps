@@ -58,23 +58,13 @@ endif
 # --------------------------
 # Development Targets
 # --------------------------
-.PHONY: start-app, seed-tenants, seed-models, setup, clean-setup
+.PHONY: start-app, setup, clean-setup
 
 docker-start-new-app:
 	@echo "⌛ Creating app ${APP_LABEL}...\n"
 	mkdir -p core/apps/${APP_LABEL}
 	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} startapp $(APP_LABEL) core/apps/$(APP_LABEL)
 start-app: docker-start-new-app
-
-docker-seed-tenants:
-	@echo "⌛ Seeding development tenants in current env...\n"
-	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} add_dev_tenants
-seed-tenants: docker-seed-tenants
-
-docker-seed-models:
-	@echo "⌛ Running development setup and seeders...\n"
-	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} run_dev_seeders
-seed-models: docker-seed-models
 
 docker-dev-setup:
 	@echo "⌛ Running complete development setup...\n"

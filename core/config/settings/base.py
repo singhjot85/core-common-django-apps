@@ -155,6 +155,7 @@ CACHES = {
     DEFAULT_CACHE_DATABASE: {
         "BACKEND": CACHE_BACKEND,
         "LOCATION": CACHE_URL,
+        "KEY_FUNCTION": "django_tenants.cache.make_key",
         "OPTIONS": RESOLVED_CACHE_OPTIONS,
         "IGNORE_EXCEPTIONS": True,
         "TIMEOUT": CACHE_LARGE_TIMEOUT,
@@ -197,7 +198,9 @@ TENANT_DB_ALIAS = DEAFULT_DATABASE
 # CELERY_TASK_ROUTES = {
 #     "task_name": {"queue": "queue_name"}
 # }
-# CELERY_BEAT_SCHEDULER = "config.beat.CustomDatabaseScheduler"
+CELERY_BEAT_SCHEDULER = (
+    "core.apps.scheduling.beat.database_scheduler:TenantDatabaseScheduler"
+)
 
 # -----------------------------
 #   Django & Jinja2 Templates
@@ -353,7 +356,8 @@ DEFAULT_FROM_PHONE_NUMBER = os.getenv("DEFAULT_FROM_PHONE", "")
 # ------------------
 #  django-constance
 # ------------------
-CONSTANCE_REDIS_CONNECTION = get_cache_url()
+CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
+CONSTANCE_DATABASE_CACHE_BACKEND = DEFAULT_CACHE_DATABASE
 
 # NOTE: Avoid adding anything to these set them in app_settings
 # If the setting is to be made app_wide then only add it here.

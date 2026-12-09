@@ -5,7 +5,7 @@ Unit tests for dynamic interface_type choices on Configuration and Configuration
 import pytest
 from django.core.exceptions import ValidationError
 
-from core.libraries.app_settings import (
+from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
     get_interface_type_choices,

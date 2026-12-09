@@ -2,6 +2,20 @@
     {
         "organization_name": "PrivateCo Ltd",
         "billing_suffix": "-INV",
-        "billing_start_sequence": 1000
+        "billing_start_sequence": 1000,
+        "emails": [
+            {
+                "email": "billing@private.localhost",
+                "type": "primary",
+                "is_primary": true
+            }
+        ],
+        "phones": [
+            {
+                "phone": "+911800300400",
+                "type": "primary",
+                "is_primary": true
+            }
+        ]
     }
 ]

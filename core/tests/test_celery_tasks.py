@@ -4,9 +4,12 @@ from unittest.mock import MagicMock, patch
 from celery import shared_task
 from celery.app.trace import build_tracer
 
+from core.apps.scheduling.celery import celery_app
+from core.apps.scheduling.celery.tenant_aware import (
+    restore_schema_context,
+    switch_schema_context,
+)
 from core.apps.tenants.tasks import provision_tenant_schema
-from core.config.celery import celery_app
-from core.config.celery.base import restore_schema_context, switch_schema_context
 
 
 @shared_task(bind=True, ignore_result=True)

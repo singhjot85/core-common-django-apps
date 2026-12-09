@@ -4,6 +4,8 @@ Consolidated development mock seeders for ``sample_project``.
 
 from __future__ import annotations
 
+from django.conf import settings
+
 from core.apps.crm import (
     get_customer_address_model,
     get_customer_email_model,
@@ -20,7 +22,6 @@ from core.apps.invoices import (
     get_organization_phone_model,
 )
 from core.apps.users import get_user_model
-from core.libraries.app_settings.fixtures.seeders import ConfigurationSeeder
 from core.libraries.seeder import BaseSeeder, FileBasedLoader, GetorCreateObject
 
 User = get_user_model()
@@ -35,14 +36,6 @@ InvoiceParty = get_invoice_party_model()
 InvoicePartyEmail = get_invoice_party_email_model()
 InvoicePartyPhone = get_invoice_party_phone_model()
 InvoiceItem = get_invoice_item_model()
-
-
-class DevUsersTemplateLabelSeeder(ConfigurationSeeder):
-    """
-    Development seeder for users template labels configuration.
-    """
-
-    is_fixture: bool = False
 
 
 class UserCreationMethod(GetorCreateObject):
@@ -88,6 +81,14 @@ class DevUserSeeder(BaseSeeder):
             "create_superuser",
         ],
     )
+
+
+class DevPublicUserSeeder(DevUserSeeder):
+    """
+    Development mock seeder for Users app in the public schema.
+    """
+
+    tenant_type: str = getattr(settings, "TENANT_TYPE_PUBLIC", "public")
 
 
 class DevCustomerPhoneSeeder(BaseSeeder):
@@ -166,32 +167,12 @@ class DevCustomerSeeder(BaseSeeder):
     )
 
 
-class DevBillingOrganizationSeeder(BaseSeeder):
-    """
-    Dev seeder for mock billing organizations.
-    """
-
-    loader = FileBasedLoader(
-        dir_name="dev_billing_organization",
-        load_method=FileBasedLoader.LOAD_COMPILED,
-    )
-    method = GetorCreateObject(
-        model=BillingOrg,
-        lookup_fields=["organization_name"],
-        default_fields=["billing_suffix", "billing_start_sequence"],
-    )
-
-
 class DevOrganizationEmailSeeder(BaseSeeder):
     """
-    Dev seeder for mock organization emails.
+    Dev child seeder for mock organization emails.
     """
 
-    depends_on = [DevBillingOrganizationSeeder]
-    loader = FileBasedLoader(
-        dir_name="dev_organization_email",
-        load_method=FileBasedLoader.LOAD_COMPILED,
-    )
+    is_root: bool = False
     method = GetorCreateObject(
         model=OrgEmail,
         lookup_fields=["organization", "email"],
@@ -201,14 +182,10 @@ class DevOrganizationEmailSeeder(BaseSeeder):
 
 class DevOrganizationPhoneSeeder(BaseSeeder):
     """
-    Dev seeder for mock organization phones.
+    Dev child seeder for mock organization phones.
     """
 
-    depends_on = [DevBillingOrganizationSeeder]
-    loader = FileBasedLoader(
-        dir_name="dev_organization_phone",
-        load_method=FileBasedLoader.LOAD_COMPILED,
-    )
+    is_root: bool = False
     method = GetorCreateObject(
         model=OrgPhone,
         lookup_fields=["organization", "phone"],
@@ -216,9 +193,60 @@ class DevOrganizationPhoneSeeder(BaseSeeder):
     )
 
 
+class DevBillingOrganizationSeeder(BaseSeeder):
+    """
+    Dev root seeder for mock billing organizations with nested emails and phones.
+    """
+
+    loader = FileBasedLoader(
+        dir_name="dev_billing_organization",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingOrg,
+        related_seeder_map={
+            "emails": DevOrganizationEmailSeeder,
+            "phones": DevOrganizationPhoneSeeder,
+        },
+        lookup_fields=["organization_name"],
+        default_fields=[
+            "billing_suffix",
+            "billing_start_sequence",
+            "emails",
+            "phones",
+        ],
+    )
+
+
+class DevInvoicePartyEmailSeeder(BaseSeeder):
+    """
+    Dev child seeder for mock invoice party emails.
+    """
+
+    is_root: bool = False
+    method = GetorCreateObject(
+        model=InvoicePartyEmail,
+        lookup_fields=["invoice_party", "email"],
+        default_fields=["email_type"],
+    )
+
+
+class DevInvoicePartyPhoneSeeder(BaseSeeder):
+    """
+    Dev child seeder for mock invoice party phones.
+    """
+
+    is_root: bool = False
+    method = GetorCreateObject(
+        model=InvoicePartyPhone,
+        lookup_fields=["invoice_party", "phone"],
+        default_fields=["phone_type"],
+    )
+
+
 class DevInvoicePartySeeder(BaseSeeder):
     """
-    Dev seeder for mock invoice parties.
+    Dev root seeder for mock invoice parties with nested emails and phones.
     """
 
     depends_on = [DevCustomerSeeder]
@@ -229,42 +257,12 @@ class DevInvoicePartySeeder(BaseSeeder):
     )
     method = GetorCreateObject(
         model=InvoiceParty,
+        related_seeder_map={
+            "emails": DevInvoicePartyEmailSeeder,
+            "phones": DevInvoicePartyPhoneSeeder,
+        },
         lookup_fields=["first_name", "last_name"],
-        default_fields=["party_type", "customer"],
-    )
-
-
-class DevInvoicePartyEmailSeeder(BaseSeeder):
-    """
-    Dev seeder for mock invoice party emails.
-    """
-
-    depends_on = [DevInvoicePartySeeder]
-    loader = FileBasedLoader(
-        dir_name="dev_invoice_party_email",
-        load_method=FileBasedLoader.LOAD_COMPILED,
-    )
-    method = GetorCreateObject(
-        model=InvoicePartyEmail,
-        lookup_fields=["invoice_party", "email"],
-        default_fields=["email_type"],
-    )
-
-
-class DevInvoicePartyPhoneSeeder(BaseSeeder):
-    """
-    Dev seeder for mock invoice party phones.
-    """
-
-    depends_on = [DevInvoicePartySeeder]
-    loader = FileBasedLoader(
-        dir_name="dev_invoice_party_phone",
-        load_method=FileBasedLoader.LOAD_COMPILED,
-    )
-    method = GetorCreateObject(
-        model=InvoicePartyPhone,
-        lookup_fields=["invoice_party", "phone"],
-        default_fields=["phone_type"],
+        default_fields=["party_type", "customer", "emails", "phones"],
     )
 
 
