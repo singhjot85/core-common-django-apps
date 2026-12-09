@@ -73,7 +73,6 @@ def switch_schema_context(task, kwargs=None, **kw):
 
     if connection.schema_name != get_public_schema_name():
         connection.set_schema_to_public()
-        return
 
     tenant = get_tenant_model().objects.get(schema_name=schema)
     connection.set_tenant(tenant, include_public=True)
@@ -126,11 +125,11 @@ class TenantAwareCeleryApp(Celery):
     into the task arguments before sending it to the broker.
     """
 
-    task_cls = "core.config.celery.base.TenantAwareTask"
+    task_cls = "core.apps.scheduling.celery.tenant_aware.TenantAwareTask"
 
     def create_task_cls(self):
         return self.subclass_with_self(
-            "core.config.celery.base.TenantAwareTask",
+            "core.apps.scheduling.celery.tenant_aware.TenantAwareTask",
             abstract=True,
             name="TenantAwareTask",
             attribute="_app",

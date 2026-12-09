@@ -2,6 +2,7 @@
 Django Admin registration for ``Configuration`` and ``ConfigurationSchema`` with ``django-jsonform``.
 """
 
+from constance.admin import Config, ConstanceAdmin
 from django.contrib import admin
 from django_jsonform.widgets import JSONFormWidget
 
@@ -9,7 +10,7 @@ from core.libraries.app_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )
-from core.utils.admin import public_admin_site
+from core.utils.admin import private_admin_site, public_admin_site
 
 Configuration = get_configuration_model()
 ConfigurationSchema = get_configuration_schema_model()
@@ -65,3 +66,7 @@ class ConfigurationSchemaAdmin(admin.ModelAdmin):
     list_filter = ("interface_type", "is_removed")
     search_fields = ("interface_type",)
     readonly_fields = ("id", "created", "modified")
+
+
+public_admin_site.register([Config], ConstanceAdmin)
+private_admin_site.register([Config], ConstanceAdmin)

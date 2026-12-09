@@ -1,6 +1,6 @@
 import os
 
-from core.config.celery.base import TenantAwareCeleryApp
+from core.apps.scheduling.celery.tenant_aware import TenantAwareCeleryApp
 
 # Setup django settings
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.config.settings.base")

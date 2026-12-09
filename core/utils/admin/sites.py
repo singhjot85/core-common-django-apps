@@ -1,4 +1,3 @@
-from constance.admin import Config, ConstanceAdmin
 from django.contrib import admin
 from django.shortcuts import redirect
 
@@ -37,20 +36,3 @@ class TenantAdminSite(admin.AdminSite):
 
 
 private_admin_site = TenantAdminSite(name="private_admin")
-
-
-# =============================
-#   Register Core / Third Party Admins
-# =============================
-
-public_admin_site.register([Config], ConstanceAdmin)
-try:
-    from django_celery_results.admin import GroupResultAdmin, TaskResultAdmin
-    from django_celery_results.models import GroupResult, TaskResult
-
-    public_admin_site.register(TaskResult, TaskResultAdmin)
-    public_admin_site.register(GroupResult, GroupResultAdmin)
-except (ImportError, Exception):
-    pass
-
-private_admin_site.register([Config], ConstanceAdmin)

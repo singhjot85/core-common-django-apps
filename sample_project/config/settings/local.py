@@ -27,6 +27,7 @@ MIGRATION_MODULES = {
     "integrations_email": f"{PROJECT_MIGRATION_PATH}.integrations_email",
     "integrations_sms": f"{PROJECT_MIGRATION_PATH}.integrations_sms",
     "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
+    "scheduling": f"{PROJECT_MIGRATION_PATH}.scheduling",
     "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
     "users": f"{PROJECT_MIGRATION_PATH}.users",
 }

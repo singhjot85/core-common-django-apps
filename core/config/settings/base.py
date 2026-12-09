@@ -197,7 +197,9 @@ TENANT_DB_ALIAS = DEAFULT_DATABASE
 # CELERY_TASK_ROUTES = {
 #     "task_name": {"queue": "queue_name"}
 # }
-# CELERY_BEAT_SCHEDULER = "config.beat.CustomDatabaseScheduler"
+CELERY_BEAT_SCHEDULER = (
+    "core.apps.scheduling.beat.database_scheduler:TenantDatabaseScheduler"
+)
 
 # -----------------------------
 #   Django & Jinja2 Templates

@@ -19,6 +19,10 @@ APP_SETTINGS_CONFIGURATION_MODEL = "app_settings.Configuration"
 APP_SETTINGS_CONFIGURATION_SCHEMA_MODEL = "app_settings.ConfigurationSchema"
 SEEDER_APP = "core.libraries.seeder"
 
+# Scheduling App
+SCHEDULING_APP = "core.apps.scheduling"
+SCHEDULING_PERIODIC_TASK_CONFIG_MODEL = "scheduling.PeriodicTaskConfig"
+
 # CRM App
 CRM_APP = "core.apps.crm"
 CRM_CUSTOMER_MODEL = "crm.Customer"
@@ -100,11 +104,13 @@ SHARED_EXTRA_DEPENDENCIES = [
 ]
 PUBLIC_ONLY_EXTRA_DEPENDENCIES = [
     "django_celery_results",
+    "django_celery_beat",
 ]
 TENANT_ONLY_EXTRA_DEPENDENCIES = []
 
 PROJECT_APPS = [
     TENANTS_APP,
+    SCHEDULING_APP,
     APP_SETTINGS_APP,
     SEEDER_APP,
     CRM_APP,
@@ -127,6 +133,7 @@ DJANGO_TENANT_PUBLIC_APPS = [
     *SHARED_EXTRA_DEPENDENCIES,
     *PUBLIC_ONLY_EXTRA_DEPENDENCIES,
     TENANTS_APP,
+    SCHEDULING_APP,
     USERS_APP,
 ]
 

@@ -94,13 +94,12 @@ services:
       broker:
         condition: service_healthy
 
-  # TODO: CronJobs will setup at last using celerybeat
-  # celerybeat:
-  #   <<: *Django
-  #   command: scripts/beat-start.sh
-  #   container_name: unfo_celerybeat
-  #   depends_on:
-  #     django:
-  #       condition: service_started
-  #     broker:
-  #       condition: service_healthy
+  celerybeat:
+    <<: *Django
+    command: /scripts/beat-start.sh
+    container_name: ${STACK_NAME:-core}_celerybeat
+    depends_on:
+      django:
+        condition: service_healthy
+      broker:
+        condition: service_healthy

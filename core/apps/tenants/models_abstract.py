@@ -42,7 +42,7 @@ class AbstractTenants(TenantMixin, BaseModel, StatusModel):
         choices=TenantTypeChoices.choices,
     )
 
-    objects: TenantManager
+    objects = TenantManager()
 
     if typing.TYPE_CHECKING:
         objects: "TenantQuerySet"
