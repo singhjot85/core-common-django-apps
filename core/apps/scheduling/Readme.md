@@ -1,29 +1,39 @@
 # Scheduling (`core.apps.scheduling`)
 
-Public-schema Celery app, multi-tenant Beat scheduler, and Celery/Beat/Results Django Admin registration.
+Shared infrastructure for registering and coordinating periodic and asynchronous work in a multi-tenant deployment using Celery, Celery Beat, PostgreSQL, and `django-tenants`.
 
-## Purpose
+## Purpose & Boundary
 
-- Hosts the `TenantAwareCeleryApp` / `TenantAwareTask` wiring (`core.apps.scheduling.celery`) so Celery workers propagate and restore `_schema_name` across task boundaries.
-- Extends `django-celery-beat`'s `DatabaseScheduler` (`TenantDatabaseScheduler`) to fan out periodic tasks to eligible provisioned tenants without duplicating `PeriodicTask` definitions.
-- Registers `PeriodicTaskConfig`, `django-celery-beat`, and `django-celery-results` admins exclusively on `public_admin_site`.
+- Owns *when* a periodic entry is triggered, *which* provisioned tenant schemas receive work, and explicit `_schema_name` propagation across the Celery broker boundary (`core.apps.scheduling.celery`).
+- Does **not** own domain business rules, policy evaluation, task FSMs/retries, or execution lifecycles of consuming libraries (such as Sentinel).
+- Celery Beat is a scheduler, not an executor: Beat evaluates due schedules in PostgreSQL, publishes messages to the broker, and does not wait for completion or guarantee exactly-once delivery (consumers must be idempotent).
+
+## Architecture
+
+- **Celery App (`core.apps.scheduling.celery`):** `TenantAwareCeleryApp` and `TenantAwareTask` automatically inject `_schema_name` headers on publish and switch/restore database schema context via `task_prerun` / `task_postrun` signals (`tenant_aware.py`).
+- **Beat Scheduler (`core.apps.scheduling.beat.database_scheduler`):** `TenantDatabaseScheduler(DatabaseScheduler)` overrides `apply_entry()`:
+  - **No `PeriodicTaskConfig`:** falls back to standard Beat behavior (single dispatch in `public`).
+  - **With `PeriodicTaskConfig`:** resolves `config.get_target_tenants()` (`Tenant.objects.provisioned()`) and fans out one independent task per eligible tenant with `_schema_name` in shallow-copied `headers` (never mutating `entry.options` or advancing schedule state per tenant).
+  - Isolates per-tenant publication errors so one tenant failure does not block remaining tenants.
 
 ## Models
 
 | Model | Schema | Role | Swappable Key |
 | :--- | :--- | :--- | :--- |
-| `PeriodicTaskConfig` | `public` | Attaches `run_for_all_tenants` or explicit `tenants` M2M to a `PeriodicTask`. | `SCHEDULING_PERIODIC_TASK_CONFIG_MODEL` |
+| `PeriodicTaskConfig` | `public` | Composition (`OneToOneField`) around `django_celery_beat.PeriodicTask` with `run_for_all_tenants` and `tenants` M2M. | `SCHEDULING_PERIODIC_TASK_CONFIG_MODEL` |
 
-## Settings
+## Settings & Admin
 
-| Setting | Default | Description |
+| Setting | Value / Default | Description |
 | :--- | :--- | :--- |
-| `CELERY_BEAT_SCHEDULER` | `"core.apps.scheduling.beat.database_scheduler:TenantDatabaseScheduler"` | Active Celery Beat scheduler class. |
-| `SCHEDULING_APP` | `"core.apps.scheduling"` | Installed in `DJANGO_TENANT_PUBLIC_APPS`. |
+| `CELERY_BEAT_SCHEDULER` | `"core.apps.scheduling.beat.database_scheduler:TenantDatabaseScheduler"` | Active Celery Beat database scheduler. |
+| `SCHEDULING_APP` | `"core.apps.scheduling"` | Installed in `DJANGO_TENANT_PUBLIC_APPS` (`public` schema only). |
 | `SCHEDULING_PERIODIC_TASK_CONFIG_MODEL` | `"scheduling.PeriodicTaskConfig"` | Swappable `PeriodicTaskConfig` model key. |
 
-## Gotchas
+- **Public-only Admin:** `PeriodicTaskConfig`, `PeriodicTask` (with `PeriodicTaskConfigInline`), `PeriodicTasks`, `CrontabSchedule`, `IntervalSchedule`, `ClockedSchedule`, `SolarSchedule`, `TaskResult`, and `GroupResult` are registered exclusively on `public_admin_site`.
 
-- `PeriodicTask` rows without a `PeriodicTaskConfig` execute once in the `public` schema (standard Beat behavior).
-- `get_target_tenants()` filters via `Tenant.objects.provisioned()` (`is_active=True`, `is_removed=False`, `status="ready"`).
-- Fan-out dispatches copy `entry.options` and inject `_schema_name` in `headers` without mutating the shared `ScheduleEntry`.
+## Gotchas & Operational Constraints
+
+- **Singleton Beat:** `DatabaseScheduler` has no distributed leader election; run a single Beat process unless explicit schedule sharding/locking is added.
+- **No `DoesNotExist` surprises:** Missing `PeriodicTaskConfig` intentionally means "standard public Beat task"; empty `tenants` with `run_for_all_tenants=False` dispatches nothing.
+- **No DB execution logs here:** Scheduling relies on structured application logging (`core.apps.scheduling.*`), not database-backed dispatch logs.

@@ -31,7 +31,7 @@ Everything runs in Docker via `make`. Only `pre-commit` runs on the host. Target
 | Tests (all / dir / filter) | `make t` / `make t TEST_DIR=<path>` / `make tf TEST_FILTER=<expr>` |
 | Make / apply migrations | `make mm APP_LABEL=<app>` / `make m` (public) / `make ms` (tenants) |
 | Backup DB before changes | `make db-dump` (logical) / `make db-volume-dump` (cold snapshot) |
-| Seed dev data | `make seed-tenants`, `make seed-models` |
+| Seed dev data | `make setup` |
 | Shells | `make s`, `make sp`, `make ts SCHEMA=<name>` |
 | Lint/format | `poetry run pre-commit run --all-files` (host) |
 | Link submodule skills into host | `make link-skills` |
@@ -41,11 +41,11 @@ Everything runs in Docker via `make`. Only `pre-commit` runs on the host. Target
 ## 5. Repo map
 
 ```
-core/libraries/   NEW HOME for core libraries (seeder today; app_settings is moving here from core/utils/)
+core/libraries/   core libraries (swappable_settings, seeder, app_resolver)
 core/utils/       small cross-cutting helpers: error_handling, generators, models, serializers, registry, tasks.py (queue_task), routers.py
 core/seeder/      LEGACY seeder, being migrated to core/libraries/seeder. Do not extend.
-core/config/      settings, celery (TenantAwareTask), logging
-core/apps/        tenants, users, configurations, crm, invoices, integrations (+email/sms/payments)
+core/config/      settings, logging, api_exception_handler, urls
+core/apps/        tenants, scheduling (celery + TenantDatabaseScheduler), users, crm, invoices, integrations (+email/sms/payments)
 core/templates/   Jinja2 UI
 sample_project/   reference host (compose, settings, db_migrations)
 docs/             agent-only working logs (docs/<feature>/analysis.md)
@@ -53,15 +53,14 @@ docs/             agent-only working logs (docs/<feature>/analysis.md)
 ```
 
 - **Libraries vs utils:** new reusable, self-contained building blocks go in `core/libraries/`. `core/utils/` is for small helpers. When unsure, ask.
-- **Migration in progress:** `app_settings` may exist in both `core/utils/` and `core/libraries/`. Import from the `core.libraries` location if it exists, and never edit the old copy once the new one exists. Use `graphify query` to see where it currently lives.
 
-App order (each depends only on those above it): `tenants`/`integrations` → `configurations` → `users` → `crm` → `invoices`.
+App order (each depends only on those above it): `tenants`/`integrations` → `swappable_settings` → `users` → `crm` → `invoices`.
 
 | App | Schema | Role |
 | --- | --- | --- |
 | tenants | public | tenant, domain, branding, contact info, async provisioning |
+| scheduling | public | `TenantAwareCeleryApp`, `TenantDatabaseScheduler`, `PeriodicTaskConfig`, Beat/Results admins |
 | users | both | accounts, OTP, lockout, Google login |
-| configurations | tenant | versioned JSON config + JSONSchema |
 | crm | tenant | customers, contacts, KYC, OCR pipeline |
 | invoices | tenant | billing orgs, parties, invoices, items, fees |
 | integrations | tenant | provider credentials; email/SMS/payment logs |
@@ -124,5 +123,5 @@ Module `Readme.md` first (every app and util has one; the `integrations/{email,s
 
 - No tenant-isolation tests exist yet. Add one when touching tenant-scoped code.
 - No on-commit capture helper is used in tests yet.
-- No CI and no coverage config. `celerybeat` is disabled in compose.
+- No CI and no coverage config.
 - Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `tests/invoices/test_views.py`; inline JS in `core/templates/core/base.jinja` and `authenticated_view.jinja`; hardcoded SVG colors in `username_login.jinja`.

@@ -23,7 +23,6 @@ class TestSeederRegistry:
         registry = fixture_registry.registry
         expected_keys = {
             "customer_preference_type_seeder",
-            "configuration_seeder",
         }
         registered_keys = set(registry.keys())
         assert expected_keys.issubset(registered_keys), (

@@ -225,7 +225,6 @@ class TestFileBasedLoader:
         interface_types = {r.get("interface_type") for r in records}
         assert "users_template_label" in interface_types
         assert "crm_configuration" in interface_types
-        assert "ui_configuration" in interface_types
 
 
 # ---------------------------------------------------------------------------

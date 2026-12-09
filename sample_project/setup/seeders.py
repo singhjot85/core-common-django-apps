@@ -21,7 +21,6 @@ from core.apps.invoices import (
 )
 from core.apps.users import get_user_model
 from core.libraries.seeder import BaseSeeder, FileBasedLoader, GetorCreateObject
-from core.libraries.swappable_settings.fixtures.seeders import ConfigurationSeeder
 
 User = get_user_model()
 Customer = get_customer_model()
@@ -35,14 +34,6 @@ InvoiceParty = get_invoice_party_model()
 InvoicePartyEmail = get_invoice_party_email_model()
 InvoicePartyPhone = get_invoice_party_phone_model()
 InvoiceItem = get_invoice_item_model()
-
-
-class DevUsersTemplateLabelSeeder(ConfigurationSeeder):
-    """
-    Development seeder for users template labels configuration.
-    """
-
-    is_fixture: bool = False
 
 
 class UserCreationMethod(GetorCreateObject):

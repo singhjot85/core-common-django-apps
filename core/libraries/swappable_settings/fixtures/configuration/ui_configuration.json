@@ -1,8 +1,0 @@
-{
-    "name": "Default Site Configuration",
-    "interface_type": "ui_configuration",
-    "details": {
-        "site_name": "My SaaS Platform",
-        "maintenance_mode": false
-    }
-}

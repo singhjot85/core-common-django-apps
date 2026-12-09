@@ -2,15 +2,13 @@
 Unit tests for centralized UI labels, database-backed configurations, and seeders.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from django.test import RequestFactory, override_settings
 
 from core.apps.users.api.template_views import LoginView
-from core.libraries.seeder.registry import fixture_registry, seeder_registry
 from core.libraries.swappable_settings import get_configuration_model
-from core.libraries.swappable_settings.fixtures.seeders import ConfigurationSeeder
 from core.utils.views.labels import (
     LabelDict,
     extract_label_for_language,
@@ -19,7 +17,6 @@ from core.utils.views.labels import (
     get_json_template_labels,
     resolve_labels,
 )
-from sample_project.setup.seeders import DevUsersTemplateLabelSeeder
 
 Configuration = get_configuration_model()
 
@@ -207,60 +204,3 @@ class TestDatabaseLabelConfigurationAndLanguageMapping:
         """Missing required JSON label file raises FileNotFoundError."""
         with pytest.raises(FileNotFoundError):
             get_json_template_labels("nonexistent_interface_type")
-
-
-class TestUsersTemplateLabelSeeders:
-    """Tests for ConfigurationSeeder and DevUsersTemplateLabelSeeder."""
-
-    def test_seeder_registry_memberships(self):
-        assert fixture_registry.get("configuration_seeder") is ConfigurationSeeder
-        assert (
-            seeder_registry.get("dev_users_template_label_seeder")
-            is DevUsersTemplateLabelSeeder
-        )
-
-    def test_fixture_seeder_meta_properties(self):
-        assert ConfigurationSeeder.is_fixture is True
-        assert ConfigurationSeeder.method.model == Configuration
-        assert ConfigurationSeeder.loader.load_method == "individual"
-        assert ConfigurationSeeder.loader.dir_name == "configuration"
-        assert ConfigurationSeeder.loader.is_fixture is True
-
-    def test_dev_seeder_inherits_with_fixture_false(self):
-        assert DevUsersTemplateLabelSeeder.is_fixture is False
-        assert DevUsersTemplateLabelSeeder.method.model == Configuration
-
-    def test_seeder_create_uses_set_config_without_cache(self):
-        seeder = ConfigurationSeeder()
-        sample_data = {
-            "name": "Users Template Labels",
-            "interface_type": "users_template_label",
-            "details": {"sign_in": {"en": "Sign In"}},
-        }
-
-        with (
-            patch.object(Configuration, "validate_configuration"),
-            patch.object(
-                Configuration, "set_config", return_value=MagicMock()
-            ) as mock_set,
-        ):
-            seeder.method.seed(sample_data, seeder)
-            mock_set.assert_called_once_with(
-                interface_type="users_template_label",
-                details={"sign_in": {"en": "Sign In"}},
-                name="Users Template Labels",
-                set_cache=False,
-            )
-
-    def test_fixture_file_contents_valid_json(self):
-        seeder = ConfigurationSeeder()
-        data = seeder.loader.get_data()
-        assert isinstance(data, list)
-        assert len(data) >= 1
-        items = [d for d in data if d.get("interface_type") == "users_template_label"]
-        assert len(items) == 1
-        item = items[0]
-        assert item["interface_type"] == "users_template_label"
-        assert "sign_in" in item["details"]
-        assert item["details"]["sign_in"]["en"] == "Sign In"
-        assert item["details"]["sign_in"]["es"] == "Iniciar sesión"

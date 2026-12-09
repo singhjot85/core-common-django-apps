@@ -141,6 +141,7 @@ class CrontabScheduleAdmin(BaseCrontabScheduleAdmin):
         "timezone",
     )
     list_filter = ("timezone",)
+    fields = None
     fieldsets = (
         (_("Time"), {"fields": ("minute", "hour")}),
         (
