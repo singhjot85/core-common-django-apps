@@ -70,13 +70,45 @@ class ConfigurationSchemaAdmin(admin.ModelAdmin):
 
 class CoreConstanceAdmin(ConstanceAdmin):
     """
-    Constance admin with full-width changelist layout override.
+    Constance admin with full-width changelist layout and structured fieldset headers.
     """
+
+    change_list_template = "admin/swappable_settings/constance_change_list.html"
 
     class Media:
         css = {
             "all": ("swappable_settings/css/constance_overrides.css",),
         }
+        js = ("swappable_settings/js/constance_admin.js",)
+
+    @staticmethod
+    def parse_fieldset_meta(raw_title: str) -> dict[str, str]:
+        """
+        Parse a ``CONSTANCE_CONFIG_FIELDSETS`` key into display metadata.
+
+        Keys ending with ``_SETTINGS`` resolve to ``source="AppSettings"`` and a
+        title-cased ``app_label``; all other keys resolve to
+        ``source="RawConstances"`` and ``app_label="None"``.
+        """
+        if raw_title.endswith("_SETTINGS"):
+            app_name = raw_title.removesuffix("_SETTINGS").replace("_", " ").title()
+            return {
+                "source": "AppSettings",
+                "app_label": app_name,
+                "raw_key": raw_title,
+            }
+        return {
+            "source": "RawConstances",
+            "app_label": "None",
+            "raw_key": raw_title,
+        }
+
+    def changelist_view(self, request, extra_context=None):
+        response = super().changelist_view(request, extra_context=extra_context)
+        if hasattr(response, "context_data") and response.context_data:
+            for fieldset in response.context_data.get("fieldsets", []):
+                fieldset.update(self.parse_fieldset_meta(fieldset["title"]))
+        return response
 
 
 public_admin_site.register([Config], CoreConstanceAdmin)
