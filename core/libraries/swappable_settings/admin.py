@@ -16,7 +16,7 @@ Configuration = get_configuration_model()
 ConfigurationSchema = get_configuration_schema_model()
 
 
-@admin.register(Configuration, site=public_admin_site)
+@admin.register(Configuration, site=private_admin_site)
 class ConfigurationAdmin(admin.ModelAdmin):
     """
     Admin configuration for Database Configurations.
@@ -56,7 +56,7 @@ class ConfigurationAdmin(admin.ModelAdmin):
         return form
 
 
-@admin.register(ConfigurationSchema, site=public_admin_site)
+@admin.register(ConfigurationSchema, site=private_admin_site)
 class ConfigurationSchemaAdmin(admin.ModelAdmin):
     """
     Admin configuration for Configuration Schemas.
@@ -68,5 +68,16 @@ class ConfigurationSchemaAdmin(admin.ModelAdmin):
     readonly_fields = ("id", "created", "modified")
 
 
-public_admin_site.register([Config], ConstanceAdmin)
-private_admin_site.register([Config], ConstanceAdmin)
+class CoreConstanceAdmin(ConstanceAdmin):
+    """
+    Constance admin with full-width changelist layout override.
+    """
+
+    class Media:
+        css = {
+            "all": ("swappable_settings/css/constance_overrides.css",),
+        }
+
+
+public_admin_site.register([Config], CoreConstanceAdmin)
+private_admin_site.register([Config], CoreConstanceAdmin)

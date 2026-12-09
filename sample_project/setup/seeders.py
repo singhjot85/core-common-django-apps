@@ -4,6 +4,8 @@ Consolidated development mock seeders for ``sample_project``.
 
 from __future__ import annotations
 
+from django.conf import settings
+
 from core.apps.crm import (
     get_customer_address_model,
     get_customer_email_model,
@@ -79,6 +81,14 @@ class DevUserSeeder(BaseSeeder):
             "create_superuser",
         ],
     )
+
+
+class DevPublicUserSeeder(DevUserSeeder):
+    """
+    Development mock seeder for Users app in the public schema.
+    """
+
+    tenant_type: str = getattr(settings, "TENANT_TYPE_PUBLIC", "public")
 
 
 class DevCustomerPhoneSeeder(BaseSeeder):

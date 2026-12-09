@@ -72,7 +72,6 @@ class Constance(BaseDescriptor):
 
         elif isinstance(fieldset_val, dict) and "fields" in fieldset_val:
             fields = fieldset_val["fields"]
-            fieldset_val["collapse"] = True
             if isinstance(fields, (list, tuple)) and self.constance_key not in fields:
                 fields_list = list(fields)
                 fields_list.append(self.constance_key)
