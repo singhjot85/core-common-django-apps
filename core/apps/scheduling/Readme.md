@@ -20,7 +20,7 @@ Shared infrastructure for registering and coordinating periodic and asynchronous
 
 | Model | Schema | Role | Swappable Key |
 | :--- | :--- | :--- | :--- |
-| `PeriodicTaskConfig` | `public` | Composition (`OneToOneField`) around `django_celery_beat.PeriodicTask` with `run_for_all_tenants` and `tenants` M2M. | `SCHEDULING_PERIODIC_TASK_CONFIG_MODEL` |
+| `PeriodicTaskConfig` | `public` | Composition (`OneToOneField`) around `django_celery_beat.PeriodicTask` with `run_for_all_tenants`, `run_in_public`, and `tenants` M2M. | `SCHEDULING_PERIODIC_TASK_CONFIG_MODEL` |
 
 ## Settings & Admin
 
@@ -35,5 +35,5 @@ Shared infrastructure for registering and coordinating periodic and asynchronous
 ## Gotchas & Operational Constraints
 
 - **Singleton Beat:** `DatabaseScheduler` has no distributed leader election; run a single Beat process unless explicit schedule sharding/locking is added.
-- **No `DoesNotExist` surprises:** Missing `PeriodicTaskConfig` intentionally means "standard public Beat task"; empty `tenants` with `run_for_all_tenants=False` dispatches nothing.
+- **No `DoesNotExist` surprises:** Missing `PeriodicTaskConfig` intentionally means "standard public Beat task"; `run_in_public=False` (default) excludes `public` so tenant tasks never leak into `public`; empty `tenants` with `run_for_all_tenants=False` and `run_in_public=False` dispatches nothing.
 - **No DB execution logs here:** Scheduling relies on structured application logging (`core.apps.scheduling.*`), not database-backed dispatch logs.

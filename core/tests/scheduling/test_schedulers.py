@@ -119,6 +119,38 @@ class TestPeriodicTaskConfigTargeting:
         )
         assert target_schemas == ["sel_ready"]
 
+    def test_run_in_public_flag_controls_public_schema_inclusion(self):
+        TenantFactory(schema_name="public", is_active=True, status=TenantStatus.READY)
+        TenantFactory(schema_name="tenant_x", is_active=True, status=TenantStatus.READY)
+        schedule = IntervalSchedule.objects.create(
+            every=10, period=IntervalSchedule.SECONDS
+        )
+        task = PeriodicTask.objects.create(
+            name="public-flag-job", task="core.fake.task", interval=schedule
+        )
+
+        # Default run_in_public=False excludes public even when run_for_all_tenants=True
+        config = PeriodicTaskConfig.objects.create(
+            periodic_task=task, run_for_all_tenants=True, run_in_public=False
+        )
+        schemas = set(config.get_target_tenants().values_list("schema_name", flat=True))
+        assert "public" not in schemas
+        assert "tenant_x" in schemas
+
+        # run_in_public=True with run_for_all_tenants=True includes public
+        config.run_in_public = True
+        config.save(update_fields=["run_in_public"])
+        schemas = set(config.get_target_tenants().values_list("schema_name", flat=True))
+        assert {"public", "tenant_x"}.issubset(schemas)
+
+        # run_in_public=True with run_for_all_tenants=False and empty tenants targets only public
+        config.run_for_all_tenants = False
+        config.save(update_fields=["run_for_all_tenants"])
+        schemas = list(
+            config.get_target_tenants().values_list("schema_name", flat=True)
+        )
+        assert schemas == ["public"]
+
     def test_empty_targeting_returns_empty_queryset(self):
         TenantFactory(
             schema_name="ready_not_selected", is_active=True, status=TenantStatus.READY

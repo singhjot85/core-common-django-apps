@@ -40,7 +40,7 @@ class PeriodicTaskConfigInline(admin.StackedInline):
     can_delete = True
     extra = 0
     autocomplete_fields = ("tenants",)
-    fields = ("run_for_all_tenants", "tenants")
+    fields = ("run_for_all_tenants", "run_in_public", "tenants")
 
 
 @admin.register(PeriodicTaskConfig, site=public_admin_site)
@@ -52,11 +52,12 @@ class PeriodicTaskConfigAdmin(admin.ModelAdmin):
     list_display = (
         "periodic_task",
         "run_for_all_tenants",
+        "run_in_public",
         "selected_tenant_count",
         "is_task_enabled",
         "created",
     )
-    list_filter = ("run_for_all_tenants", "periodic_task__enabled")
+    list_filter = ("run_for_all_tenants", "run_in_public", "periodic_task__enabled")
     search_fields = (
         "periodic_task__name",
         "periodic_task__task",
@@ -96,6 +97,7 @@ class PeriodicTaskAdmin(BasePeriodicTaskAdmin):
         "enabled",
         "one_off",
         "tenant_config__run_for_all_tenants",
+        "tenant_config__run_in_public",
         "last_run_at",
     )
     search_fields = ("name", "task", "description")
