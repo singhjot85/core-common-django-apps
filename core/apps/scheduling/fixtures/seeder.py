@@ -56,7 +56,7 @@ class PeriodicTaskConfigSeeder(BaseSeeder):
     method = GetorCreateObject(
         model=PeriodicTaskConfig,
         lookup_fields=["periodic_task"],
-        default_fields=["run_for_all_tenants"],
+        default_fields=["run_for_all_tenants", "run_in_public"],
     )
 
 
