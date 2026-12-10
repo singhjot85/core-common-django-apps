@@ -51,6 +51,9 @@ class Settings(BaseDescriptor):
         if value is None:
             value = self.default
 
+        if value is None:
+            return
+
         if not isinstance(value, str):
             if isinstance(self.data_type, (type, tuple)):
                 from core.exceptions import InvalidTypeError  # noqa: PLC0415

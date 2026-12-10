@@ -27,13 +27,22 @@ class TestUsersViews:
 
     @pytest.mark.django_db
     @patch(
-        "core.apps.users.api.serializers.base.Customer.objects.get_or_create_for_user"
+        "core.apps.crm.adapters.UserCustomerAdapter.get",
+        return_value={},
+    )
+    @patch(
+        "core.apps.crm.adapters.user_creation_adapter.Customer.objects.get_or_create_for_user"
     )
     @patch.object(User.objects, "filter")
     @patch("core.apps.users.api.views.get_jwt_tokens_for_user")
     @patch.object(User.objects, "create_user")
     def test_signup_view_success(
-        self, mock_create_user, mock_jwt, mock_filter, mock_customer
+        self,
+        mock_create_user,
+        mock_jwt,
+        mock_filter,
+        mock_customer,
+        mock_get_customer,
     ):
         mock_filter.return_value.exists.return_value = False
         mock_user = User(
@@ -238,4 +247,6 @@ class TestUsersViews:
         )
         response = view(request)
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["user"]["id"] == str(user.pk)
+        assert "id" not in response.data["user"]
+        assert "customer" in response.data["user"]
+        assert response.data["user"]["username"] == user.username
