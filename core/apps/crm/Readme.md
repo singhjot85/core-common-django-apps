@@ -114,6 +114,5 @@ Document scanning runs as a periodic Celery Beat batch task (`process_unverified
 
 ## Adapters (`core/apps/crm/adapters/`)
 
-- **`BaseUserCustomerAdapter`** (`base.py`): Abstract contract defining `create(user, **kwargs) -> dict` and `get(user) -> dict` for user-to-customer adapters.
-- **`UserCustomerAdapter`** (`user_creation_adapter.py`): Default `CUSTOMER_ADAPTER` used by `core.apps.users`. Creates/fetches `Customer` profiles in tenant schemas and safely no-ops (returning `{}`) in the `public` schema where `crm` is not installed.
+- **`UserCustomerAdapter`** (`user_creation_adapter.py`): Default `CUSTOMER_ADAPTER` used by `core.apps.users`. Creates/fetches `Customer` profiles (via `UserCustomerAdapterSerializer` in `serializers.py`) in tenant schemas and safely no-ops (returning `{}`) in the `public` schema where `crm` is not installed.
 - **`CRMOCRServiceLogAdapter`** (`ocr_log_adapter.py`): Logs OCR extraction events for CRM document verification.

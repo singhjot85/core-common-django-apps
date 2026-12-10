@@ -12,6 +12,7 @@ from core.apps.crm import (
     get_customer_preference_model,
     get_customer_preference_type_model,
 )
+from core.apps.crm.adapters import UserCustomerAdapter
 from core.apps.crm.constants import (
     ContactTypeChoices,
     CustomerStatusChoices,
@@ -286,8 +287,8 @@ class TestCRMModelsDB:
         assert pref.value is True
         assert customer.preferences.filter(preference_type=pref_type).first() == pref
 
-    def test_customer_get_or_create_for_user_creates_customer_and_contacts(self):
-        """Test CustomerQuerySet.get_or_create_for_user provisioning customer, phone and email."""
+    def test_user_customer_adapter_create_creates_customer_and_contacts(self):
+        """Test UserCustomerAdapter.create provisioning customer, phone, and email."""
         user = UserFactory(
             username="johndoe_crm",
             first_name="John",
@@ -296,14 +297,20 @@ class TestCRMModelsDB:
             phone_number="+919876543210",
         )
 
-        customer, created = Customer.objects.get_or_create_for_user(
+        adapter = UserCustomerAdapter()
+        payload = adapter.create(
             user=user,
             email_verified=True,
             phone_verified=True,
         )
 
-        assert created is True
-        assert customer.user == user
+        customer = Customer.objects.get(user=user)
+        assert payload == {
+            "id": str(customer.id),
+            "full_name": "John Doe",
+            "customer_type": CustomerTypeChoices.INDIVIDUAL,
+            "status": CustomerStatusChoices.ONBOARDING,
+        }
         assert customer.first_name == "John"
         assert customer.last_name == "Doe"
         assert customer.customer_type == CustomerTypeChoices.INDIVIDUAL
@@ -324,11 +331,9 @@ class TestCRMModelsDB:
         assert primary_email.is_verified is True
 
         # Subsequent call is idempotent
-        same_customer, created_again = Customer.objects.get_or_create_for_user(
-            user=user
-        )
-        assert created_again is False
-        assert same_customer.id == customer.id
+        same_payload = adapter.create(user=user)
+        assert same_payload["id"] == str(customer.id)
+        assert Customer.objects.filter(user=user).count() == 1
         assert customer.phones.count() == 1
         assert customer.emails.count() == 1
 

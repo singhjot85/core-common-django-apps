@@ -31,7 +31,8 @@ class TestUsersViews:
         return_value={},
     )
     @patch(
-        "core.apps.crm.adapters.user_creation_adapter.Customer.objects.get_or_create_for_user"
+        "core.apps.crm.adapters.UserCustomerAdapter.create",
+        return_value={},
     )
     @patch.object(User.objects, "filter")
     @patch("core.apps.users.api.views.get_jwt_tokens_for_user")
@@ -51,7 +52,6 @@ class TestUsersViews:
             email="john@example.com",
         )
         mock_create_user.return_value = mock_user
-        mock_customer.return_value = (None, True)
         mock_jwt.return_value = {"access": "access-xyz", "refresh": "refresh-xyz"}
 
         view = PasswordAuthViewSet.as_view({"post": "signup"})
