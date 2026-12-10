@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 from core.apps.crm import app_settings, get_customer_identification_model
@@ -107,6 +108,7 @@ def process_identification_record(identification) -> bool:
 @shared_task(
     bind=True,
     name="core.apps.crm.tasks.process_unverified_identifications",
+    queue=settings.CELERY_QUEUE_SCHEDULED,
 )
 def process_unverified_identifications(self, batch_size: int = 50) -> dict[str, int]:
     """

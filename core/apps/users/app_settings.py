@@ -8,6 +8,7 @@ from core.libraries.swappable_settings import (
 )
 
 if typing.TYPE_CHECKING:
+    from core.apps.crm.adapters import UserCustomerAdapter
     from core.apps.users.api.serializers import (
         PasswordSignupSerializer,
         UserDetailsSerializer,
@@ -22,10 +23,10 @@ class UsersSettings(BaseSettings):
 
     SETTINGS_KEY = "CORE_USERS_SETTINGS"
 
-    AUTO_CREATE_CUSTOMER = Settings(
-        default=True,
-        data_type=bool,
-        help_text="Auto Create a Customer along with user signup.",
+    CUSTOMER_ADAPTER: type["UserCustomerAdapter"] | None = Settings(
+        default="core.apps.crm.adapters.UserCustomerAdapter",
+        data_type=SettingsType.IMPORT.value,
+        help_text="Adapter class used to create and retrieve CRM customer records for users.",
     )
 
     # Serializer Bindings

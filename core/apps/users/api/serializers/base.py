@@ -16,7 +16,6 @@ from phonenumber_field.phonenumber import to_python
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 
-from core.apps.crm import get_customer_model
 from core.apps.users import app_settings, get_user_model
 from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
@@ -29,7 +28,6 @@ from core.apps.users.utils import (
 from core.services import get_otp_service
 from core.utils.tasks import queue_task
 
-Customer = get_customer_model()
 User = get_user_model()
 LOGGER = logging.getLogger(__name__)
 
@@ -43,19 +41,18 @@ class UserDetailsSerializer(serializers.ModelSerializer):
     or security tokens.
 
     Read-only fields:
-    - ``id``, ``customer_id``, ``full_name``, ``is_phone_verified``,
+    - ``customer``, ``full_name``, ``is_phone_verified``,
       ``is_email_verified``, ``has_password``, ``created``, ``modified``.
     """
 
     full_name = serializers.CharField(read_only=True)
     has_password = serializers.BooleanField(read_only=True)
-    customer_id = serializers.SerializerMethodField(read_only=True)
+    customer = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = User
         fields = [
-            "id",
-            "customer_id",
+            "customer",
             "username",
             "email",
             "phone_number",
@@ -69,7 +66,6 @@ class UserDetailsSerializer(serializers.ModelSerializer):
             "modified",
         ]
         read_only_fields = [
-            "id",
             "full_name",
             "is_phone_verified",
             "is_email_verified",
@@ -78,22 +74,17 @@ class UserDetailsSerializer(serializers.ModelSerializer):
             "modified",
         ]
 
-    def get_customer_id(self, instance) -> typing.Optional[str]:
+    def get_customer(self, instance) -> dict[str, typing.Any]:
         """
-        Retrieve the primary CRM Customer ID associated with this user.
+        Retrieve serialized CRM Customer details via ``app_settings.CUSTOMER_ADAPTER``.
 
-        Queries the reverse ``customer_set`` relation on the user instance
-        and returns the string representation of the linked Customer primary key.
-
-        Args:
-            instance (User): The user model instance being serialized.
-
-        Returns:
-            str or None: Primary key of the associated customer as a string,
-            or None if no linked customer exists.
+        Returns ``{}`` when no adapter is configured or when running in the
+        ``public`` schema where CRM tables are not installed.
         """
-        customer = instance.customer_set.first()
-        return str(customer.pk) if customer else None
+        if app_settings.CUSTOMER_ADAPTER:
+            adapter = app_settings.CUSTOMER_ADAPTER()
+            return adapter.get(instance)
+        return {}
 
 
 class BaseSignupSerializer(serializers.Serializer):
@@ -209,17 +200,9 @@ class BaseSignupSerializer(serializers.Serializer):
 
         user = User.objects.create_user(**validated_data)
 
-        if app_settings.AUTO_CREATE_CUSTOMER:
-            customer, created = Customer.objects.get_or_create_for_user(
-                user=user, **customer_create_kwargs
-            )
-
-            LOGGER.info(
-                "Customer: %s, created for user: %s (newly_created=%s)",
-                customer,
-                user,
-                created,
-            )
+        if app_settings.CUSTOMER_ADAPTER:
+            adapter = app_settings.CUSTOMER_ADAPTER()
+            adapter.create(user=user, **customer_create_kwargs)
 
         return user
 

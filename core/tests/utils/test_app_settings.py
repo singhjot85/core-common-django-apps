@@ -5,6 +5,7 @@ Unit tests for ``core.utils.app_settings`` descriptor resolution and types.
 import pytest
 from django.test import override_settings
 
+from core.exceptions import InvalidTypeError
 from core.libraries.swappable_settings import (
     AppSettingException,
     BaseSettings,
@@ -87,6 +88,44 @@ class TestAppSettingsTypes:
                 default="not_a_dotted_path",
                 data_type=SettingsType.SINGLETON_IMPORT.value,
             )
+
+    def test_none_only_allowed_for_import_settings(self):
+        """
+        None is permitted for IMPORT variants and rejected for concrete or MODEL_IMPORT types.
+        """
+        opt_import = Settings(default=None, data_type=SettingsType.IMPORT.value)
+        assert opt_import.default is None
+
+        with pytest.raises(InvalidTypeError):
+            Settings(default=None, data_type=bool)
+
+        with pytest.raises(InvalidTypeError):
+            Settings(default=None, data_type=SettingsType.MODEL_IMPORT.value)
+
+    def test_model_import_validation(self):
+        """
+        MODEL_IMPORT validates registered model labels and rejects invalid ones.
+        """
+        valid = Settings(
+            default="users.User", data_type=SettingsType.MODEL_IMPORT.value
+        )
+        assert valid.default == "users.User"
+
+        with pytest.raises(AppSettingException):
+            Settings(
+                default="nonexistent.MissingModel",
+                data_type=SettingsType.MODEL_IMPORT.value,
+            )
+
+        with pytest.raises(InvalidTypeError):
+            valid.validate(object())
+
+    def test_import_rejects_primitive_non_string_values(self):
+        """
+        IMPORT settings reject non-string primitive values like integers.
+        """
+        with pytest.raises(InvalidTypeError):
+            Settings(default=123, data_type=SettingsType.IMPORT.value)
 
 
 class TestCoreServicesBaseExports:

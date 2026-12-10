@@ -59,7 +59,8 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 ### Declared Descriptors
 
 - **`SIGNUP_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for new user registration (default: `"core.apps.users.api.serializers.PasswordSignupSerializer"`).
-- **`USER_DETAILS_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for user profile retrieval and updates (default: `"core.apps.users.api.serializers.UserDetailsSerializer"`).
+- **`USER_DETAILS_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for user profile retrieval and updates (default: `"core.apps.users.api.serializers.UserDetailsSerializer"`, which omits `id` and exposes `customer` via `CUSTOMER_ADAPTER`).
+- **`CUSTOMER_ADAPTER`** (`SettingsType.IMPORT`): Adapter class bridging user signup and profile serialization with CRM `Customer` records (default: `"core.apps.crm.adapters.UserCustomerAdapter"`). Set to `None` to disable CRM customer coupling; `UserCustomerAdapter` automatically no-ops and returns `{}` in the `public` schema.
 - **`SMS_BACKEND`** (`SettingsType.IMPORT`): Adapter class responsible for SMS dispatch (default: `"core.services.sms.backends.console.ConsoleSMSBackend"`).
 - **`USERNAME_GENERATOR`** (`SettingsType.IMPORT`): Strategy callable for generating unique usernames when omitted during signup (default: `"core.utils.generators.username.generate_unique_username"` backed by `core.utils.generators.UsernameGenerator`).
 - **`SYSTEM_USER_USERNAME`** (`str`, default: `"system"`): Username used for the internal audit system user provisioned via `post_migrate`.

@@ -111,3 +111,8 @@ Document scanning runs as a periodic Celery Beat batch task (`process_unverified
 - Target records: `CustomerIdentification` with `status__in=["pending", "un-verified"]` and non-empty `document`.
 - On success: sets `status="verified"`, `is_verified=True`, `verified_on=today`, and saves extracted fields to `details`.
 - On failure: sets `status="verification-failed"`, `is_verified=False`, and records error code in `details`.
+
+## Adapters (`core/apps/crm/adapters/`)
+
+- **`UserCustomerAdapter`** (`user_creation_adapter.py`): Default `CUSTOMER_ADAPTER` used by `core.apps.users`. Creates/fetches `Customer` profiles (via `UserCustomerAdapterSerializer` in `serializers.py`) in tenant schemas and safely no-ops (returning `{}`) in the `public` schema where `crm` is not installed.
+- **`CRMOCRServiceLogAdapter`** (`ocr_log_adapter.py`): Logs OCR extraction events for CRM document verification.

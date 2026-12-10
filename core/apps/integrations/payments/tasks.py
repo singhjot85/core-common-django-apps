@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from celery import shared_task
+from django.conf import settings
 
 from core.apps.integrations.payments import get_payment_log_model
 
@@ -14,7 +15,9 @@ LOGGER = logging.getLogger(__name__)
 
 
 @shared_task(
-    bind=True, name="core.apps.integrations.payments.tasks.log_payment_dispatch"
+    bind=True,
+    name="core.apps.integrations.payments.tasks.log_payment_dispatch",
+    queue=settings.CELERY_QUEUE_LIGHT,
 )
 def log_payment_dispatch(
     self,

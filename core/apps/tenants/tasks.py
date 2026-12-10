@@ -3,6 +3,7 @@ import logging
 import typing
 
 from celery import shared_task
+from django.conf import settings
 from django_tenants.utils import get_tenant_model
 
 from core.apps.tenants.constants import TenantStatus
@@ -13,7 +14,12 @@ if typing.TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+@shared_task(
+    bind=True,
+    max_retries=3,
+    default_retry_delay=60,
+    queue=settings.CELERY_QUEUE_HEAVY,
+)
 def provision_tenant_schema(self, tenant_id: str):
     """
     Provision a tenant schema for creation, the scehma is not created on main thread its offloaded to an task queue

@@ -354,9 +354,9 @@ class TestSignupCustomerAutoCreation:
         assert primary_email.is_primary is True
         assert primary_email.is_verified is False
 
-    @override_settings(CORE_USERS_SETTINGS={"AUTO_CREATE_CUSTOMER": False})
-    def test_signup_respects_auto_create_customer_flag_disabled(self):
-        """When AUTO_CREATE_CUSTOMER is False, no customer profile is created."""
+    @override_settings(CORE_USERS_SETTINGS={"CUSTOMER_ADAPTER": None})
+    def test_signup_respects_customer_adapter_disabled(self):
+        """When CUSTOMER_ADAPTER is None, no customer profile is created."""
         data = {
             "first_name": "Dorothy",
             "last_name": "Hodgkin",
@@ -434,7 +434,8 @@ class TestUserDetailsSerializer:
 
     def test_serialization_with_associated_customer(self):
         """
-        UserDetailsSerializer returns customer_id when customer is linked.
+        UserDetailsSerializer returns serialized customer dict when customer is linked
+        and does not expose user id.
         """
         user = User.objects.create_user(
             username="test_customer_user",
@@ -449,15 +450,16 @@ class TestUserDetailsSerializer:
         serializer = UserDetailsSerializer(user)
         data = serializer.data
 
-        assert data["id"] == str(user.id)
-        assert data["customer_id"] == str(customer.pk)
+        assert "id" not in data
+        assert data["customer"]["id"] == str(customer.pk)
+        assert data["customer"]["full_name"] == customer.full_name
         assert data["username"] == "test_customer_user"
         assert data["email"] == "custuser@example.com"
         assert data["full_name"] == "Jane Doe"
 
     def test_serialization_without_associated_customer(self):
         """
-        UserDetailsSerializer returns customer_id as None when no customer is linked.
+        UserDetailsSerializer returns customer as empty dict when no customer is linked.
         """
         user = User.objects.create_user(
             username="no_customer_user",
@@ -469,13 +471,13 @@ class TestUserDetailsSerializer:
         serializer = UserDetailsSerializer(user)
         data = serializer.data
 
-        assert data["id"] == str(user.id)
-        assert data["customer_id"] is None
+        assert "id" not in data
+        assert data["customer"] == {}
         assert data["username"] == "no_customer_user"
 
-    def test_customer_id_is_read_only(self):
+    def test_customer_is_read_only(self):
         """
-        UserDetailsSerializer does not allow updating customer_id directly.
+        UserDetailsSerializer does not allow updating customer directly.
         """
         user = User.objects.create_user(
             username="readonly_test_user",
@@ -483,7 +485,7 @@ class TestUserDetailsSerializer:
         )
         serializer = UserDetailsSerializer(
             instance=user,
-            data={"customer_id": "99999", "first_name": "UpdatedName"},
+            data={"customer": {"id": "99999"}, "first_name": "UpdatedName"},
             partial=True,
         )
         assert serializer.is_valid(), serializer.errors
@@ -492,4 +494,29 @@ class TestUserDetailsSerializer:
 
         assert user.first_name == "UpdatedName"
         assert not Customer.objects.filter(user=user).exists()
-        assert serializer.data["customer_id"] is None
+        assert serializer.data["customer"] == {}
+
+    def test_public_schema_signup_and_user_details_skip_crm_queries(self):
+        """
+        In the public schema (where crm tables do not exist), UserCustomerAdapter
+        safely no-ops for both signup and UserDetailsSerializer.
+        """
+        from django_tenants.utils import schema_context  # noqa: PLC0415
+
+        with schema_context("public"):
+            data = {
+                "first_name": "Public",
+                "last_name": "Admin",
+                "username": "pub_admin_test",
+                "email": "pubadmin@example.com",
+                "phone_number": "+12025550199",
+                "password": "StrongPassword123!",  # pragma: allowlist secret
+            }
+            serializer = PasswordSignupSerializer(data=data)
+            assert serializer.is_valid(), serializer.errors
+            user = serializer.save()
+
+            details = UserDetailsSerializer(user).data
+            assert "id" not in details
+            assert details["customer"] == {}
+            assert details["username"] == "pub_admin_test"
