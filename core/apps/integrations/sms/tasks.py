@@ -6,13 +6,18 @@ import logging
 from typing import Any, Dict, Optional
 
 from celery import shared_task
+from django.conf import settings
 
 from core.apps.integrations.sms import get_sms_log_model
 
 LOGGER = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, name="core.apps.integrations.sms.tasks.log_sms_dispatch")
+@shared_task(
+    bind=True,
+    name="core.apps.integrations.sms.tasks.log_sms_dispatch",
+    queue=settings.CELERY_QUEUE_LIGHT,
+)
 def log_sms_dispatch(
     self,
     recipient: str,

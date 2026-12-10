@@ -1,6 +1,7 @@
 import os
 
 from django.core.exceptions import ImproperlyConfigured
+from kombu import Queue
 
 # -----------------------------
 #   Celery Broker Settings
@@ -18,7 +19,18 @@ def get_broker_url():
     return f"{BROKER_PROTOCOL}://{BROKER_HOST}:{BROKER_PORT}/{BROKER_DATABASE}"
 
 
-DEFAULT_TASK_QUEUE_NAME = os.getenv("CELERY_DEFAULT_TASK_QUEUE", "celery_default_queue")
+CELERY_QUEUE_DEFAULT = os.getenv("CELERY_DEFAULT_TASK_QUEUE", "default")
+CELERY_QUEUE_SCHEDULED = os.getenv("CELERY_SCHEDULED_TASK_QUEUE", "scheduled")
+CELERY_QUEUE_LIGHT = os.getenv("CELERY_LIGHT_TASK_QUEUE", "light")
+CELERY_QUEUE_HEAVY = os.getenv("CELERY_HEAVY_TASK_QUEUE", "heavy")
+
+DEFAULT_TASK_QUEUE_NAME = CELERY_QUEUE_DEFAULT
+CELERY_TASK_QUEUES_CONFIG = (
+    Queue(CELERY_QUEUE_DEFAULT),
+    Queue(CELERY_QUEUE_SCHEDULED),
+    Queue(CELERY_QUEUE_LIGHT),
+    Queue(CELERY_QUEUE_HEAVY),
+)
 RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "django-db")
 TASK_TIME_LIMIT = os.getenv("CELERY_TASK_TIME_LIMIT", 9 * 60)
 TASK_SOFT_TIME_LIMIT = os.getenv("CELERY_TASK_SOFT_TIME_LIMIT", 8 * 60)

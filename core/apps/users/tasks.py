@@ -17,7 +17,11 @@ LOGGER = logging.getLogger(__name__)
 OTPLog = get_otp_log_model()
 
 
-@shared_task(bind=True, name="core.apps.users.tasks.send_otp_task")
+@shared_task(
+    bind=True,
+    name="core.apps.users.tasks.send_otp_task",
+    queue=settings.CELERY_QUEUE_HEAVY,
+)
 def send_otp_task(
     self,
     identifier: str,
@@ -59,7 +63,11 @@ def send_otp_task(
     return f"OTP sent successfully to {identifier} via {channel} ({purpose})"
 
 
-@shared_task(bind=True, name="core.apps.users.tasks.create_otp_log_task")
+@shared_task(
+    bind=True,
+    name="core.apps.users.tasks.create_otp_log_task",
+    queue=settings.CELERY_QUEUE_LIGHT,
+)
 def create_otp_log_task(
     self,
     identifier: str = None,
@@ -99,7 +107,11 @@ def create_otp_log_task(
     return f"OTP log created successfully for {target} via {channel} ({purpose})"
 
 
-@shared_task(bind=True, name="core.apps.users.tasks.send_account_unlock_email_task")
+@shared_task(
+    bind=True,
+    name="core.apps.users.tasks.send_account_unlock_email_task",
+    queue=settings.CELERY_QUEUE_HEAVY,
+)
 def send_account_unlock_email_task(
     self,
     user_id: str,
