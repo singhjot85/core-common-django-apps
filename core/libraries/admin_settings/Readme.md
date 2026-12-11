@@ -26,3 +26,14 @@ class OrderAdmin(CoreAdminBase):
 Enable `read_only` for the model's content type on the relevant site. A missing or disabled setting uses the admin's normal permissions. When enabled, staff with view access can browse the changelist, object details and inlines. Forms, list edits, direct add/change/delete requests, and Django's built-in bulk delete are blocked. Custom actions remain available under their declared permissions and may write as part of the action. Custom admin views should use the permission hooks before writing.
 
 Use `core.libraries.admin_settings.mixins.ReadOnlyMixin` first in the inheritance list when composing it with a different Django admin base. Import site instances from `core.libraries.admin_settings.sites`. Legacy `core.utils.admin` imports forward to the moved helpers. `ReadOnlyAdmin` lives under `core.libraries.admin_settings.deprecated` for compatibility.
+
+## Customize admin site context
+
+Both core sites send `core.libraries.admin_settings.signals.admin_context_ready` after building Django's `each_context()`. The sender is the site class. The signal also provides `site`, `request`, and the current `context` dictionary.
+
+Connect a receiver from the host app's `AppConfig.ready()`. Return a mapping to override context values, or return `None` to leave them as they are. The site merges returned values after all receivers run, so they take precedence over the [tenant defaults](../../apps/tenants/Readme.md#admin-site-context). If several receivers return the same key, the last returned value wins.
+
+```python
+def admin_context_overrides(sender, *, site, request, context, **kwargs):
+    return {"site_header": "Operations console"}
+```
