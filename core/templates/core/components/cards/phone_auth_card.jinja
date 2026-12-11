@@ -1,0 +1,48 @@
+{% from "core/components/micros/text_input.jinja" import text_input %}
+{% from "core/components/micros/otp_input.jinja" import otp_input %}
+{% from "core/components/micros/button.jinja" import button %}
+{% macro phone_auth_card(
+    labels,
+    otp_send_action,
+    otp_verify_action,
+    otp_signup_action="",
+    csrf_input=""
+    ) %}
+    <form class="auth-card-form is-hidden"
+          data-auth-card="phone-otp"
+          data-otp-send-action="{{ otp_send_action }}"
+          data-otp-verify-action="{{ otp_verify_action }}"
+          data-otp-signup-action="{{ otp_signup_action or otp_verify_action }}"
+          data-otp-sent-message="Verification code sent to your phone."
+          data-signin-heading="{{ labels.sign_in }} with {{ labels.phone }}"
+          data-signin-subtitle="Enter your phone number and 6-digit verification code."
+          data-signup-heading="{{ labels.create_account }}"
+          data-signup-subtitle="Register with your phone number and 6-digit verification code.">
+        {{ csrf_input|safe }}
+        {% call text_input(
+            id="phone-otp-contact",
+            name="phone_number",
+            label=labels.phone_number,
+            type="tel",
+            placeholder="+1 555-019-2834",
+            autocomplete="tel",
+            inputmode="tel",
+            required=true,
+            input_attrs='data-otp-contact'
+            ) %}
+            {{ button(label=labels.send_code,
+                        type="button",
+                        variant="secondary",
+                        attrs='data-otp-send') }}
+        {% endcall %}
+        {{ otp_input(id_prefix="phone-otp-digit",
+                name="otp",
+                label=labels.phone_otp_code,
+                resend_label=labels.resend_code) }}
+        {% call button(type="submit", variant="primary", full_width=true, icon="arrow_forward") %}
+            <span data-submit-text
+                  data-signin-label="{{ labels.verify_and_sign_in }}"
+                  data-signup-label="{{ labels.create_account }}">{{ labels.verify_and_sign_in }}</span>
+        {% endcall %}
+    </form>
+{% endmacro %}

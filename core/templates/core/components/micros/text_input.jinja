@@ -1,0 +1,41 @@
+{# Micro component: Text / Email / Password / Tel input #}
+{% macro text_input(
+    id,
+    name,
+    label,
+    type="text",
+    placeholder="",
+    autocomplete="",
+    inputmode="",
+    required=false,
+    header_link_label="",
+    header_link_href="",
+    header_link_attrs="",
+    wrapper_attrs="",
+    input_attrs=""
+    ) %}
+    <div class="ui-field" {{ wrapper_attrs|safe }}>
+        <div class="ui-field-header">
+            <label class="ui-label" for="{{ id }}">{{ label }}</label>
+            {% if header_link_label and header_link_href %}
+                <a class="ui-field-header-link"
+                   href="{{ header_link_href }}"
+                   {{ header_link_attrs|safe }}>
+                    {{ header_link_label }}
+                </a>
+            {% endif %}
+        </div>
+        <div class="ui-input-group">
+            <input id="{{ id }}"
+                   name="{{ name }}"
+                   type="{{ type }}"
+                   class="ui-input"
+                   placeholder="{{ placeholder }}"
+                   {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+                   {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+                   {% if required %}required{% endif %}
+                   {{ input_attrs|safe }}>
+            {% if caller is defined %}{{ caller() }}{% endif %}
+        </div>
+    </div>
+{% endmacro %}

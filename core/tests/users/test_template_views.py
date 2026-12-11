@@ -121,6 +121,17 @@ class TestAuthTemplateViews:
         assert response_inapp.status_code == 302
         assert response_inapp.url == "http://testserver/dashboard/"
 
+    def test_login_view_authenticated_user_does_not_self_redirect_loop(self):
+        """Authenticated user at / when LOGIN_REDIRECT_URL=/ must not 302-loop onto itself."""
+        factory = RequestFactory()
+        request = factory.get("/")
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        request.user = mock_user
+
+        response = LoginView.as_view()(request)
+        assert response.status_code == 200
+
     def test_login_view_otp_only_mode(self):
         """When password login is disabled, auth_mode is otp_only and initial_method is otp."""
         factory = RequestFactory()

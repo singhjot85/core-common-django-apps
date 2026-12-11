@@ -1,0 +1,33 @@
+{# Micro component: 6-digit OTP input grid with resend countdown #}
+{% macro otp_input(
+    id_prefix,
+    name="otp",
+    label="Verification Code",
+    length=6,
+    resend_label="Resend code",
+    countdown_prefix="Resend code in"
+    ) %}
+    <div class="ui-field" data-otp-widget>
+        <div class="ui-field-header">
+            <label class="ui-label" for="{{ id_prefix }}-0">{{ label }}</label>
+            <button type="button"
+                    class="ui-resend-btn"
+                    data-otp-resend
+                    data-resend-label="{{ resend_label }}"
+                    data-countdown-prefix="{{ countdown_prefix }}">{{ resend_label }}</button>
+        </div>
+        <input type="hidden" name="{{ name }}" value="" data-otp-value>
+        <div class="ui-otp-grid">
+            {% for idx in range(length) %}
+                <input id="{{ id_prefix }}-{{ idx }}"
+                       type="text"
+                       inputmode="numeric"
+                       maxlength="1"
+                       autocomplete="{% if idx == 0 %}one-time-code{% else %}off{% endif %}"
+                       aria-label="Digit {{ idx + 1 }}"
+                       class="ui-otp-box"
+                       data-otp-box>
+            {% endfor %}
+        </div>
+    </div>
+{% endmacro %}

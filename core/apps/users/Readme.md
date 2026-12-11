@@ -161,14 +161,15 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 
 ## 7. UI Template Architecture & Session Shell
 
-The users app provides modular templates under `core/templates/core/views/`:
+The users app renders the modular authentication gateway under `core/templates/core/`:
 
-| Template / View | Role & Responsibility |
+| Template / Component | Role & Responsibility |
 | :--- | :--- |
-| **`core/views/authenticated_view.jinja`** | Base layout shell for all authenticated views. Manages JWT cookies (`access_token`, `refresh_token`), watches token expiry, blocks the page with a modal overlay on session timeout, and routes back to login. |
-| **`core/views/core_login_template.jinja`** | Gateway login page hosting a top-level switcher between **Password** and **OTP** methods, housing toast messages and security badges. |
-| **`core/views/auth/username_login.jinja`** | Username & password login form + signup tab, live remaining attempt warnings, and social SSO buttons. |
-| **`core/views/auth/otp_login.jinja`** | Phone/email OTP dispatch (with readonly freeze), 6-digit box auto-advance with clipboard suggestion, and verified phone signup. |
+| **`core/views/auth_view.jinja`** | Split-screen authentication view importing method cards, external CSS (`variables.css`, `style.css`), and `auth_view.js`, with optional backend-configured hero image (`AUTH_HERO_IMAGE_URL`) and copyright (`COPYRIGHT_TEXT`). |
+| **`core/components/cards/password_auth_card.jinja`** | Username/email + password login & signup card composed from `micros/`. |
+| **`core/components/cards/email_auth_card.jinja`** | Email OTP verification & signup card composed from `micros/`. |
+| **`core/components/cards/phone_auth_card.jinja`** | Phone OTP verification & signup card composed from `micros/`. |
+| **`core/components/micros/`** | Reusable `text_input`, `otp_input`, `button`, and `checkbox` macros. |
 
 ### Security & Token Dynamics
 

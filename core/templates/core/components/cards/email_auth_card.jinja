@@ -1,0 +1,48 @@
+{% from "core/components/micros/text_input.jinja" import text_input %}
+{% from "core/components/micros/otp_input.jinja" import otp_input %}
+{% from "core/components/micros/button.jinja" import button %}
+{% macro email_auth_card(
+    labels,
+    otp_send_action,
+    otp_verify_action,
+    otp_signup_action="",
+    csrf_input=""
+    ) %}
+    <form class="auth-card-form is-hidden"
+          data-auth-card="email-otp"
+          data-otp-send-action="{{ otp_send_action }}"
+          data-otp-verify-action="{{ otp_verify_action }}"
+          data-otp-signup-action="{{ otp_signup_action or otp_verify_action }}"
+          data-otp-sent-message="Verification code sent to your email."
+          data-signin-heading="{{ labels.sign_in }} with {{ labels.email }}"
+          data-signin-subtitle="Enter your email address and 6-digit verification code."
+          data-signup-heading="{{ labels.create_account }}"
+          data-signup-subtitle="Register with your email address and 6-digit verification code.">
+        {{ csrf_input|safe }}
+        {% call text_input(
+            id="email-otp-contact",
+            name="email",
+            label=labels.email,
+            type="email",
+            placeholder="name@company.com",
+            autocomplete="email",
+            inputmode="email",
+            required=true,
+            input_attrs='data-otp-contact'
+            ) %}
+            {{ button(label=labels.send_code,
+                        type="button",
+                        variant="secondary",
+                        attrs='data-otp-send') }}
+        {% endcall %}
+        {{ otp_input(id_prefix="email-otp-digit",
+                name="otp",
+                label=labels.otp_code,
+                resend_label=labels.resend_code) }}
+        {% call button(type="submit", variant="primary", full_width=true, icon="arrow_forward") %}
+            <span data-submit-text
+                  data-signin-label="{{ labels.verify_and_sign_in }}"
+                  data-signup-label="{{ labels.create_account }}">{{ labels.verify_and_sign_in }}</span>
+        {% endcall %}
+    </form>
+{% endmacro %}

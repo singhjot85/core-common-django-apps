@@ -36,68 +36,35 @@ core/
 ├── static/
 │   └── core/
 │       ├── css/
-│       │   ├── variables.css      # All CSS variables (theme, colors, spacing, typography)
-│       │   ├── base.css           # Base reset, typography, responsive utilities
-│       │   └── components.css     # Component-specific CSS rules
+│       │   ├── variables.css      # CSS design tokens (palette, typography, spacing, shadows)
+│       │   └── style.css          # Auth gateway, micro-component, and card styles
 │       └── js/
-│           ├── core.js            # Base utilities (CSRF token, toast messages, modal helpers)
-│           └── service.js         # Core data & API service layer for DRF endpoints
+│           └── views/
+│               └── auth_view.js   # Auth gateway controller (tabs, OTP input, API submission)
 ├── templates/
 │   ├── Readme.md                  # This specification and developer guide
 │   └── core/
-│       ├── base.jinja             # Master HTML page shell
-│       ├── layout/
-│       │   ├── navbar.jinja       # Global top navigation bar
-│       │   ├── sidebar.jinja      # App switcher / modular sidebar navigation
-│       │   └── footer.jinja       # Global page footer
-│       └── components/
-│           ├── common/
-│           │   ├── icons.jinja    # Google Material Symbols icon macro
-│           │   ├── buttons.jinja  # Button, button group, icon button macros
-│           │   ├── cards.jinja    # Container cards, stat/metric cards, gauge & service cards, banners, telemetry strips
-│           │   ├── tables.jinja   # Data table, row actions, pagination
-│           │   ├── badges.jinja   # Status pill, tag badges
-│           │   └── forms.jinja    # Input, select, textarea, checkbox, form group
-│           └── feedback/
-│               ├── alerts.jinja   # Flash banners and dismissible messages
-│               └── modals.jinja   # Modal dialog macro with header, body, footer slots
-│       ├── forms/                 # Reusable form builder and specialized field macros
-│       │   ├── base_form.jinja    # Form container (CSRF, header, errors, submit button)
-│       │   ├── dynamic_form.jinja # Schema-driven dynamic form builder
-│       │   ├── form_field_text.jinja
-│       │   ├── form_field_email.jinja
-│       │   ├── form_field_password.jinja
-│       │   ├── form_field_otp.jinja
-│       │   ├── form_field_checkbox.jinja
-│       │   ├── form_field_select.jinja
-│       │   └── form_field_hidden.jinja
-│       └── views/                 # Ready-to-use core views
-│           └── authenticated_view.jinja # End-to-end multi-flow auth view (Login, Signup, OTP, SSO)
-├── utils/
-│   └── jinja2/
-│       ├── backend.py             # Custom Jinja2Backend with app_dirname='templates'
-│       ├── environment.py         # Jinja2 environment factory
-│       ├── filters/               # Modular filters (dates.py, currency.py)
-│       └── globals/               # Modular globals (urls.py)
-│   └── views/
-│       ├── template.py            # CoreTemplateContextMixin, CoreTemplateView, SetLanguageView
-│       └── labels.py              # Centralized i18n translations & language-aware LabelDict proxy
-└── apps/
-    ├── crm/
-    │   └── templates/
-    │       └── crm/
-    │           ├── crm.jinja                    # Full-page CRM management view
-    │           └── components/
-    │               ├── customer_table.jinja     # Customer list table component
-    │               ├── customer_card.jinja      # Customer profile card
-    │               └── customer_phone.jinja     # Customer phone management
-    └── tenants/
-        └── templates/
-            └── tenants/
-                ├── tenants.jinja                # Full-page Organization management
-                └── components/
-                    ├── tenant_card.jinja        # Organization profile card
-                    └── member_table.jinja       # Organization members list
+│       ├── components/
+│       │   ├── micros/
+│       │   │   ├── button.jinja
+│       │   │   ├── checkbox.jinja
+│       │   │   ├── otp_input.jinja
+│       │   │   └── text_input.jinja
+│       │   └── cards/
+│       │       ├── email_auth_card.jinja
+│       │       ├── password_auth_card.jinja
+│       │       └── phone_auth_card.jinja
+│       └── views/
+│           └── auth_view.jinja    # Split-screen authentication view
+└── utils/
+    ├── jinja2/
+    │   ├── backend.py             # Custom Jinja2Backend with app_dirname='templates'
+    │   ├── environment.py         # Jinja2 environment factory
+    │   ├── filters/               # Modular filters (dates.py, currency.py)
+    │   └── globals/               # Modular globals (urls.py)
+    └── views/
+        ├── template.py            # CoreTemplateContextMixin, CoreTemplateView, SetLanguageView
+        └── labels.py              # Centralized i18n translations & language-aware LabelDict proxy
 ```
 
 ---

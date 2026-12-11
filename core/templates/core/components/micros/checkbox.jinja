@@ -1,0 +1,18 @@
+{# Micro component: Checkbox #}
+{% macro checkbox(id, name, label="", checked=false, attrs="") %}
+    <div class="ui-checkbox-row">
+        <input id="{{ id }}"
+               name="{{ name }}"
+               type="checkbox"
+               class="ui-checkbox"
+               {% if checked %}checked{% endif %}
+               {{ attrs|safe }}>
+        <label class="ui-checkbox-label" for="{{ id }}">
+            {% if caller is defined %}
+                {{ caller() }}
+            {% else %}
+                {{ label }}
+            {% endif %}
+        </label>
+    </div>
+{% endmacro %}
