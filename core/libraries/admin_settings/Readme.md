@@ -27,6 +27,12 @@ Enable `read_only` for the model's content type on the relevant site. A missing 
 
 Use `core.libraries.admin_settings.mixins.ReadOnlyMixin` first in the inheritance list when composing it with a different Django admin base. Import site instances from `core.libraries.admin_settings.sites`. Legacy `core.utils.admin` imports forward to the moved helpers. `ReadOnlyAdmin` lives under `core.libraries.admin_settings.deprecated` for compatibility.
 
+## Dashboard
+
+Both sites use `admin_settings/index.html` for shortcuts, a permission-filtered model directory, and the signed-in user's recent activity. The model directory sits in the dashboard's left column, uses Django's native Add and Change links, and can be filtered by model name. Other admin pages retain Django's standard navigation.
+
+An admin can opt into the shortcut row with `dashboard_shortcut_order`. The link and model name come from the active site's available models. Hosts can also provide `dashboard_title` and authorized `AdminShortcut(admin_url, name, order)` entries through admin context. The dashboard sorts all shortcuts by order. Set `CoreAdminSite.index_template` on a subclass to use a different template.
+
 ## Customize admin site context
 
 Both core sites send `core.libraries.admin_settings.signals.admin_context_ready` after building Django's `each_context()`. The sender is the site class. The signal also provides `site`, `request`, and the current `context` dictionary.

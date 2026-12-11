@@ -80,6 +80,7 @@ class CustomerPreferenceInline(admin.TabularInline):
 class CustomerAdmin(admin.ModelAdmin):
     """Admin configuration for Customer profiles."""
 
+    dashboard_shortcut_order = 10
     list_display = (
         "id",
         "full_name",
@@ -180,6 +181,7 @@ class CustomerAddressAdmin(admin.ModelAdmin):
 class CustomerIdentificationAdmin(admin.ModelAdmin):
     """Admin configuration for CustomerIdentification records."""
 
+    dashboard_shortcut_order = 20
     list_display = (
         "type",
         "status",

@@ -82,6 +82,7 @@ class PeriodicTaskAdmin(BasePeriodicTaskAdmin):
     Enhanced public admin for ``django_celery_beat.PeriodicTask`` with tenant fan-out visibility.
     """
 
+    dashboard_shortcut_order = 30
     inlines = [PeriodicTaskConfigInline]
     list_display = (
         "name",
@@ -175,6 +176,7 @@ class TaskResultAdmin(BaseTaskResultAdmin):
     Enhanced public admin for inspecting Celery task execution results.
     """
 
+    dashboard_shortcut_order = 40
     list_display = (
         "task_id",
         "task_name",

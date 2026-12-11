@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.shortcuts import redirect
 
+from .dashboard import AdminShortcut
 from .signals import admin_context_ready
 
 
@@ -8,6 +9,38 @@ class CoreAdminSite(admin.AdminSite):
     """
     Share the admin context extension point across core sites.
     """
+
+    index_template = "admin_settings/index.html"
+
+    def index(self, request, extra_context=None):
+        """
+        Render the dashboard with shortcuts from the user's available model links.
+
+        Hosts can supply dashboard_shortcuts through admin context.
+        """
+        response = super().index(request, extra_context)
+        context = response.context_data
+        if "dashboard_shortcuts" not in context:
+            context["dashboard_shortcuts"] = self._dashboard_shortcuts(
+                context["app_list"]
+            )
+        context["dashboard_shortcuts"] = sorted(
+            context["dashboard_shortcuts"], key=lambda shortcut: shortcut.order
+        )
+        return response
+
+    def _dashboard_shortcuts(self, app_list):
+        shortcuts = []
+        for app in app_list:
+            for model in app["models"]:
+                # A host-supplied model list can include links without a ModelAdmin.
+                model_admin = self._registry.get(model.get("model"))
+                order = getattr(model_admin, "dashboard_shortcut_order", None)
+                if order is not None and model["admin_url"]:
+                    shortcuts.append(
+                        AdminShortcut(model["admin_url"], model["name"], order)
+                    )
+        return shortcuts
 
     def each_context(self, request):
         """

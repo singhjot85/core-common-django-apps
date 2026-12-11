@@ -1,0 +1,208 @@
+.core-admin-dashboard {
+    background: var(--darkened-bg);
+    font-family: var(--font-family-body);
+}
+
+.core-admin-dashboard #content {
+    box-sizing: border-box;
+    max-inline-size: 78rem;
+    padding: var(--space-lg);
+}
+
+.core-admin-dashboard #header {
+    gap: var(--space-xs) var(--space-md);
+}
+
+.core-admin-dashboard #user-tools {
+    text-align: center;
+}
+
+.core-admin-dashboard #content > h1 {
+    margin-block-end: var(--space-md);
+    color: var(--body-loud-color);
+    font-size: var(--font-size-xl);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.core-dashboard-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    align-content: start;
+    align-items: start;
+    gap: var(--space-lg);
+}
+
+.core-dashboard-main {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-md);
+}
+
+.core-dashboard-models {
+    min-inline-size: 0;
+}
+
+.core-dashboard-models > label {
+    display: block;
+    margin-block-end: var(--space-sm);
+    color: var(--body-quiet-color);
+    font-weight: 600;
+}
+
+.core-dashboard-models > input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0 0 var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-md);
+    background: var(--body-bg);
+    color: var(--body-fg);
+}
+
+.core-dashboard-app {
+    overflow: hidden;
+    margin-block-end: var(--space-md);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    background: var(--body-bg);
+}
+
+.core-dashboard-app h2 {
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--primary);
+    color: var(--header-link-color);
+    font-size: var(--font-size-md);
+}
+
+.core-dashboard-app h2 a {
+    color: inherit;
+}
+
+.core-dashboard-app ul {
+    margin: 0;
+    padding: 0;
+}
+
+.core-dashboard-app li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+    list-style: none;
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+}
+
+.core-dashboard-app li + li {
+    border-block-start: 1px solid var(--hairline-color);
+}
+
+.core-dashboard-model-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-xs);
+}
+
+.core-dashboard-model-actions a {
+    display: inline-block;
+    padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-lg);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-full);
+    background-color: var(--darkened-bg);
+    background-position: var(--space-sm) center;
+    background-repeat: no-repeat;
+    font-size: var(--font-size-sm);
+}
+
+.core-dashboard-models [hidden] {
+    display: none;
+}
+
+.core-dashboard-shortcuts,
+.core-dashboard-shortcuts .core-dashboard-list {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+}
+
+.core-dashboard-shortcuts > span {
+    color: var(--body-quiet-color);
+    font-weight: 600;
+}
+
+.core-dashboard-list,
+.core-dashboard-list > li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.core-dashboard-shortcuts a {
+    display: inline-block;
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-full);
+    background: var(--body-bg);
+    font-size: var(--font-size-sm);
+}
+
+.core-dashboard-shortcuts a:hover {
+    background: var(--selected-bg);
+}
+
+.core-dashboard-activity {
+    overflow: hidden;
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    background: var(--body-bg);
+}
+
+.core-dashboard-activity h2 {
+    margin: 0;
+    padding: var(--space-sm) var(--space-md);
+    border-block-end: 1px solid var(--hairline-color);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+}
+
+.core-dashboard-activity .core-dashboard-list > li {
+    padding: var(--space-sm) var(--space-md);
+    overflow-wrap: anywhere;
+}
+
+.core-dashboard-activity .core-dashboard-list > li + li {
+    border-block-start: 1px solid var(--hairline-color);
+}
+
+.core-dashboard-activity-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-sm);
+    margin-block-start: var(--space-xs);
+    color: var(--body-quiet-color);
+    font-size: var(--font-size-sm);
+}
+
+.core-dashboard-empty {
+    margin: 0;
+    padding: var(--space-md);
+    color: var(--body-quiet-color);
+}
+
+@media (max-width: 55rem) {
+    .core-dashboard-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 35rem) {
+    .core-admin-dashboard #content,
+    .core-dashboard-shortcuts a {
+        padding: var(--space-sm);
+    }
+}

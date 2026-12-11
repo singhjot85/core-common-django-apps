@@ -176,6 +176,7 @@ class InvoiceItemEntryInline(admin.StackedInline):
 class InvoiceAdmin(admin.ModelAdmin):
     """Admin configuration for Invoice."""
 
+    dashboard_shortcut_order = 30
     list_display = (
         "invoice_number",
         "invoice_date",

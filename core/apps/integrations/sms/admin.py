@@ -17,6 +17,7 @@ class SMSLogAdmin(admin.ModelAdmin):
     Admin configuration for SMSLog model on the private tenant site.
     """
 
+    dashboard_shortcut_order = 50
     list_display = ("id", "recipient", "status", "backend", "created")
     list_filter = ("status", "backend")
     search_fields = ("recipient",)
