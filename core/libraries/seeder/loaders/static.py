@@ -4,6 +4,7 @@ Static and file-based loaders for seeder framework.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import pathlib
@@ -109,25 +110,72 @@ class FileBasedLoader(BaseFileDataSource):
 class FileBasedFixtureLoader(FileBasedLoader):
     """
     Fixture data loader scanning ``<app>/fixtures/<dir_name>`` across all installed apps.
+
+    When an installed app overrides a core app via ``settings.APP_OVERRIDE_MAP``,
+    also falls back to the overridden core app's ``fixtures/<dir_name>`` directory
+    for any JSON filename not already provided by the host app.
     """
 
     loader_type: str = "file_fixture_loader"
 
+    @staticmethod
+    def _resolve_package_dir(module_path: str) -> pathlib.Path | None:
+        spec = importlib.util.find_spec(module_path)
+        if spec and spec.submodule_search_locations:
+            return pathlib.Path(next(iter(spec.submodule_search_locations)))
+        return None
+
     def resolve_search_directories(self) -> list[pathlib.Path]:
         """
-        Collect existing ``<app_config.path>/fixtures/<dir_name>`` directories.
+        Collect existing ``<app_config.path>/fixtures/<dir_name>`` directories,
+        plus ``APP_OVERRIDE_MAP`` core fallback directories.
         """
         resolved_paths: list[pathlib.Path] = []
         seen: set[str] = set()
+        self._fallback_exclusions: dict[pathlib.Path, set[str]] = {}
+
+        override_map = getattr(settings, "APP_OVERRIDE_MAP", {}) or {}
+        reverse_overrides = {host: core for core, host in override_map.items()}
+
+        def _add_dir(candidate: pathlib.Path) -> bool:
+            if not candidate.exists():
+                return False
+            canonical = str(candidate.resolve())
+            if canonical in seen:
+                return False
+            seen.add(canonical)
+            resolved_paths.append(candidate)
+            return True
+
         for app_config in apps.get_app_configs():
-            resolved = pathlib.Path(app_config.path) / "fixtures" / self.dir_name
-            if resolved.exists():
-                canonical = str(resolved.resolve())
-                if canonical not in seen:
-                    seen.add(canonical)
-                    resolved_paths.append(resolved)
+            host_dir = pathlib.Path(app_config.path) / "fixtures" / self.dir_name
+            _add_dir(host_dir)
+
+            core_module = reverse_overrides.get(app_config.name)
+            if not core_module:
+                continue
+
+            core_pkg_dir = self._resolve_package_dir(core_module)
+            if not core_pkg_dir:
+                continue
+
+            core_dir = core_pkg_dir / "fixtures" / self.dir_name
+            if _add_dir(core_dir) and host_dir.exists():
+                self._fallback_exclusions[core_dir] = {
+                    f.name for f in super().load_files(host_dir)
+                }
 
         return resolved_paths
+
+    def load_files(self, target_path: pathlib.Path) -> list[pathlib.Path]:
+        """
+        Return fixture files in ``target_path``, excluding files overridden by a host app.
+        """
+        files = super().load_files(target_path)
+        excluded = getattr(self, "_fallback_exclusions", {}).get(target_path)
+        if not excluded:
+            return files
+        return [f for f in files if f.name not in excluded]
 
 
 class FactoryBasedLoader(FileBasedLoader):

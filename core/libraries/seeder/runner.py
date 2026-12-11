@@ -157,13 +157,19 @@ class SeederRunner(InstanceDAGBuilder):
         return list(qs.values_list("schema_name", flat=True))
 
     def _execute_seeder_in_schema(
-        self, seeder_cls: type[BaseSeeder], schema_name: str
+        self,
+        seeder_cls: type[BaseSeeder],
+        schema_name: str,
+        allowed_schemas: set[str] | None = None,
     ) -> list[models.Model]:
         """
         Instantiate and execute a fresh BaseSeeder instance inside the specified schema context.
 
         Guaranteeing complete tenant isolation by provisioning a new seeder per schema.
         """
+        if allowed_schemas is not None and schema_name not in allowed_schemas:
+            return []
+
         with core_schema_context(schema_name):
             seeder = seeder_cls()
             LOGGER.info(
@@ -171,7 +177,9 @@ class SeederRunner(InstanceDAGBuilder):
             )
             return seeder.run()
 
-    def run(self) -> list[models.Model]:
+    def run(
+        self, target_schemas: typing.Iterable[str] | None = None
+    ) -> list[models.Model]:
         """
         Execute all registered root seeders in topologically sorted dependency order.
 
@@ -196,6 +204,7 @@ class SeederRunner(InstanceDAGBuilder):
             ) from exc
 
         all_instances: list[models.Model] = []
+        allowed_schemas = set(target_schemas) if target_schemas is not None else None
 
         with transaction.atomic(using=DEFAULT_DB_ALIAS):
             for SeederCls in sorted_seeders:
@@ -204,30 +213,36 @@ class SeederRunner(InstanceDAGBuilder):
                     # 1. Explicit schemas list
                     explicit_schemas = getattr(SeederCls, "schemas", None)
                     if explicit_schemas:
-                        target_schemas = (
+                        resolved_schemas = (
                             [explicit_schemas]
                             if isinstance(explicit_schemas, str)
                             else list(explicit_schemas)
                         )
-                        for sch in target_schemas:
+                        for sch in resolved_schemas:
                             if sch == getattr(
                                 settings, "TENANT_TYPE_ORGANIZATION", "organization"
                             ):
                                 for t_sch in self.get_tenant_schemas():
                                     all_instances.extend(
-                                        self._execute_seeder_in_schema(SeederCls, t_sch)
+                                        self._execute_seeder_in_schema(
+                                            SeederCls, t_sch, allowed_schemas
+                                        )
                                     )
                             elif sch == getattr(
                                 settings, "TENANT_TYPE_PUBLIC", "public"
                             ):
                                 all_instances.extend(
                                     self._execute_seeder_in_schema(
-                                        SeederCls, get_public_schema_name()
+                                        SeederCls,
+                                        get_public_schema_name(),
+                                        allowed_schemas,
                                     )
                                 )
                             else:
                                 all_instances.extend(
-                                    self._execute_seeder_in_schema(SeederCls, sch)
+                                    self._execute_seeder_in_schema(
+                                        SeederCls, sch, allowed_schemas
+                                    )
                                 )
                         LOGGER.info("Successfully executed seeder >>> %s", label)
                         continue
@@ -236,7 +251,7 @@ class SeederRunner(InstanceDAGBuilder):
                     explicit_schema = getattr(SeederCls, "schema_name", None)
                     if explicit_schema:
                         instances = self._execute_seeder_in_schema(
-                            SeederCls, explicit_schema
+                            SeederCls, explicit_schema, allowed_schemas
                         )
                         all_instances.extend(instances)
                         LOGGER.info("Successfully executed seeder >>> %s", label)
@@ -249,7 +264,7 @@ class SeederRunner(InstanceDAGBuilder):
                     )
                     if not is_multi_tenant() or is_public_tenant:
                         instances = self._execute_seeder_in_schema(
-                            SeederCls, get_public_schema_name()
+                            SeederCls, get_public_schema_name(), allowed_schemas
                         )
                         all_instances.extend(instances)
                         LOGGER.info("Successfully executed seeder >>> %s", label)
@@ -259,7 +274,7 @@ class SeederRunner(InstanceDAGBuilder):
                     tenant_schemas = self.get_tenant_schemas()
                     for schema_name in tenant_schemas:
                         instances = self._execute_seeder_in_schema(
-                            SeederCls, schema_name
+                            SeederCls, schema_name, allowed_schemas
                         )
                         all_instances.extend(instances)
 

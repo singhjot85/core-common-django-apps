@@ -16,9 +16,9 @@ class ConfigurationSeeder(BaseSeeder):
     """
     Production fixture seeder for tenant-scoped ``Configuration`` records.
 
-    Discovers ``fixtures/configuration/*.json`` across all ``INSTALLED_APPS`` and
-    seeds each ``interface_type`` once per tenant schema without overwriting
-    existing configuration values.
+    Discovers ``fixtures/configuration/*.json`` across all ``INSTALLED_APPS`` (with
+    ``APP_OVERRIDE_MAP`` core fallback) and seeds each ``interface_type`` once per
+    tenant schema without overwriting existing configuration values.
     """
 
     is_fixture: bool = True
@@ -41,8 +41,8 @@ class PublicConfigurationSeeder(BaseSeeder):
     Production fixture seeder for public-schema ``Configuration`` records.
 
     Discovers ``fixtures/public_configuration/*.json`` across all ``INSTALLED_APPS``
-    and seeds each ``interface_type`` once in the ``public`` schema without
-    overwriting existing configuration values.
+    (with ``APP_OVERRIDE_MAP`` core fallback) and seeds each ``interface_type`` once
+    in the ``public`` schema without overwriting existing configuration values.
     """
 
     is_fixture: bool = True
