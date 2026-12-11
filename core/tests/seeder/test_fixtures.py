@@ -153,12 +153,17 @@ class TestFixtureSeedersSchemaConfiguration:
             name = "apps.users"
             path = str(host_pkg)
 
-        settings.APP_OVERRIDE_MAP = {"core.apps.users": "apps.users"}
+        settings.APP_OVERRIDE_MAP = {"users": "apps.users"}
         loader = FileBasedLoader(
             dir_name="configuration",
             load_method=FileBasedLoader.LOAD_INDIVIDUAL,
             is_fixture=True,
         )
+
+        # Verify app-label override resolves to core.apps.users via _resolve_package_dir
+        resolved_users_dir = loader._resolve_package_dir("users")
+        assert resolved_users_dir is not None
+        assert resolved_users_dir.name == "users"
 
         with (
             patch("django.apps.apps.get_app_configs", return_value=[_FakeHostApp()]),
