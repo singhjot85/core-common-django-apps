@@ -26,10 +26,10 @@ class BaseAuthTemplateView(CoreTemplateView):
     Base TemplateView for authentication-related server-rendered views.
 
     Supplies settings-driven configuration, action endpoints, SSO links,
-    and brand metadata to ``core/views/authenticated_view.jinja``.
+    and brand metadata to ``core/views/auth_view.jinja``.
     """
 
-    template_name = "core/views/authenticated_view.jinja"
+    template_name = "core/views/auth_view.jinja"
     initial_tab: str = "signin"
     initial_method: str = "password"
     auth_mode: str = "all"

@@ -12,13 +12,13 @@ from core.utils.views.template import CoreTemplateView, SetLanguageView
 class _BareTemplateView(CoreTemplateView):
     """Minimal CoreTemplateView with all opt-in flags left at default False."""
 
-    template_name = "core/views/authenticated_view.jinja"
+    template_name = "core/views/auth_view.jinja"
 
 
 class _SampleTemplateView(CoreTemplateView):
     """CoreTemplateView enabling routing and language context for unit tests."""
 
-    template_name = "core/views/authenticated_view.jinja"
+    template_name = "core/views/auth_view.jinja"
     include_auth_routes = True
     include_redirect_url = True
     include_language_context = True

@@ -252,6 +252,8 @@ class CoreTemplateContextMixin:
         return {
             "PROJECT_LABEL": getattr(settings, "PROJECT_LABEL", "[Project Label]"),
             "brand_logo_url": getattr(settings, "BRAND_LOGO_URL", None),
+            "auth_hero_image_url": getattr(settings, "AUTH_HERO_IMAGE_URL", None),
+            "copyright_text": getattr(settings, "COPYRIGHT_TEXT", None),
         }
 
     def get_auth_routes(self) -> dict[str, str]:

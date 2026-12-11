@@ -1,0 +1,22 @@
+{# Micro component: Button #}
+{% macro button(
+    label="",
+    type="button",
+    variant="primary",
+    full_width=false,
+    icon="",
+    id="",
+    attrs=""
+    ) %}
+    <button {% if id %}id="{{ id }}"{% endif %}
+            type="{{ type }}"
+            class="ui-btn ui-btn-{{ variant }}{% if full_width %} ui-btn-full{% endif %}"
+            {{ attrs|safe }}>
+        {% if caller is defined %}
+            {{ caller() }}
+        {% else %}
+            <span>{{ label }}</span>
+        {% endif %}
+        {% if icon %}<span class="material-symbols-outlined ui-btn-icon" aria-hidden="true">{{ icon }}</span>{% endif %}
+    </button>
+{% endmacro %}
