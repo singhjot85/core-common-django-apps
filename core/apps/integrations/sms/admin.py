@@ -5,7 +5,7 @@ Admin site registrations for SMS logs and versioned SMS templates.
 from django.contrib import admin
 
 from core.apps.integrations.sms import get_sms_log_model, get_sms_template_model
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 SMSLog = get_sms_log_model()
 SMSTemplate = get_sms_template_model()

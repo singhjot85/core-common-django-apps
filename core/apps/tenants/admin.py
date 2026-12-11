@@ -6,7 +6,7 @@ from core.apps.tenants import (
     get_tenant_contact_info_model,
     get_tenant_model,
 )
-from core.utils.admin import public_admin_site
+from core.libraries.admin_settings.sites import public_admin_site
 
 Tenants = get_tenant_model()
 Domain = get_domain_model()

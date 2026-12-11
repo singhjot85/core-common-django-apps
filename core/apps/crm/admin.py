@@ -9,7 +9,7 @@ from core.apps.crm import (
     get_customer_preference_model,
     get_customer_preference_type_model,
 )
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 Customer = get_customer_model()
 CustomerAddress = get_customer_address_model()

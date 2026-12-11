@@ -15,7 +15,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
 
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 from core.utils.urls import resolve_root_view
 
 urlpatterns = [

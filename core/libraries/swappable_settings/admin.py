@@ -6,11 +6,11 @@ from constance.admin import Config, ConstanceAdmin
 from django.contrib import admin
 from django_jsonform.widgets import JSONFormWidget
 
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )
-from core.utils.admin import private_admin_site, public_admin_site
 
 Configuration = get_configuration_model()
 ConfigurationSchema = get_configuration_schema_model()

@@ -26,7 +26,7 @@ from django_celery_results.admin import (
 from django_celery_results.models import GroupResult, TaskResult
 
 from core.apps.scheduling import get_periodic_task_config_model
-from core.utils.admin import public_admin_site
+from core.libraries.admin_settings.sites import public_admin_site
 
 PeriodicTaskConfig = get_periodic_task_config_model()
 

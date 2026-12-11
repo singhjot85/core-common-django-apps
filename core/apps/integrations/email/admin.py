@@ -8,7 +8,7 @@ from core.apps.integrations.email import (
     get_email_log_model,
     get_email_template_model,
 )
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 EmailLog = get_email_log_model()
 EmailTemplate = get_email_template_model()

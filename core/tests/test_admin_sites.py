@@ -1,15 +1,25 @@
 from core.apps.crm import get_customer_model
 from core.apps.invoices import get_billing_organization_model, get_invoice_model
 from core.apps.tenants import get_domain_model, get_tenant_model
+from core.libraries.admin_settings import get_admin_settings_model
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 from core.libraries.swappable_settings import (
     get_configuration_model,
     get_configuration_schema_model,
 )
 from core.libraries.swappable_settings.admin import CoreConstanceAdmin
-from core.utils.admin import private_admin_site, public_admin_site
 
 
 class TestAdminSitesRegistration:
+    def test_admin_settings_registered_on_both_sites(self):
+        """
+        Expose admin policy management in public and tenant schemas.
+        """
+        model = get_admin_settings_model()
+
+        assert public_admin_site.is_registered(model)
+        assert private_admin_site.is_registered(model)
+
     def test_public_admin_site_registered_models(self):
         """Verify public schema models are registered under public_admin_site."""
         Tenants = get_tenant_model()
