@@ -119,10 +119,23 @@ class FileBasedFixtureLoader(FileBasedLoader):
     loader_type: str = "file_fixture_loader"
 
     @staticmethod
-    def _resolve_package_dir(module_path: str) -> pathlib.Path | None:
-        spec = importlib.util.find_spec(module_path)
-        if spec and spec.submodule_search_locations:
-            return pathlib.Path(next(iter(spec.submodule_search_locations)))
+    def _resolve_package_dir(target_label_or_path: str) -> pathlib.Path | None:
+        candidates = (
+            [target_label_or_path]
+            if "." in target_label_or_path
+            else [
+                f"core.apps.{target_label_or_path}",
+                f"core.libraries.{target_label_or_path}",
+                target_label_or_path,
+            ]
+        )
+        for module_path in candidates:
+            try:
+                spec = importlib.util.find_spec(module_path)
+            except (ModuleNotFoundError, ValueError):
+                continue
+            if spec and spec.submodule_search_locations:
+                return pathlib.Path(next(iter(spec.submodule_search_locations)))
         return None
 
     def resolve_search_directories(self) -> list[pathlib.Path]:
