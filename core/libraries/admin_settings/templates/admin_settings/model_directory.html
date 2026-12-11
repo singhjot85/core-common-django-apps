@@ -1,9 +1,10 @@
 {% load i18n %}
 
 <section class="core-dashboard-models" aria-label="{% translate "Models" %}">
-    <label for="model-filter-input">{% translate "Find a model" %}</label>
+    <!-- <label for="model-filter-input">{% translate "Find a model" %}</label> -->
     <input id="model-filter-input"
            type="search"
+           aria-label="{% translate "Find a model" %}"
            placeholder="{% translate "Search by model or app name" %}"
            autocomplete="off">
     <div id="model-groups-container">
