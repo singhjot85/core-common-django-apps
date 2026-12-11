@@ -1,8 +1,7 @@
 """
-Unit tests for dev_setup management command, AutoDiscovery, and FileDataSource.
+Unit tests for dev_setup management command and AutoDiscovery.
 """
 
-import os
 from contextlib import nullcontext
 from io import StringIO
 from pathlib import Path
@@ -23,7 +22,6 @@ from core.libraries.seeder.management.commands.seed_fixtures import (
     autodiscover_fixtures,
 )
 from core.libraries.seeder.registry import seeder_registry
-from core.seeder.datasource import FileDataSource
 from core.utils.autodiscovery import AutoDiscovery, AutoDiscoveryError
 from core.utils.checks import is_development, is_production
 
@@ -105,52 +103,6 @@ class TestAutoDiscovery:
         )
         with pytest.raises(AutoDiscoveryError, match="not located within"):
             discovery._resolve_module_name(Path("/tmp/outside_module.py"))
-
-
-class TestFileDataSource:
-    """Unit tests for FileDataSource compiled and individual modes."""
-
-    def test_file_data_source_compiled_mode(self, settings):
-        ds = FileDataSource(
-            os.path.join(settings.DEV_SETUP_DIR, "dev_users/users.json"),
-            load_method=FileDataSource.LOAD_COMPILED,
-        )
-        data = ds.get_data()
-        assert isinstance(data, list)
-        assert len(data) > 0
-        assert "username" in data[0]
-
-    def test_file_data_source_individual_directory_mode(self, settings):
-        ds = FileDataSource(
-            os.path.join(settings.DEV_SETUP_DIR, "dev_customer"),
-            load_method=FileDataSource.LOAD_INDIVIDUAL,
-        )
-        data = ds.get_data()
-        assert isinstance(data, list)
-        assert len(data) > 0
-
-    def test_file_data_source_missing_file_raises(self):
-        ds = FileDataSource("non_existent_directory_or_file.json")
-        with pytest.raises(FileNotFoundError, match="does not exist relative to"):
-            ds.get_data()
-
-    def test_file_data_source_missing_absolute_path_raises(self):
-        ds = FileDataSource("/tmp/definitely_not_existing_path_12345.json")
-        with pytest.raises(FileNotFoundError, match="absolute path does not exist"):
-            ds.get_data()
-
-    def test_core_directories_isolated_from_host_base_dir_override(self, settings):
-        """Host project overriding BASE_DIR must not break CORE_BASE_DIR or CORE_APP_DIR data loading."""
-        settings.BASE_DIR = Path("/non/existent/host/project/root")
-        ds = FileDataSource(
-            os.path.join(
-                settings.CORE_BASE_DIR.parent,
-                "sample_project/setup/dev_users/users.json",
-            )
-        )
-        data = ds.get_data()
-        assert isinstance(data, list)
-        assert len(data) > 0
 
 
 class TestSeedFixturesCommand:

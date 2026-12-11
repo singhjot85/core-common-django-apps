@@ -43,7 +43,6 @@ Everything runs in Docker via `make`. Only `pre-commit` runs on the host. Target
 ```
 core/libraries/   core libraries (swappable_settings, seeder, app_resolver)
 core/utils/       small cross-cutting helpers: error_handling, generators, models, serializers, registry, tasks.py (queue_task), routers.py
-core/seeder/      LEGACY seeder, being migrated to core/libraries/seeder. Do not extend.
 core/config/      settings, logging, api_exception_handler, urls
 core/apps/        tenants, scheduling (celery + TenantDatabaseScheduler), users, crm, invoices, integrations (+email/sms/payments)
 core/templates/   Jinja2 UI
