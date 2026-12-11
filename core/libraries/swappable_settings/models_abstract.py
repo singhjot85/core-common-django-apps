@@ -86,32 +86,6 @@ class AbstractConfiguration(BaseSemanticVersionModel):
         return f"{connection.schema_name}:configurations:{interface_type}"
 
     @classmethod
-    def set_config(
-        cls,
-        interface_type: str,
-        details: dict,
-        name: str | None = None,
-        set_cache: bool = True,
-    ) -> "AbstractConfiguration":
-        """
-        Create or update a versioned configuration record and refresh cache.
-        """
-        config_obj, _ = cls.objects.versioned_update_or_create(
-            interface_type=interface_type,
-            defaults={
-                "details": details,
-                "name": name,
-            },
-        )
-
-        cache_key = cls.get_cache_key(interface_type=interface_type)
-        cache.delete(cache_key)
-        if set_cache:
-            cache.set(cache_key, details, timeout=settings.CACHE_LARGE_LARGE_TIMEOUT)
-
-        return config_obj
-
-    @classmethod
     def get_configuration(cls, interface_type: str) -> dict:
         """
         Retrieve configuration ``details`` from cache or database.

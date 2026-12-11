@@ -28,3 +28,4 @@ Location: [`core/libraries/swappable_settings/`](./__init__.py)
 
 ## Gotchas
 - `Configuration.clean()` and `Configuration(BaseDescriptor).resolve()` both call `Configuration.validate_configuration(interface_type, details)`, which validates against the latest active `ConfigurationSchema` row in the database.
+- `Configuration.autodiscovery()` only validates default values locally; initial `Configuration` rows are seeded idempotently via `ConfigurationSeeder` (`seed_fixtures`).

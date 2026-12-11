@@ -141,7 +141,7 @@ class CustomerIdentificationSerializer(DynamicReadOnlyModelSerializer):
         """
         if not value:
             return value
-        max_size = app_settings.max_document_upload_size
+        max_size = int(app_settings.MAX_DOCUMENT_UPLOAD_SIZE)
         if value.size > max_size:
             max_mb = max_size // (1024 * 1024)
             raise serializers.ValidationError(

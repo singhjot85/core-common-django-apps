@@ -5,6 +5,11 @@ import pytest
 from django.conf import settings
 
 from core.apps.crm.fixtures.seeder import CustomerPreferenceTypeSeeder
+from core.apps.users.fixtures.seeder import (
+    ConfigurationSeeder,
+    PublicConfigurationSeeder,
+)
+from core.libraries.swappable_settings import get_configuration_model
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 CORE_BASE_DIR = REPO_ROOT / "core"
@@ -82,3 +87,36 @@ class TestFixtureSeedersSchemaConfiguration:
             CustomerPreferenceTypeSeeder.tenant_type
             == settings.TENANT_TYPE_ORGANIZATION
         )
+
+    def test_configuration_seeder_metadata(self):
+        """ConfigurationSeeder targets organization schemas and PublicConfigurationSeeder targets public."""
+        assert ConfigurationSeeder.is_fixture is True
+        assert ConfigurationSeeder.tenant_type == settings.TENANT_TYPE_ORGANIZATION
+        assert ConfigurationSeeder.loader.dir_name == "configuration"
+
+        assert PublicConfigurationSeeder.is_fixture is True
+        assert PublicConfigurationSeeder.tenant_type == settings.TENANT_TYPE_PUBLIC
+        assert PublicConfigurationSeeder.loader.dir_name == "public_configuration"
+
+    @pytest.mark.django_db
+    def test_configuration_seeder_seeds_once_and_preserves_existing(self):
+        """ConfigurationSeeder seeds crm_configuration and users_template_label without overwriting edits."""
+        Configuration = get_configuration_model()
+
+        ConfigurationSeeder().run()
+
+        crm_cfg = Configuration.objects.get(interface_type="crm_configuration")
+        assert crm_cfg.details["max_document_upload_size"] == 10485760
+        assert crm_cfg.details["ocr_native_text_min_chars"] == 50
+        assert Configuration.objects.filter(
+            interface_type="users_template_label"
+        ).exists()
+
+        # Modify existing config and re-run seeder; existing value must remain untouched.
+        crm_cfg.details["ocr_native_text_min_chars"] = 99
+        crm_cfg.save(update_fields=["details"])
+
+        ConfigurationSeeder().run()
+
+        crm_cfg.refresh_from_db()
+        assert crm_cfg.details["ocr_native_text_min_chars"] == 99

@@ -189,19 +189,13 @@ class TestConfigurationSchemaValidation:
                 schema=schema,
             )
 
-        with patch(
-            "core.libraries.swappable_settings.get_configuration_model",
-            return_value=MagicMock(),
+        ValidSchemaSettings()
+
+        with (
+            override_settings(VALID_SCHEMA_SETTINGS={"RETRY_CFG": {"retries": 0}}),
+            pytest.raises(AppSettingException, match="JSON schema validation failed"),
         ):
             ValidSchemaSettings()
-
-            with (
-                override_settings(VALID_SCHEMA_SETTINGS={"RETRY_CFG": {"retries": 0}}),
-                pytest.raises(
-                    AppSettingException, match="JSON schema validation failed"
-                ),
-            ):
-                ValidSchemaSettings()
 
     def test_settings_type_import_still_works(self):
         """Basic Settings descriptor works from core.libraries.swappable_settings."""
