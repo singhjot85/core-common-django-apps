@@ -123,4 +123,4 @@ Module `Readme.md` first (every app and util has one; the `integrations/{email,s
 - No tenant-isolation tests exist yet. Add one when touching tenant-scoped code.
 - No on-commit capture helper is used in tests yet.
 - No CI and no coverage config.
-- Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `tests/invoices/test_views.py`; inline JS in `core/templates/core/base.jinja` and `authenticated_view.jinja`; hardcoded SVG colors in `username_login.jinja`.
+- Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `tests/invoices/test_views.py`.
