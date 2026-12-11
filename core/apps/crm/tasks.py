@@ -53,7 +53,7 @@ def process_identification_record(identification) -> bool:
             ocr_service.INPUT_CONTRACT(
                 pdf_bytes=pdf_bytes,
                 doc_type=identification.type,
-                min_chars=app_settings.ocr_native_text_min_chars,
+                min_chars=int(app_settings.OCR_NATIVE_TEXT_MIN_CHARS),
             ),
             log_adapter=CRMOCRServiceLogAdapter(),
             identification_id=identification.pk,

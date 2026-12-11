@@ -4,7 +4,6 @@ Database-backed ``Configuration`` descriptor with JSON Schema validation.
 
 from __future__ import annotations
 
-import logging
 import typing
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -15,8 +14,6 @@ from core.libraries.swappable_settings.types.base import BaseDescriptor
 
 if typing.TYPE_CHECKING:
     from core.libraries.swappable_settings.base_settings import BaseSettings
-
-LOGGER = logging.getLogger(__name__)
 
 
 class Configuration(BaseDescriptor):
@@ -82,30 +79,10 @@ class Configuration(BaseDescriptor):
 
     def autodiscovery(self, instance: BaseSettings = None) -> None:
         """
-        Validate raw configuration value against ``schema`` and persist default in DB.
+        Validate raw configuration value against ``schema``.
         """
-        from core.libraries.swappable_settings import (  # noqa: PLC0415
-            get_configuration_model,
-        )
-
         raw_value = self.get_raw_value(instance)
         self.validate(raw_value)
-        key = self.name.lower()
-
-        try:
-            ConfigurationModel = get_configuration_model()
-            ConfigurationModel.set_config(
-                interface_type=self.interface_type,
-                details={key: raw_value},
-                set_cache=False,
-            )
-        except Exception as e:
-            LOGGER.warning(
-                "Configuration autodiscovery skipped for %s (%s): %s",
-                self.name,
-                self.interface_type,
-                e,
-            )
 
     def resolve(self, raw_value: typing.Any) -> typing.Any:
         """

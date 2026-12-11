@@ -70,8 +70,8 @@ docker-dev-setup:
 	@echo "⌛ Running complete development setup...\n"
 	make rund
 	make m
-	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} seed_fixtures
 	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} seed_development_data
+	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} seed_fixtures
 setup: docker-dev-setup
 
 docker-dev-clean-setup:

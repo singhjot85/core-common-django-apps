@@ -54,8 +54,6 @@ class TestCRMOCRSettingsAndAdapters:
             ),
             patch.object(ConfigurationModel, "validate_configuration"),
         ):
-            assert app_settings.max_document_upload_size == 10 * 1024 * 1024
-            assert app_settings.ocr_native_text_min_chars == 50
             assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
             assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
 

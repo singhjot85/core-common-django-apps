@@ -25,17 +25,3 @@ class CRMSettings(BaseSettings):
         data_type=int,
         help_text="Minimum character count in native PDF text layer to prefer digital text over OCR.",
     )
-
-    @property
-    def max_document_upload_size(self) -> int:
-        """
-        Return maximum document upload size in bytes from Configuration.
-        """
-        return int(self.MAX_DOCUMENT_UPLOAD_SIZE)
-
-    @property
-    def ocr_native_text_min_chars(self) -> int:
-        """
-        Return minimum native PDF text character threshold from Configuration.
-        """
-        return int(self.OCR_NATIVE_TEXT_MIN_CHARS)

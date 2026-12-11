@@ -3,6 +3,10 @@ import typing
 from django.apps import apps as django_apps
 from django.conf import settings
 
+from core.apps.tenants.app_settings import TenantsSettings
+
+app_settings: TenantsSettings = TenantsSettings()
+
 if typing.TYPE_CHECKING:
     from core.apps.tenants.models_abstract import (
         AbstractDomain,
