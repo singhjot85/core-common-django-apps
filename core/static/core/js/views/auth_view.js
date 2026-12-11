@@ -358,7 +358,7 @@
         const fieldName = contactInput ? contactInput.name : "contact";
         const payload = {
           [fieldName]: contactInput ? contactInput.value.trim() : "",
-          otp: otpWidget.getCode(),
+          otp_code: otpWidget.getCode(),
         };
         try {
           const data = await postJson(url, payload, card);

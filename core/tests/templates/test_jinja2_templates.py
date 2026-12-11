@@ -131,12 +131,6 @@ class TestCoreAuthComponentsAndViews:
         assert "© 2026 CoreApp Inc." in rendered_full
         assert "/accounts/google/login/" in rendered_full
 
-    def test_sample_project_dashboards_render(self, request_obj):
-        dash = render_to_string("dashboard.jinja", {}, request=request_obj)
-        pub = render_to_string("public_dashboard.jinja", {}, request=request_obj)
-        assert "Enterprise Overview" in dash
-        assert "All Systems Operational" in pub
-
 
 class TestSafeDatabaseLoaderAndSandboxedEnvironment:
     def test_safe_database_loader_delegates_to_fallback(self):

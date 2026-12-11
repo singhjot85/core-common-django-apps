@@ -8,6 +8,7 @@ and provide ``LogoutView`` for session and JWT cookie cleanup.
 
 import logging
 import typing
+from urllib.parse import urlparse
 
 from django.contrib.auth import logout as auth_logout
 from django.shortcuts import redirect
@@ -78,7 +79,8 @@ class BaseAuthTemplateView(CoreTemplateView):
                 request,
                 only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
             )
-            return redirect(redirect_url)
+            if (urlparse(redirect_url).path or "/") != request.path:
+                return redirect(redirect_url)
 
         return super().dispatch(request, *args, **kwargs)
 

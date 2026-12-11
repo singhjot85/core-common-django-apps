@@ -81,12 +81,12 @@
                                 role="tab"
                                 class="auth-nav-tab{% if active_method in ['email-otp', 'otp'] %} is-active{% endif %}"
                                 aria-selected="{% if active_method in ['email-otp', 'otp'] %}true{% else %}false{% endif %}"
-                                data-auth-method="email-otp">{{ labels.email }} OTP</button>
+                                data-auth-method="email-otp">{{ labels.email }}</button>
                         <button type="button"
                                 role="tab"
                                 class="auth-nav-tab{% if active_method == 'phone-otp' %} is-active{% endif %}"
                                 aria-selected="{% if active_method == 'phone-otp' %}true{% else %}false{% endif %}"
-                                data-auth-method="phone-otp">{{ labels.phone }} OTP</button>
+                                data-auth-method="phone-otp">{{ labels.phone }}</button>
                     </div>
                 </header>
                 <div class="auth-card">
