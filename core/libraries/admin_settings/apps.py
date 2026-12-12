@@ -14,3 +14,8 @@ class AdminSettingsConfig(AppConfig):
     name = "core.libraries.admin_settings"
     label = "admin_settings"
     verbose_name = "Admin Settings"
+
+    def ready(self):
+        """
+        Import the library shipped quick actions, so they load in registry
+        """

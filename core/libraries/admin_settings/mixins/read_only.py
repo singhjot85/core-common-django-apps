@@ -5,6 +5,7 @@ Apply per-model read-only settings to Django model admins.
 from collections.abc import Callable
 from typing import Any
 
+from django.contrib import admin
 from django.db import models
 from django.http import HttpRequest
 
@@ -14,7 +15,7 @@ AdminSettings = get_admin_settings_model()
 AdminAction = tuple[Callable[..., Any], str, str]
 
 
-class ReadOnlyMixin:
+class ReadOnlyMixin(admin.ModelAdmin):
     """
     Deny ordinary admin writes when read-only is enabled for this model.
 
@@ -30,6 +31,7 @@ class ReadOnlyMixin:
         """
         if not hasattr(request, "_core_admin_read_only"):
             request._core_admin_read_only = {}
+
         flags = request._core_admin_read_only
         if self not in flags:
             flags[self] = AdminSettings.objects.filter(

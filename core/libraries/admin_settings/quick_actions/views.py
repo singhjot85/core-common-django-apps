@@ -13,7 +13,7 @@ from django.http import Http404, HttpRequest, JsonResponse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from .contracts import (
+from core.libraries.admin_settings.quick_actions.contracts import (
     ActionSubType,
     GetActionRequest,
     GetActionResponse,

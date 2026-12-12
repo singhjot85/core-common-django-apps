@@ -4,7 +4,7 @@ Provide the common base for Django model admins.
 
 from django.contrib import admin
 
-from .mixins import ReadOnlyMixin
+from core.libraries.admin_settings.mixins import ReadOnlyMixin
 
 
 class CoreAdminBase(ReadOnlyMixin, admin.ModelAdmin):

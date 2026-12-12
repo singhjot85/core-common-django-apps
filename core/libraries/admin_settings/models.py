@@ -2,7 +2,7 @@
 Provide the default swappable admin settings model.
 """
 
-from .models_abstract import AbstractAdminSettings
+from core.libraries.admin_settings.models_abstract import AbstractAdminSettings
 
 
 class AdminSettings(AbstractAdminSettings):

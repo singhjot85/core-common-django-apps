@@ -4,7 +4,7 @@ Provide factories for admin settings tests.
 
 import factory
 
-from . import get_admin_settings_model
+from core.libraries.admin_settings import get_admin_settings_model
 
 AdminSettings = get_admin_settings_model()
 

@@ -4,8 +4,8 @@ Expose the admin base and register settings management on both core sites.
 
 from django.contrib import admin
 
-from . import get_admin_settings_model
-from .sites import private_admin_site, public_admin_site
+from core.libraries.admin_settings import get_admin_settings_model
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 
 AdminSettings = get_admin_settings_model()
 

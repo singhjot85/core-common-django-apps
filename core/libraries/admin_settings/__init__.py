@@ -8,7 +8,7 @@ from django.apps import apps as django_apps
 from django.conf import settings
 
 if TYPE_CHECKING:
-    from .models_abstract import AbstractAdminSettings
+    from core.libraries.admin_settings.models_abstract import AbstractAdminSettings
 
 
 def get_admin_settings_model() -> type["AbstractAdminSettings"]:
