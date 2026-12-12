@@ -29,7 +29,7 @@ Use `core.libraries.admin_settings.mixins.ReadOnlyMixin` first in the inheritanc
 
 ## Dashboard
 
-Both sites use `admin_settings/index.html` for shortcuts, a permission-filtered model directory, and the signed-in user's recent activity. The model directory sits in the dashboard's left column, uses Django's native Add and Change links, and can be filtered by model name. Other admin pages retain Django's standard navigation.
+Both sites use `admin_settings/index.html` for shortcuts, a permission-filtered model directory, quick actions, and the signed-in user's recent activity. The model directory sits in the dashboard's left column; quick actions share one dark panel above recent activity in the right column. The model directory uses Django's native Add and Change links and can be filtered by model name. Other admin pages retain Django's standard navigation.
 
 An admin can opt into the shortcut row with `dashboard_shortcut_order`. The link and model name come from the active site's available models. `CoreAdminSite._dashboard_shortcuts()` returns links sorted by order and can be overridden by a host site. Hosts can provide `dashboard_title` through admin context. Set `CoreAdminSite.index_template` on a subclass to use a different template.
 

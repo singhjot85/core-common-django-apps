@@ -10,7 +10,7 @@
       data-error-message="{{ error_message }}">
     {% csrf_token %}
     {% if action.requires_confirmation %}
-        <label>
+        <label class="core-quick-action-confirmation">
             <input type="checkbox" data-confirmation required>
             {% blocktranslate with label=action.label %}Confirm {{ label }}{% endblocktranslate %}
         </label>

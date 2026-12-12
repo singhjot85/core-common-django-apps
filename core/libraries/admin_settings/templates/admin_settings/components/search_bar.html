@@ -14,15 +14,17 @@
       data-error-message="{{ error_message }}">
     {% csrf_token %}
     <label for="quick-action-query-{{ forloop.counter }}">{{ action.label }}</label>
-    <input id="quick-action-query-{{ forloop.counter }}"
-           type="search"
-           autocomplete="off"
-           minlength="3"
-           maxlength="100"
-           placeholder="{{ search_placeholder }}">
+    <div class="core-quick-action-search-controls">
+        <input id="quick-action-query-{{ forloop.counter }}"
+               type="search"
+               autocomplete="off"
+               minlength="3"
+               maxlength="100"
+               placeholder="{{ search_placeholder }}">
+        <button type="submit" disabled>{% translate "Run action" %}</button>
+    </div>
     <input type="hidden" name="selection_id">
     <ul class="core-quick-action-results">
     </ul>
     <p role="status" aria-live="polite"></p>
-    <button type="submit" disabled>{% translate "Run action" %}</button>
 </form>

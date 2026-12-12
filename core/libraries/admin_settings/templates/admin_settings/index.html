@@ -51,12 +51,14 @@
             {% endif %}
             {% include "admin_settings/model_directory.html" %}
 
+        </div>
+        <div class="core-dashboard-side">
             {% block dashboard_quick_actions %}
                 {% include "admin_settings/quick_actions.html" %}
 
             {% endblock dashboard_quick_actions %}
-        </div>
-        {% include "admin_settings/recent_actions.html" %}
+            {% include "admin_settings/recent_actions.html" %}
 
+        </div>
     </div>
 {% endblock content %}

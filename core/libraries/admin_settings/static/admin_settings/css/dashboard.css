@@ -39,6 +39,13 @@
     gap: var(--space-md);
 }
 
+.core-dashboard-side {
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+    gap: var(--space-md);
+}
+
 .core-dashboard-models {
     min-inline-size: 0;
 }
@@ -199,40 +206,95 @@
 
 .core-dashboard-quick-actions {
     display: grid;
-    gap: var(--space-sm);
+    gap: var(--space-md);
+    padding: var(--space-md);
+    border-radius: var(--radius-lg);
+    background: var(--color-on-surface);
+    color: var(--color-on-primary);
 }
 
 .core-dashboard-quick-actions h2 {
     margin: 0;
-    font-size: var(--font-size-lg);
+    color: inherit;
+    font-size: var(--font-size-md);
 }
 
 .core-quick-action-list {
-    display: flex;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: var(--space-md);
+    display: grid;
 }
 
 .core-quick-action-list form {
     display: grid;
+    min-inline-size: 0;
     gap: var(--space-sm);
-    padding: var(--space-md);
-    border: 1px solid var(--hairline-color);
-    border-radius: var(--radius-lg);
-    background: var(--body-bg);
+    padding-block: var(--space-sm);
+}
+
+.core-quick-action-list form + form {
+    border-block-start: 1px solid var(--color-outline);
+    padding-block-start: var(--space-md);
+}
+
+.core-quick-action-list label {
+    color: inherit;
+    font-weight: 500;
+}
+
+.core-quick-action-confirmation {
+    margin-block-end: var(--space-sm);
 }
 
 .core-quick-action-list button {
+    justify-self: start;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--color-surface-lowest);
+    color: var(--color-on-surface);
+    padding: var(--space-sm) var(--space-md);
     cursor: pointer;
+    font-weight: 600;
+    transition: background var(--transition-fast);
+}
+
+.core-quick-action-list form[data-action-sub-type="action_button"] > button[type="submit"] {
+    box-sizing: border-box;
+    inline-size: 100%;
+}
+
+.core-quick-action-list button:hover:not(:disabled) {
+    background: var(--color-surface-container);
 }
 
 .core-quick-action-list button:disabled {
     cursor: default;
+    opacity: 0.55;
+}
+
+.core-quick-action-list button:focus-visible,
+.core-quick-action-search input[type="search"]:focus-visible {
+    outline: 2px solid var(--color-secondary-container);
+    outline-offset: 2px;
+}
+
+.core-quick-action-search-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-sm);
+}
+
+.core-quick-action-search-controls button {
+    white-space: nowrap;
 }
 
 .core-quick-action-search input[type="search"] {
-    min-inline-size: 16rem;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-outline-variant);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-lowest);
+    color: var(--color-on-surface);
 }
 
 .core-quick-action-results {
@@ -242,7 +304,7 @@
 }
 
 .core-quick-action-results:empty,
-.core-quick-action-search [role="status"]:empty {
+.core-quick-action-list [role="status"]:empty {
     display: none;
 }
 
@@ -253,7 +315,7 @@
 
 .core-quick-action-search [role="status"] {
     margin: 0;
-    color: var(--body-quiet-color);
+    color: inherit;
 }
 
 @media (max-width: 55rem) {
