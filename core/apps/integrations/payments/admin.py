@@ -5,7 +5,7 @@ Admin site registrations for payment transaction logs.
 from django.contrib import admin
 
 from core.apps.integrations.payments import get_payment_log_model
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 PaymentLog = get_payment_log_model()
 

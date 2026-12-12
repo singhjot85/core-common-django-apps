@@ -1,0 +1,46 @@
+{% load i18n %}
+
+<section class="core-dashboard-models" aria-label="{% translate "Models" %}">
+    <!-- <label for="model-filter-input">{% translate "Find a model" %}</label> -->
+    <input id="model-filter-input"
+           type="search"
+           aria-label="{% translate "Find a model" %}"
+           placeholder="{% translate "Search by model or app name" %}"
+           autocomplete="off">
+    <div id="model-groups-container">
+        {% for app in app_list %}
+            <section class="core-dashboard-app"
+                     data-app-name="{{ app.name|lower }}"
+                     aria-labelledby="core-dashboard-app-{{ app.app_label }}">
+                <h2 id="core-dashboard-app-{{ app.app_label }}">
+                    <a href="{{ app.app_url }}">{{ app.name }}</a>
+                </h2>
+                <ul>
+                    {% for model in app.models %}
+                        <li data-model-name="{{ model.name|lower }}">
+                            {% if model.admin_url %}
+                                <a href="{{ model.admin_url }}">{{ model.name }}</a>
+                            {% else %}
+                                <span>{{ model.name }}</span>
+                            {% endif %}
+                            <span class="core-dashboard-model-actions">
+                                {% if model.add_url %}
+                                    <a href="{{ model.add_url }}" class="addlink">{% translate "Add" %}</a>
+                                {% endif %}
+                                {% if model.admin_url %}
+                                    {% if model.view_only %}
+                                        <a href="{{ model.admin_url }}" class="viewlink">{% translate "View" %}</a>
+                                    {% else %}
+                                        <a href="{{ model.admin_url }}" class="changelink">{% translate "Change" %}</a>
+                                    {% endif %}
+                                {% endif %}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% empty %}
+            <p class="core-dashboard-empty">{% translate "You don’t have permission to view or edit anything." %}</p>
+        {% endfor %}
+    </div>
+</section>

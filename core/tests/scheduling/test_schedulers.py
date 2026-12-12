@@ -24,7 +24,7 @@ from core.apps.scheduling.beat.database_scheduler import TenantDatabaseScheduler
 from core.apps.scheduling.celery.tenant_aware import switch_schema_context
 from core.apps.tenants.constants import TenantStatus
 from core.apps.tenants.factories import TenantFactory
-from core.utils.admin import private_admin_site, public_admin_site
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 
 PeriodicTaskConfig = get_periodic_task_config_model()
 

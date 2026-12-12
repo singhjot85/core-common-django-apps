@@ -1,0 +1,19 @@
+{% load i18n %}
+
+{% if dashboard_quick_actions %}
+    <section class="core-dashboard-quick-actions"
+             aria-labelledby="core-quick-actions-title">
+        <h2 id="core-quick-actions-title">{% translate "Quick actions" %}</h2>
+        <div class="core-quick-action-list">
+            {% for action in dashboard_quick_actions %}
+                {% if action.action_sub_type == "search_bar" %}
+                    {% include "admin_settings/components/search_bar.html" %}
+
+                {% elif action.action_sub_type == "action_button" %}
+                    {% include "admin_settings/components/action_button.html" %}
+
+                {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}

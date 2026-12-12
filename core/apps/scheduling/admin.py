@@ -26,7 +26,7 @@ from django_celery_results.admin import (
 from django_celery_results.models import GroupResult, TaskResult
 
 from core.apps.scheduling import get_periodic_task_config_model
-from core.utils.admin import public_admin_site
+from core.libraries.admin_settings.sites import public_admin_site
 
 PeriodicTaskConfig = get_periodic_task_config_model()
 
@@ -82,6 +82,7 @@ class PeriodicTaskAdmin(BasePeriodicTaskAdmin):
     Enhanced public admin for ``django_celery_beat.PeriodicTask`` with tenant fan-out visibility.
     """
 
+    dashboard_shortcut_order = 30
     inlines = [PeriodicTaskConfigInline]
     list_display = (
         "name",
@@ -175,6 +176,7 @@ class TaskResultAdmin(BaseTaskResultAdmin):
     Enhanced public admin for inspecting Celery task execution results.
     """
 
+    dashboard_shortcut_order = 40
     list_display = (
         "task_id",
         "task_name",

@@ -1,0 +1,64 @@
+{% extends "admin/base_site.html" %}
+
+{% load i18n static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/variables.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'admin_settings/css/dashboard.css' %}">
+{% endblock extrastyle %}
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'admin_settings/js/model_filter.js' %}" defer></script>
+    {% if dashboard_quick_actions %}
+        <script type="module" src="{% static 'admin_settings/js/quick_actions.js' %}"></script>
+    {% endif %}
+{% endblock extrahead %}
+{% block bodyclass %}
+    {{ block.super }} core-admin-dashboard
+{% endblock bodyclass %}
+{% block nav-breadcrumbs %}
+{% endblock nav-breadcrumbs %}
+{% block nav-sidebar %}
+{% endblock nav-sidebar %}
+{% block content_title %}
+    {% if dashboard_title %}
+        <h1>{{ dashboard_title }}</h1>
+    {% elif tenant_label %}
+        <h1>{% blocktranslate with label=tenant_label %}{{ label }} Portal{% endblocktranslate %}</h1>
+    {% else %}
+        {{ block.super }}
+    {% endif %}
+{% endblock content_title %}
+{% block content %}
+    <div class="core-dashboard-layout">
+        <div class="core-dashboard-main">
+            {% block dashboard_stats %}
+            {% endblock dashboard_stats %}
+            {% if dashboard_shortcuts %}
+                <nav class="core-dashboard-shortcuts"
+                     aria-label="{% translate "Shortcuts" %}">
+                    <span>{% translate "Shortcuts" %}</span>
+                    <ul class="core-dashboard-list">
+                        {% for shortcut in dashboard_shortcuts %}
+                            <li>
+                                <a href="{{ shortcut.admin_url }}">{{ shortcut.name }}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+            {% endif %}
+            {% include "admin_settings/model_directory.html" %}
+
+        </div>
+        <div class="core-dashboard-side">
+            {% block dashboard_quick_actions %}
+                {% include "admin_settings/quick_actions.html" %}
+
+            {% endblock dashboard_quick_actions %}
+            {% include "admin_settings/recent_actions.html" %}
+
+        </div>
+    </div>
+{% endblock content %}

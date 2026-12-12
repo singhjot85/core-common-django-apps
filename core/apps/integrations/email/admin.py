@@ -8,7 +8,7 @@ from core.apps.integrations.email import (
     get_email_log_model,
     get_email_template_model,
 )
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 EmailLog = get_email_log_model()
 EmailTemplate = get_email_template_model()
@@ -20,6 +20,7 @@ class EmailLogAdmin(admin.ModelAdmin):
     Admin configuration for EmailLog model on the private tenant site.
     """
 
+    dashboard_shortcut_order = 40
     list_display = ("id", "recipient", "subject", "status", "backend", "created")
     list_filter = ("status", "backend")
     search_fields = ("recipient", "subject")
