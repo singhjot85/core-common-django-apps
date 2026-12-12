@@ -164,7 +164,9 @@ class TestQuickActionView:
         """
         button, search = demo_actions
         monkeypatch.setattr(
-            private_admin_site, "quick_action_keys", (button.key, search.key)
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (button.key, search.key),
         )
         request = rf.get("/admin/")
         request.user = UserFactory(is_staff=True, is_superuser=False)
@@ -193,7 +195,11 @@ class TestQuickActionView:
         Dispatch both methods to one action key through the same URL.
         """
         _, search = demo_actions
-        monkeypatch.setattr(private_admin_site, "quick_action_keys", (search.key,))
+        monkeypatch.setattr(
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (search.key,),
+        )
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
         url = execute_url(search)
         get_envelope = payload(search, "GET", {"query": "Ada"})
@@ -226,7 +232,9 @@ class TestQuickActionView:
         """
         button, search = demo_actions
         monkeypatch.setattr(
-            private_admin_site, "quick_action_keys", (button.key, search.key)
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (button.key, search.key),
         )
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
 
@@ -259,7 +267,9 @@ class TestQuickActionView:
         """
         button, search = demo_actions
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=False))
-        monkeypatch.setattr(private_admin_site, "quick_action_keys", ())
+        monkeypatch.setattr(
+            private_admin_site, "get_quick_action_keys", lambda request: ()
+        )
         assert (
             admin_client.post(
                 execute_url(button),
@@ -269,7 +279,11 @@ class TestQuickActionView:
             == 404
         )
 
-        monkeypatch.setattr(private_admin_site, "quick_action_keys", (button.key,))
+        monkeypatch.setattr(
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (button.key,),
+        )
         assert (
             admin_client.post(
                 execute_url(button),
@@ -294,7 +308,11 @@ class TestQuickActionView:
         Require a CSRF token for JSON POSTs to the admin-protected view.
         """
         button, _ = demo_actions
-        monkeypatch.setattr(private_admin_site, "quick_action_keys", (button.key,))
+        monkeypatch.setattr(
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (button.key,),
+        )
         middleware = [
             name
             for name in settings.MIDDLEWARE
@@ -335,7 +353,9 @@ class TestQuickActionView:
                 return PostActionResponse(redirect_url="//outside.example/path")
 
         monkeypatch.setattr(
-            private_admin_site, "quick_action_keys", (UnsafeAction.key,)
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (UnsafeAction.key,),
         )
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
 
@@ -378,7 +398,9 @@ class TestQuickActionView:
                 return PostActionResponse()
 
         monkeypatch.setattr(
-            private_admin_site, "quick_action_keys", (ConfirmedAction.key,)
+            private_admin_site,
+            "get_quick_action_keys",
+            lambda request: (ConfirmedAction.key,),
         )
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
 

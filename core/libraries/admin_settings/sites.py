@@ -20,7 +20,7 @@ from core.libraries.admin_settings.registry import (
     admin_stat_public_registry,
     admin_stat_tenant_registry,
 )
-from core.libraries.admin_settings.signals import admin_context_ready
+from core.libraries.admin_settings.signals import admin_context_ready, admin_urls_ready
 
 if typing.TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
@@ -50,8 +50,17 @@ class CoreAdminSite(admin.AdminSite):
 
     def get_urls(self) -> list:
         """
-        Expose quick action and stat endpoints through admin access checks.
+        Expose built-in endpoints and URLs contributed by signal receivers.
+
+        Side effects:
+            Sends ``admin_urls_ready`` to registered receivers.
         """
+        extra_urls = []
+        responses = admin_urls_ready.send(sender=type(self), site=self)
+        for _, urlpatterns in responses:
+            if urlpatterns is not None:
+                extra_urls.extend(urlpatterns)
+
         return [
             path(
                 "quick-actions/<str:key>/execute/",
@@ -63,6 +72,7 @@ class CoreAdminSite(admin.AdminSite):
                 self.admin_view(partial(refresh_stat, site=self)),
                 name="admin_stat_refresh",
             ),
+            *extra_urls,
             *super().get_urls(),
         ]
 
@@ -160,7 +170,7 @@ class CoreAdminSite(admin.AdminSite):
                 raise ValueError(f"Quick action {key!r} is not registered.")
 
             action = ActionClass()
-            if action.has_permission(request):
+            if action.has_permission(request, self):
                 quick_actions.append(action)
 
         return quick_actions

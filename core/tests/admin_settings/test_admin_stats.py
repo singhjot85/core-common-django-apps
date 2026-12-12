@@ -81,7 +81,11 @@ def stat_provider(monkeypatch):
             """Limit the stat to superusers."""
             return self.stat_input.request.user.is_superuser
 
-    monkeypatch.setattr(private_admin_site, "admin_stat_keys", (UserCountStat.key,))
+    monkeypatch.setattr(
+        private_admin_site,
+        "get_admin_stat_keys",
+        lambda request: (UserCountStat.key,),
+    )
     monkeypatch.setattr(admin_stats.executor, "cache", LocMemCache("stats-test", {}))
     yield UserCountStat, UserCountBuilder
     admin_stats.admin_stat_tenant_registry.unregister(UserCountStat.key)
@@ -162,7 +166,9 @@ class TestAdminStats:
             key = "tests.duplicate_order"
 
         monkeypatch.setattr(
-            private_admin_site, "admin_stat_keys", (first.key, DuplicateOrderStat.key)
+            private_admin_site,
+            "get_admin_stat_keys",
+            lambda request: (first.key, DuplicateOrderStat.key),
         )
         request = stat_input(rf, UserFactory(is_staff=True, is_superuser=True)).request
 
@@ -212,7 +218,9 @@ class TestAdminStats:
             stat.get_response(refresh=True)
         assert stat.get_response() == original
 
-    def test_refresh_checks_site_permission_and_csrf(self, settings, stat_provider):
+    def test_refresh_checks_site_permission_and_csrf(
+        self, settings, stat_provider, monkeypatch
+    ):
         """Block unselected, unauthorized, and tokenless refresh requests."""
         stat_class, _ = stat_provider
         middleware = [
@@ -226,9 +234,15 @@ class TestAdminStats:
             url = reverse("private_admin:admin_stat_refresh", args=[stat_class.key])
             denied = client.post(url)
 
-            private_admin_site.admin_stat_keys = ()
+            monkeypatch.setattr(
+                private_admin_site, "get_admin_stat_keys", lambda request: ()
+            )
             missing = client.post(url)
-            private_admin_site.admin_stat_keys = (stat_class.key,)
+            monkeypatch.setattr(
+                private_admin_site,
+                "get_admin_stat_keys",
+                lambda request: (stat_class.key,),
+            )
 
             csrf_client = Client(enforce_csrf_checks=True)
             csrf_client.force_login(UserFactory(is_staff=True, is_superuser=True))

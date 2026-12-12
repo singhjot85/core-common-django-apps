@@ -73,3 +73,7 @@ class DevCustomerSeeder(BaseSeeder):
     schemas = [settings.TENANT_TYPE_ORGANIZATION]
     is_fixture = False
 ```
+
+## Admin page
+
+`admin.py` connects to the admin settings `admin_urls_ready` signal and contributes `fixture-management/` (URL name `fixture_management`) to both core admin sites. The page is a superuser-only placeholder that currently renders "Hello world"; replace its body in `templates/seeder/fixture_management.html` with the real fixture controls. The admin site's `admin_view` enforces staff access, and the view itself raises `PermissionDenied` for non-superusers.

@@ -37,13 +37,13 @@ An admin can opt into the shortcut row with `dashboard_shortcut_order`. The link
 
 Define a `BaseStatsQueryBuilder` subclass with `model`, a named `manager`, and `get_query()` returning a Django `Q` predicate. The default builder counts matching rows and validates `{"count": integer}` with `CountStatSerializer`; override `execute_query()` when the same row visibility as the owning admin requires a different queryset. Define a `BaseAdminStats` subclass with a namespaced `key`, `label`, `StatOutputType.COUNT`, `admin_order`, `builder`, and `has_permission()`. Set `is_public_scoped` and/or `is_tenant_scoped` to choose the site registries. Import the provider module from the owning app's `AppConfig.ready()` to register it without running queries.
 
-Public and tenant sites include providers from their scoped registries. Override `admin_stat_keys` or `get_admin_stat_keys(request)` to select a subset or change selection per request. Orders must be unique on one dashboard; a clash raises before any stat query. The dashboard and `POST admin-stats/<key>/refresh/` recheck permissions. Results are cached for 60 seconds by admin site, schema, stat key, and user ID; zero counts are cached. Refresh recomputes only the selected stat. Providers that depend on changing permission rules should override `get_cache_key()` so those changes invalidate their cached result.
+Public and tenant sites include providers from their scoped registries. Override `get_admin_stat_keys(request)` to select a subset or change selection per request. Orders must be unique on one dashboard; a clash raises before any stat query. The dashboard and `POST admin-stats/<key>/refresh/` recheck permissions. Results are cached for 60 seconds by admin site, schema, stat key, and user ID; zero counts are cached. Refresh recomputes only the selected stat. Providers that depend on changing permission rules should override `get_cache_key()` so those changes invalidate their cached result.
 
 ## Quick actions
 
 Create a concrete `BaseQuickAction` subclass in `core.libraries.admin_settings.quick_actions` and import its module from the owning app's `AppConfig.ready()`. Defining the class registers its namespaced `key` in the public and/or tenant registry according to `is_public_scoped` and `is_tenant_scoped`; at least one flag is required. Registration runs no hooks or queries. Declare a `label` and `ActionSubType.SEARCH_BAR` or `ActionSubType.ACTION_BUTTON`. Implement `has_permission(request, site)` and `post(PostActionRequest)`; search bars also implement `get(GetActionRequest)`. Return `GetActionResponse(data)` or `PostActionResponse(data, message, redirect_url)`. Hooks may raise `QuickActionError` with a user-safe message. Search results use `data={"results": [{"id": ..., "label": ...}]}`.
 
-Public and tenant sites include their scoped actions by default; hosts can select keys or order through `CoreAdminSite.quick_action_keys` or `get_quick_action_keys(request)`. The dashboard and the single `quick-actions/<key>/execute/` admin endpoint recheck the action permission. The client sends `action_key`, `action_type` (`GET` or `POST`), `action_sub_type`, and `data`. GET is read-only; POST is CSRF-protected and reports messages through Django admin. A POST hook must recheck any selected ID in its current schema. Redirect URLs must stay on the current host. The bundled `Invalidate Cache` search action and `Flush Cache` action button live under `quick_actions/actions/` and appear for superusers when the active cache uses Django Tenants' forward and reverse key functions and supports scoped pattern operations. Flush requires confirmation and deletes only keys in the active schema's cache namespace. Hooks needing external work should use `queue_task()`.
+Public and tenant sites include their scoped actions by default; hosts can select keys or order through `get_quick_action_keys(request)`. The dashboard and the single `quick-actions/<key>/execute/` admin endpoint recheck the action permission. The client sends `action_key`, `action_type` (`GET` or `POST`), `action_sub_type`, and `data`. GET is read-only; POST is CSRF-protected and reports messages through Django admin. A POST hook must recheck any selected ID in its current schema. Redirect URLs must stay on the current host. The bundled `Invalidate Cache` search action and `Flush Cache` action button live under `quick_actions/actions/` and appear for superusers when the active cache uses Django Tenants' forward and reverse key functions and supports scoped pattern operations. Flush requires confirmation and deletes only keys in the active schema's cache namespace. The bundled `Fixture Management` action button is superuser-only and redirects to the seeder library's `fixture_management` page on the active site. Hooks needing external work should use `queue_task()`.
 
 ## Customize admin site context
 
@@ -55,3 +55,30 @@ Connect a receiver from the host app's `AppConfig.ready()`. Return a mapping to 
 def admin_context_overrides(sender, *, site, request, context, **kwargs):
     return {"site_header": "Operations console"}
 ```
+
+## Add custom admin pages
+
+Both core sites send `core.libraries.admin_settings.signals.admin_urls_ready` while building their URL patterns. The sender is the site class and the signal provides `site`. Return a list of URL patterns to mount them before Django's admin catch-all; wrap page views with `site.admin_view()` so the site's staff access checks still apply. Return `None` to contribute nothing.
+
+```python
+from functools import partial
+
+from django.urls import path
+
+from core.libraries.admin_settings.signals import admin_urls_ready
+
+
+def register_admin_urls(sender, *, site, **kwargs):
+    return [
+        path(
+            "reports/",
+            site.admin_view(partial(reports_view, site=site)),
+            name="reports",
+        )
+    ]
+
+
+admin_urls_ready.connect(register_admin_urls, dispatch_uid="app.register_admin_urls")
+```
+
+Connect receivers from the owning app's `AppConfig.ready()`. The seeder library uses this signal to mount its superuser-only `fixture-management/` page (URL name `fixture_management`).
