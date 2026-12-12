@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from .models_abstract import AbstractAdminSettings
 
 
-def get_admin_settings_model():
+def get_admin_settings_model() -> type["AbstractAdminSettings"]:
     """
     Return the active swappable admin settings model.
     """

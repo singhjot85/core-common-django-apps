@@ -11,4 +11,8 @@ class AdminSettings(AbstractAdminSettings):
     """
 
     class Meta(AbstractAdminSettings.Meta):
+        """
+        Allow hosts to replace the concrete admin settings model.
+        """
+
         swappable = "ADMIN_SETTINGS_ADMIN_SETTINGS_MODEL"

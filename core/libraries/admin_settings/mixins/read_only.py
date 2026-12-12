@@ -2,9 +2,16 @@
 Apply per-model read-only settings to Django model admins.
 """
 
+from collections.abc import Callable
+from typing import Any
+
+from django.db import models
+from django.http import HttpRequest
+
 from core.libraries.admin_settings import get_admin_settings_model
 
 AdminSettings = get_admin_settings_model()
+AdminAction = tuple[Callable[..., Any], str, str]
 
 
 class ReadOnlyMixin:
@@ -15,7 +22,7 @@ class ReadOnlyMixin:
     ModelAdmin base, put the mixin first so Django uses its permission hooks.
     """
 
-    def is_read_only(self, request):
+    def is_read_only(self, request: HttpRequest) -> bool:
         """
         Read the active schema's flag once per admin per request.
 
@@ -32,13 +39,15 @@ class ReadOnlyMixin:
             ).exists()
         return flags[self]
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """
         Allow creation only when Django permits it and read-only is disabled.
         """
         return not self.is_read_only(request) and super().has_add_permission(request)
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
         """
         Allow form edits only when Django permits them and read-only is disabled.
         """
@@ -46,7 +55,9 @@ class ReadOnlyMixin:
             request, obj
         )
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(
+        self, request: HttpRequest, obj: models.Model | None = None
+    ) -> bool:
         """
         Allow deletion only when Django permits it and read-only is disabled.
         """
@@ -54,7 +65,14 @@ class ReadOnlyMixin:
             request, obj
         )
 
-    def _filter_actions_by_permissions(self, request, actions):
+    def _filter_actions_by_permissions(
+        self, request: HttpRequest, actions: list[AdminAction]
+    ) -> list[AdminAction]:
+        """
+        Keep custom actions with their declared permissions in read-only mode.
+
+        The built-in bulk delete action is always excluded.
+        """
         if not self.is_read_only(request):
             return super()._filter_actions_by_permissions(request, actions)
 
@@ -62,7 +80,7 @@ class ReadOnlyMixin:
         # would give users an alternate path around the ordinary delete lock.
         base = super()
         write_permissions = {"add", "change", "delete"}
-        allowed = []
+        allowed: list[AdminAction] = []
         for action in actions:
             func, name, _ = action
             if name == "delete_selected":

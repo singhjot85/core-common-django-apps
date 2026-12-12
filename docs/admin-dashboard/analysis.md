@@ -3,17 +3,17 @@
 ## Decisions
 
 - The admin settings library owns the public contracts, dashboard assembly, cache reads and writes, and presentation. Apps and hosts own stat definitions, query scopes, permissions, and destinations. The library uses Django and the existing `core.utils.registry.ClassRegistry` infrastructure. Domain dependencies point from providers to the admin library.
-- Register provider classes under explicit namespaced keys through `ClassRegistry`. `AppConfig.ready()` registers the classes. The dashboard resolves the providers it needs and evaluates stats during a request. A future dedicated dashboard can select from the same providers without changing their query or cache contracts.
-- `AdminStat` contains `stat_type`, `label`, `output_type`, `order`, a `QueryBuilder`, and an optional drill-down URL. `stat_type` is a stable namespaced ID. `COUNT` is the first output type. The renderer receives an evaluated value and its timestamp after the library resolves the stat.
+- Register provider classes under explicit namespaced keys through separate public and tenant `ClassRegistry` instances. Each concrete provider declares at least one site scope. `AppConfig.ready()` imports the classes without running queries. Each dashboard resolves its scoped providers and evaluates stats during a request. A future dedicated dashboard can select from the same providers without changing their query or cache contracts.
+- `BaseAdminStats` contains a namespaced `key`, `label`, `output_type`, `admin_order`, and a `BaseStatsQueryBuilder` subclass. `COUNT` is the first output type. The renderer receives a validated count and its timestamp after the library resolves the stat. A COUNT query uses `.count()` and validates the aggregate; it never serializes every matching row.
 - Orders must be unique within each composed dashboard. The library raises a configuration error identifying both stats when orders collide. Validate the layout before evaluating queries or filtering stats for a particular user. Separate public, tenant, or dedicated dashboards can reuse an order.
 
 ## Query and cache design
 
-- A `QueryBuilder` describes the model, manager, and query predicate. Start with an explicitly named Django manager and a `Q` predicate. Keep query construction lazy. Where the changelist applies request-dependent row scoping, the provider supplies that authorized base queryset for the builder rather than reconstructing its restrictions with a manager and predicate.
+- A `BaseStatsQueryBuilder` describes the model, manager, and `Q` predicate and can override `execute_query()` for request-scoped visibility. Its serializer validates the aggregate output. Keep query construction lazy. Where the changelist applies request-dependent row scoping, the provider must use the same authorized base queryset instead of rebuilding its restrictions with a manager and predicate.
 - Resolve and check provider permissions before accessing the cache. The provider owns the filter semantics and uses the same row visibility as the drill-down. The library evaluates `.count()` on a miss or after expiry, then caches the integer and the time it was computed. A zero count is a valid cached value.
-- Use Django's configured cache, keyed by site, dashboard, schema, stat ID, and effective visibility scope. A cache entry may be shared only where the provider guarantees that authorized users see the same rows. For request-scoped results, use a visibility key that changes when the rules determining access change. A stat without a safe visibility key can still run without caching. A short configurable TTL bounds staleness. Start by evaluating a 60-second default.
-- The per-stat refresh control submits a CSRF-protected POST to the current admin site with the dashboard and stat ID. Resolve the stat again through the registry, recheck access, recompute only the selected count, and replace its cache entry. Update that card's value and timestamp after success. Failed recomputations leave the last successful cached value available until expiry. Return the failure for the requested refresh so the UI can report it.
-- Stats are evaluated only by the permitted dashboard and refresh views. The context signal continues to supply site and tenant identity. There are no model changes, seed data, migrations, or scheduled polling in this phase.
+- Use Django's configured cache, keyed by site, schema, stat ID, and user ID. This conservative scope prevents cross-user and cross-tenant reuse. A 60-second TTL bounds staleness. A provider may override the cache key if it can prove a different scope safe.
+- The per-stat refresh control submits a CSRF-protected POST to the current admin site with the stat ID. Resolve the stat again through the registry, recheck access, recompute only the selected count, and replace its cache entry. Redirect back to the dashboard so the refreshed value appears without querying other cached stats. Failed recomputations leave the last successful cached value available until expiry and follow normal Django error handling.
+- Stats are evaluated only by the permitted dashboard and refresh views. The context signal continues to supply site and tenant identity. There are no model changes, seed data, migrations, settings, retries, background tasks, or scheduled polling in this phase. Cache refresh does not mutate database rows, so no database backup is needed. Errors raise; no PII or secrets are logged.
 
 ## Shortcuts
 
@@ -22,7 +22,7 @@
 
 ## Quick actions
 
-- Use a separate `ClassRegistry` for action classes. Each exposes a namespaced `key`, a user-facing `label`, and `action_sub_type` (`SEARCH_BAR` or `ACTION_BUTTON`). `BaseQuickAction.__init_subclass__` registers concrete classes. The dashboard selects registered keys for that site and checks availability before rendering the control. The owning app or host defines the hooks and their authorization.
+- Use separate public and tenant `ClassRegistry` instances for action classes. Each exposes a namespaced `key`, a user-facing `label`, and `action_sub_type` (`SEARCH_BAR` or `ACTION_BUTTON`). `BaseQuickAction.__init_subclass__` registers concrete classes in their declared scopes. The dashboard selects registered keys for that site and checks availability before rendering the control. The owning app or host defines the hooks and their authorization.
 - `action_type` is the request method (`GET` or `POST`). A search bar exposes `get` and `post`; an action button exposes `post`. The GET hook returns bounded choices with a selection ID and display label. The POST hook rechecks a submitted selection in its current scope.
 - One `quick-actions/<key>/execute/` endpoint accepts an envelope with `action_key`, `action_type`, `action_sub_type`, and `data`. The view in `quick_actions/views.py` is wrapped by the active site's admin access and CSRF checks, then checks the action's permission before dispatching to `get` or `post`. A GET hook reads data. A POST hook owns its operation and transaction or task dispatch.
 - Hooks raise a documented exception with a user-safe message for expected failures. The library executor translates it into an admin error message. Form and redirect responses use Django messages. An asynchronous search response carries the same message for inline display. Unexpected errors use Django's normal error handling.
@@ -32,13 +32,12 @@
 ## Template phase
 
 - Use a single namespaced Django index template for the public and tenant dashboards. Keep the model directory in the dashboard's left column with its own filter and Django's native Add and Change icons. Other admin pages retain Django's standard navigation. Keep dashboard styling scoped to the index.
-- The template provides blocks for stats and quick actions. They render when a host supplies content. The dashboard works independently of their backend.
+- The template provides blocks for stats and quick actions. COUNT cards render above the two-column layout when the site selects registered providers; quick actions stay in the right column. The dashboard works when no stats are selected.
 
 ## Stats phase
 
-1. Publish `AdminStat`, `QueryBuilder`, and the provider registry. Render count cards in the dashboard's stats block.
-2. Add the tenants provider for `tenants.failed_setups`. Match the public tenant changelist's visibility and failure filter. Validate permissions, drill-down consistency, zero counts, cache hits and expiry, targeted refresh, and duplicate order errors.
-3. Verify that site, schema, and visibility scopes stay isolated, and that opening other admin pages does not evaluate dashboard queries. Document the provider and query contracts in the admin settings Readme.
+1. Publish `BaseAdminStats`, `BaseStatsQueryBuilder`, and the provider registry. Render count cards above the dashboard columns. Validate zero counts, cache hits, refresh, permissions, and duplicate order errors.
+2. Later, add the tenants provider for `tenants.failed_setups` in the owning app. Match its public changelist visibility and failure filter; verify drill-down consistency and tenant isolation with real schema data.
 
 ## Follow-up slices
 

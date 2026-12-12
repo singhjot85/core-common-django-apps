@@ -2,8 +2,12 @@
 Expose quick action contracts and register the built-in cache actions.
 """
 
-from . import cache_actions  # noqa: F401
-from .base import BaseQuickAction, action_registry
+from ..registry import (
+    admin_quick_action_public_registry,
+    admin_quick_action_tenant_registry,
+)
+from . import actions  # noqa: F401
+from .base import BaseQuickAction
 from .contracts import (
     ActionSubType,
     GetActionRequest,
@@ -21,5 +25,6 @@ __all__ = [
     "PostActionRequest",
     "PostActionResponse",
     "QuickActionError",
-    "action_registry",
+    "admin_quick_action_public_registry",
+    "admin_quick_action_tenant_registry",
 ]

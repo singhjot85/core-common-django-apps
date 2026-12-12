@@ -32,10 +32,12 @@
     {% endif %}
 {% endblock content_title %}
 {% block content %}
+    {% block dashboard_stats %}
+        {% include "admin_settings/admin_stats.html" %}
+
+    {% endblock dashboard_stats %}
     <div class="core-dashboard-layout">
         <div class="core-dashboard-main">
-            {% block dashboard_stats %}
-            {% endblock dashboard_stats %}
             {% if dashboard_shortcuts %}
                 <nav class="core-dashboard-shortcuts"
                      aria-label="{% translate "Shortcuts" %}">

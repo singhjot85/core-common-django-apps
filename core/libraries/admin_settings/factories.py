@@ -15,4 +15,8 @@ class AdminSettingsFactory(factory.django.DjangoModelFactory):
     """
 
     class Meta:
+        """
+        Resolve the active swappable model for test records.
+        """
+
         model = AdminSettings

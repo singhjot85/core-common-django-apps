@@ -5,9 +5,15 @@ Register app-independent quick action classes without running their hooks.
 import inspect
 import re
 from abc import ABC, abstractmethod
+from typing import Any
 
-from core.utils.registry import ClassRegistry
+from django.contrib.admin import AdminSite
+from django.http import HttpRequest
 
+from ..registry import (
+    admin_quick_action_public_registry,
+    admin_quick_action_tenant_registry,
+)
 from .contracts import (
     ActionSubType,
     GetActionRequest,
@@ -15,8 +21,6 @@ from .contracts import (
     PostActionRequest,
     PostActionResponse,
 )
-
-action_registry = ClassRegistry()
 
 
 class BaseQuickAction(ABC):
@@ -27,19 +31,25 @@ class BaseQuickAction(ABC):
     authorized admin requests, never during application startup.
     """
 
-    key = ""
-    label = ""
+    key: str = ""
+    label: str = ""
     action_sub_type: ActionSubType
-    requires_confirmation = False
+    requires_confirmation: bool = False
+    is_tenant_scoped: bool = False
+    is_public_scoped: bool = False
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """
         Validate and register each complete action by its namespaced key.
         """
         super().__init_subclass__(**kwargs)
 
         if cls._is_valid_action():
-            action_registry.register(cls, key=cls.key)
+            if cls.is_tenant_scoped:
+                admin_quick_action_tenant_registry.register(cls, key=cls.key)
+
+            if cls.is_public_scoped:
+                admin_quick_action_public_registry.register(cls, key=cls.key)
 
     @classmethod
     def _is_valid_action(cls) -> bool:
@@ -61,6 +71,8 @@ class BaseQuickAction(ABC):
 
         if not isinstance(cls.action_sub_type, ActionSubType):
             raise ValueError("Quick actions need a valid action_sub_type.")
+        if not cls.is_tenant_scoped and not cls.is_public_scoped:
+            raise ValueError("Quick actions need at least one site scope.")
         if (
             cls.action_sub_type == ActionSubType.SEARCH_BAR
             and cls.get is BaseQuickAction.get
@@ -70,7 +82,7 @@ class BaseQuickAction(ABC):
         return True
 
     @abstractmethod
-    def has_permission(self, request, site) -> bool:
+    def has_permission(self, request: HttpRequest, site: AdminSite) -> bool:
         """
         Return whether this user can see and execute the action on this site.
         """

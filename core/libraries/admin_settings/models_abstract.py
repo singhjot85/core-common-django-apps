@@ -20,10 +20,14 @@ class AbstractAdminSettings(models.Model):
     post_search_enabled = models.BooleanField(default=False)
 
     class Meta:
+        """
+        Keep these fields abstract so hosts can substitute their own model.
+        """
+
         abstract = True
         verbose_name_plural = "admin settings"
 
-    def __str__(self):
+    def __str__(self) -> str:
         """
         Display the model whose admin these settings control.
         """

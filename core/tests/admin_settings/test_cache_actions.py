@@ -23,12 +23,13 @@ from core.libraries.admin_settings.quick_actions import (
     GetActionRequest,
     PostActionRequest,
     QuickActionError,
-    action_registry,
-    cache_actions,
+    admin_quick_action_public_registry,
+    admin_quick_action_tenant_registry,
 )
-from core.libraries.admin_settings.quick_actions.cache_actions import (
+from core.libraries.admin_settings.quick_actions.actions import (
     FlushCacheAction,
     InvalidateCacheAction,
+    cache_backend,
 )
 from core.libraries.admin_settings.sites import private_admin_site
 
@@ -85,7 +86,7 @@ def scoped_cache(monkeypatch):
     Replace only the cache backend used by bundled actions in this test.
     """
     cache = ScopedCache()
-    monkeypatch.setattr(cache_actions, "cache", cache)
+    monkeypatch.setattr(cache_backend, "cache", cache)
     return cache
 
 
@@ -105,8 +106,12 @@ def test_bundled_cache_actions_register_on_import():
     """
     Register both built-in actions without running cache operations.
     """
-    assert action_registry.get(InvalidateCacheAction.key) is InvalidateCacheAction
-    assert action_registry.get(FlushCacheAction.key) is FlushCacheAction
+    for registry in (
+        admin_quick_action_public_registry,
+        admin_quick_action_tenant_registry,
+    ):
+        assert registry.get(InvalidateCacheAction.key) is InvalidateCacheAction
+        assert registry.get(FlushCacheAction.key) is FlushCacheAction
     assert InvalidateCacheAction.action_sub_type == ActionSubType.SEARCH_BAR
     assert FlushCacheAction.action_sub_type == ActionSubType.ACTION_BUTTON
 

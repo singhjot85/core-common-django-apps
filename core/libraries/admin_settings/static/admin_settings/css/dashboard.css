@@ -25,6 +25,55 @@
     overflow-wrap: anywhere;
 }
 
+.core-dashboard-stats {
+    margin-block-end: var(--space-lg);
+}
+
+.core-dashboard-stats h2 {
+    margin: 0 0 var(--space-sm);
+    font-size: var(--font-size-md);
+}
+
+.core-dashboard-stat-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-sm);
+}
+
+.core-dashboard-stat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-xs);
+    padding: var(--space-md);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    background: var(--body-bg);
+}
+
+.core-dashboard-stat-label {
+    overflow-wrap: anywhere;
+}
+
+.core-dashboard-stat-refresh {
+    border: 0;
+    background: transparent;
+    color: var(--body-fg);
+    cursor: pointer;
+    font-size: var(--font-size-lg);
+    line-height: 1;
+}
+
+.core-dashboard-stat-refresh:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.core-dashboard-stat-value {
+    grid-column: 1 / -1;
+    font-size: var(--font-size-xl);
+}
+
 .core-dashboard-layout {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);

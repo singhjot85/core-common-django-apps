@@ -20,9 +20,40 @@ from core.libraries.admin_settings.quick_actions import (
     PostActionRequest,
     PostActionResponse,
     QuickActionError,
-    action_registry,
+    admin_quick_action_public_registry,
+    admin_quick_action_tenant_registry,
 )
-from core.libraries.admin_settings.sites import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
+
+
+def test_action_registry_requires_scope():
+    """
+    Reject a concrete action without a public or tenant site scope.
+    """
+    with pytest.raises(ValueError, match="at least one site scope"):
+
+        class UnscopedAction(BaseQuickAction):
+            key = "tests.unscoped"
+            label = "Unscoped"
+            action_sub_type = ActionSubType.ACTION_BUTTON
+
+            def has_permission(self, request, site):
+                return True
+
+            def post(self, action_request):
+                return PostActionResponse()
+
+
+def test_action_registry_separates_public_and_tenant_sites(rf, demo_actions):
+    """
+    Keep tenant-only actions off the public dashboard by default.
+    """
+    button, search = demo_actions
+
+    assert button.key in private_admin_site.get_quick_action_keys(rf.get("/admin/"))
+    assert search.key in private_admin_site.get_quick_action_keys(rf.get("/admin/"))
+    assert admin_quick_action_public_registry.get(button.key) is None
+    assert button.key not in public_admin_site.get_quick_action_keys(rf.get("/admin/"))
 
 
 @pytest.fixture(scope="module")
@@ -35,6 +66,7 @@ def demo_actions():
         key = "tests.open_customers"
         label = "Open customers"
         action_sub_type = ActionSubType.ACTION_BUTTON
+        is_tenant_scoped = True
 
         def has_permission(self, request, site):
             """
@@ -56,6 +88,7 @@ def demo_actions():
         key = "tests.pick_customer"
         label = "Pick a customer"
         action_sub_type = ActionSubType.SEARCH_BAR
+        is_tenant_scoped = True
 
         def has_permission(self, request, site):
             """
@@ -84,8 +117,8 @@ def demo_actions():
             return PostActionResponse(message="Customer selected")
 
     yield ActionButton, SearchAction
-    action_registry.unregister(ActionButton.key)
-    action_registry.unregister(SearchAction.key)
+    admin_quick_action_tenant_registry.unregister(ActionButton.key)
+    admin_quick_action_tenant_registry.unregister(SearchAction.key)
 
 
 @pytest.fixture
@@ -287,6 +320,7 @@ class TestQuickActionView:
             key = "tests.unsafe_redirect"
             label = "Unsafe redirect"
             action_sub_type = ActionSubType.ACTION_BUTTON
+            is_tenant_scoped = True
 
             def has_permission(self, request, site):
                 """
@@ -313,7 +347,7 @@ class TestQuickActionView:
                     content_type="application/json",
                 )
         finally:
-            action_registry.unregister(UnsafeAction.key)
+            admin_quick_action_tenant_registry.unregister(UnsafeAction.key)
 
     def test_confirmation_is_checked_before_host_action_runs(
         self, admin_client, monkeypatch
@@ -328,6 +362,7 @@ class TestQuickActionView:
             label = "Confirmed action"
             action_sub_type = ActionSubType.ACTION_BUTTON
             requires_confirmation = True
+            is_tenant_scoped = True
 
             def has_permission(self, request, site):
                 """
@@ -359,7 +394,7 @@ class TestQuickActionView:
                 content_type="application/json",
             )
         finally:
-            action_registry.unregister(ConfirmedAction.key)
+            admin_quick_action_tenant_registry.unregister(ConfirmedAction.key)
 
         assert denied.status_code == 400
         assert denied.json() == {"error": "Confirm this action first."}
@@ -390,6 +425,7 @@ def test_search_action_requires_get_hook():
             key = "tests.missing_search_hook"
             label = "Missing search hook"
             action_sub_type = ActionSubType.SEARCH_BAR
+            is_tenant_scoped = True
 
             def has_permission(self, request, site):
                 """

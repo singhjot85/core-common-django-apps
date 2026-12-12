@@ -2,15 +2,17 @@
 Execute registered quick actions through one admin-protected endpoint.
 """
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING, Any
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpRequest, JsonResponse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
-from .base import action_registry
 from .contracts import (
     ActionSubType,
     GetActionRequest,
@@ -20,8 +22,11 @@ from .contracts import (
     QuickActionError,
 )
 
+if TYPE_CHECKING:
+    from core.libraries.admin_settings.sites import CoreAdminSite
 
-def _read_envelope(request) -> dict:
+
+def _read_envelope(request: HttpRequest) -> dict[str, Any]:
     """
     Read the same action envelope from GET parameters or a POST JSON body.
     """
@@ -43,7 +48,9 @@ def _read_envelope(request) -> dict:
 
 
 @require_http_methods(["GET", "POST"])
-def execute_action(request, key: str, *, site):
+def execute_action(
+    request: HttpRequest, key: str, *, site: CoreAdminSite
+) -> JsonResponse:
     """
     Resolve one selected action, check permission, and call its method hook.
 
@@ -53,7 +60,7 @@ def execute_action(request, key: str, *, site):
     if key not in site.get_quick_action_keys(request):
         raise Http404("Quick action is unavailable on this site.")
 
-    action_class = action_registry.get(key)
+    action_class = site.quick_action_registry.get(key)
     if action_class is None:
         raise Http404("Quick action not found.")
 

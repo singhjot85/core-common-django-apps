@@ -1,5 +1,5 @@
 import typing
-from functools import cached_property
+from collections.abc import KeysView, ValuesView
 
 from core.exceptions import RegistryException
 from core.utils.registry.base import BaseRegistry
@@ -56,9 +56,18 @@ class ClassRegistry(BaseRegistry):
 
         return None
 
-    @cached_property
-    def values(self):
-        """Get list of values inside the registry"""
+    @property
+    def keys(self) -> KeysView[str]:
+        """
+        Return live registration keys, including later additions.
+        """
+        return self._registry.keys()
+
+    @property
+    def values(self) -> ValuesView[typing.Any]:
+        """
+        Return registered classes, including later additions.
+        """
         return self._registry.values()
 
     def get(self, key: str) -> typing.Any:
