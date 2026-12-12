@@ -22,11 +22,12 @@
 
 ## Quick actions
 
-- Use a separate `ClassRegistry` for action classes. Each exposes a namespaced `key`, a user-facing `label`, and `action_type`. The dashboard selects registered keys for that site and checks availability before rendering the control. The owning app or host defines the hooks and their authorization.
-- `SEARCH` exposes `search` and `action`. The search hook receives the request and query and returns a bounded list of choices, each with a selection ID and display label. The action hook receives the submitted selection and rechecks it in the current scope. `BUTTON` exposes only `action`.
-- The admin library exposes a search executor through GET and an action executor through CSRF-protected POST. Both are wrapped with the active site's Django admin access checks. Resolve the action key for the requested dashboard, verify the action type and hook, and check the app's permission before calling it. A search hook reads data. An action hook owns the operation and its transaction or task dispatch.
+- Use a separate `ClassRegistry` for action classes. Each exposes a namespaced `key`, a user-facing `label`, and `action_sub_type` (`SEARCH_BAR` or `ACTION_BUTTON`). `BaseQuickAction.__init_subclass__` registers concrete classes. The dashboard selects registered keys for that site and checks availability before rendering the control. The owning app or host defines the hooks and their authorization.
+- `action_type` is the request method (`GET` or `POST`). A search bar exposes `get` and `post`; an action button exposes `post`. The GET hook returns bounded choices with a selection ID and display label. The POST hook rechecks a submitted selection in its current scope.
+- One `quick-actions/<key>/execute/` endpoint accepts an envelope with `action_key`, `action_type`, `action_sub_type`, and `data`. The view in `quick_actions/views.py` is wrapped by the active site's admin access and CSRF checks, then checks the action's permission before dispatching to `get` or `post`. A GET hook reads data. A POST hook owns its operation and transaction or task dispatch.
 - Hooks raise a documented exception with a user-safe message for expected failures. The library executor translates it into an admin error message. Form and redirect responses use Django messages. An asynchronous search response carries the same message for inline display. Unexpected errors use Django's normal error handling.
-- An action can return a result with an optional success message or redirect to a server-resolved admin URL. A Fixture Management button can return its owning app's page URL, which retains its own view permissions. Apply the redirect with a normal POST-to-GET flow. The admin library depends on the result contract and the registered key.
+- A POST action can return an optional success message or redirect to a server-resolved same-host URL. A Fixture Management action button can return its owning app's page URL, which retains its own view permissions. The admin library depends on the response contract and registered key.
+- The bundled cache actions are `Invalidate Cache` (search and delete one key) and `Flush Cache` (confirmed, current-schema key deletion). They require a superuser and a cache backend with tenant-aware key generation and scoped pattern operations. The client uses `actionService.js` for all API requests.
 
 ## Template phase
 
@@ -41,5 +42,5 @@
 
 ## Follow-up slices
 
-1. Add the Quick Action registry, executors, and controls. Verify that a search action can return a scoped selection, that button actions can redirect, and that permissions, errors, invalid action keys, and direct endpoint requests behave consistently.
+1. Add the Quick Action registry, executor, and controls. Verify that a search action can return a scoped selection, action buttons can redirect, and permissions, errors, invalid action keys, and direct endpoint requests behave consistently. This slice lives in `core/libraries/admin_settings/quick_actions/`.
 2. Wire individual Quick Actions from the apps that own them. Choose per-action confirmation rules with the owner when adding destructive operations.

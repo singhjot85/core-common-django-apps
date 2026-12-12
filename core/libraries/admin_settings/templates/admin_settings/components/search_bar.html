@@ -1,0 +1,28 @@
+{% load i18n %}
+
+{% translate "No matches found." as empty_message %}
+{% translate "Action failed. Try again." as error_message %}
+{% translate "Search" as search_placeholder %}
+<form method="post"
+      action="{% url 'admin:quick_action_execute' action.key %}"
+      class="core-quick-action-search"
+      data-quick-action-form
+      data-action-key="{{ action.key }}"
+      data-action-sub-type="{{ action.action_sub_type }}"
+      data-execute-url="{% url 'admin:quick_action_execute' action.key %}"
+      data-empty-message="{{ empty_message }}"
+      data-error-message="{{ error_message }}">
+    {% csrf_token %}
+    <label for="quick-action-query-{{ forloop.counter }}">{{ action.label }}</label>
+    <input id="quick-action-query-{{ forloop.counter }}"
+           type="search"
+           autocomplete="off"
+           minlength="3"
+           maxlength="100"
+           placeholder="{{ search_placeholder }}">
+    <input type="hidden" name="selection_id">
+    <ul class="core-quick-action-results">
+    </ul>
+    <p role="status" aria-live="polite"></p>
+    <button type="submit" disabled>{% translate "Run action" %}</button>
+</form>

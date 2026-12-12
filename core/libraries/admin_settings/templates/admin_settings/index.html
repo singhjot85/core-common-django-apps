@@ -11,6 +11,9 @@
 {% block extrahead %}
     {{ block.super }}
     <script src="{% static 'admin_settings/js/model_filter.js' %}" defer></script>
+    {% if dashboard_quick_actions %}
+        <script type="module" src="{% static 'admin_settings/js/quick_actions.js' %}"></script>
+    {% endif %}
 {% endblock extrahead %}
 {% block bodyclass %}
     {{ block.super }} core-admin-dashboard
@@ -49,6 +52,8 @@
             {% include "admin_settings/model_directory.html" %}
 
             {% block dashboard_quick_actions %}
+                {% include "admin_settings/quick_actions.html" %}
+
             {% endblock dashboard_quick_actions %}
         </div>
         {% include "admin_settings/recent_actions.html" %}

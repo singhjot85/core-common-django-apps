@@ -31,7 +31,13 @@ Use `core.libraries.admin_settings.mixins.ReadOnlyMixin` first in the inheritanc
 
 Both sites use `admin_settings/index.html` for shortcuts, a permission-filtered model directory, and the signed-in user's recent activity. The model directory sits in the dashboard's left column, uses Django's native Add and Change links, and can be filtered by model name. Other admin pages retain Django's standard navigation.
 
-An admin can opt into the shortcut row with `dashboard_shortcut_order`. The link and model name come from the active site's available models. Hosts can also provide `dashboard_title` and authorized `AdminShortcut(admin_url, name, order)` entries through admin context. The dashboard sorts all shortcuts by order. Set `CoreAdminSite.index_template` on a subclass to use a different template.
+An admin can opt into the shortcut row with `dashboard_shortcut_order`. The link and model name come from the active site's available models. `CoreAdminSite._dashboard_shortcuts()` returns links sorted by order and can be overridden by a host site. Hosts can provide `dashboard_title` through admin context. Set `CoreAdminSite.index_template` on a subclass to use a different template.
+
+## Quick actions
+
+Create a concrete `BaseQuickAction` subclass in `core.libraries.admin_settings.quick_actions` and import its module from the owning app's `AppConfig.ready()`. Defining the class registers its namespaced `key` in `action_registry` without running hooks or queries. Declare a `label` and `ActionSubType.SEARCH_BAR` or `ActionSubType.ACTION_BUTTON`. Implement `has_permission(request, site)` and `post(PostActionRequest)`; search bars also implement `get(GetActionRequest)`. Return `GetActionResponse(data)` or `PostActionResponse(data, message, redirect_url)`. Hooks may raise `QuickActionError` with a user-safe message. Search results use `data={"results": [{"id": ..., "label": ...}]}`.
+
+The host selects keys in order through `CoreAdminSite.quick_action_keys` or `get_quick_action_keys(request)`. The dashboard and the single `quick-actions/<key>/execute/` admin endpoint recheck the action permission. The client sends `action_key`, `action_type` (`GET` or `POST`), `action_sub_type`, and `data`. GET is read-only; POST is CSRF-protected and reports messages through Django admin. A POST hook must recheck any selected ID in its current schema. Redirect URLs must stay on the current host. The bundled `Invalidate Cache` search action and `Flush Cache` action button appear for superusers when the active cache uses Django Tenants' forward and reverse key functions and supports scoped pattern operations. Flush requires confirmation and deletes only keys in the active schema's cache namespace. Hooks needing external work should use `queue_task()`.
 
 ## Customize admin site context
 

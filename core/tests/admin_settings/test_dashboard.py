@@ -15,7 +15,6 @@ from core.apps.crm import get_customer_model
 from core.apps.crm.factories import CustomerFactory
 from core.apps.tenants.factories import TenantFactory
 from core.apps.users.factories import UserFactory
-from core.libraries.admin_settings.dashboard import AdminShortcut
 from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 
 Customer = get_customer_model()
@@ -120,17 +119,11 @@ class TestAdminDashboard:
         assert b"OwnActivity Example" in response.content
         assert b"OtherActivity Example" not in response.content
 
-    def test_dashboard_orders_host_shortcuts(self, rf):
+    def test_dashboard_orders_model_shortcuts(self, rf):
         """
-        Render a custom dashboard title and sort the links the host supplies.
+        Render a custom title and receive model shortcuts already sorted.
         """
         user = UserFactory(is_staff=True, is_superuser=True)
-        customers = AdminShortcut(
-            reverse("private_admin:crm_customer_changelist"), "Customers", 10
-        )
-        invoices = AdminShortcut(
-            reverse("private_admin:invoices_invoice_changelist"), "Invoices", 20
-        )
 
         response = render_dashboard(
             private_admin_site,
@@ -138,8 +131,11 @@ class TestAdminDashboard:
             user,
             TenantFactory.build(),
             dashboard_title="Operations",
-            dashboard_shortcuts=[invoices, customers],
         )
 
         assert b"<h1>Operations</h1>" in response.content
-        assert response.context_data["dashboard_shortcuts"] == [customers, invoices]
+        shortcuts = response.context_data["dashboard_shortcuts"]
+        assert shortcuts
+        assert [shortcut.order for shortcut in shortcuts] == sorted(
+            shortcut.order for shortcut in shortcuts
+        )

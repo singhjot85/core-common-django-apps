@@ -1,0 +1,20 @@
+{% load i18n %}
+
+{% translate "Action failed. Try again." as error_message %}
+<form method="post"
+      action="{% url 'admin:quick_action_execute' action.key %}"
+      data-quick-action-form
+      data-action-key="{{ action.key }}"
+      data-action-sub-type="{{ action.action_sub_type }}"
+      data-execute-url="{% url 'admin:quick_action_execute' action.key %}"
+      data-error-message="{{ error_message }}">
+    {% csrf_token %}
+    {% if action.requires_confirmation %}
+        <label>
+            <input type="checkbox" data-confirmation required>
+            {% blocktranslate with label=action.label %}Confirm {{ label }}{% endblocktranslate %}
+        </label>
+    {% endif %}
+    <button type="submit" disabled>{{ action.label }}</button>
+    <p role="status" aria-live="polite"></p>
+</form>
