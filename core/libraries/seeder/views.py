@@ -29,6 +29,10 @@ from core.libraries.seeder.management.commands.seed_development_data import (
 from core.libraries.seeder.management.commands.seed_fixtures import (
     autodiscover_fixtures,
 )
+from core.libraries.seeder.methods.defaults import (
+    GetorCreateObject,
+    UpdateOrCreateObject,
+)
 from core.libraries.seeder.registry import fixture_registry, seeder_registry
 from core.libraries.seeder.runner import SeederRunner
 from core.utils.checks import is_multi_tenant
@@ -408,7 +412,16 @@ def _load_item(
 
             for schema_name in _resolve_target_schemas(seeder_cls, runner, site):
                 with core_schema_context(schema_name):
-                    instances = seeder_cls().run(data=validated)
+                    seeder = seeder_cls()
+                    # Explicit UI loads should overwrite existing records with the chosen source.
+                    if type(seeder.method) is GetorCreateObject:
+                        seeder.method = UpdateOrCreateObject(
+                            model=seeder.method.model,
+                            lookup_fields=seeder.method.lookup_fields,
+                            default_fields=seeder.method.default_fields,
+                            related_seeder_map=seeder.method.related_seeder_map,
+                        )
+                    instances = seeder.run(data=validated)
                     total_seeded += len(instances)
 
     return total_seeded

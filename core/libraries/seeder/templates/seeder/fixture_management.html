@@ -49,11 +49,10 @@
         </header>
         <div id="fixture-status-banner"
              class="fm-status-banner fm-status-info"
+             hidden
              role="status"
              aria-live="polite">
-            <p id="fixture-status-text" class="fm-status-text">
-                {% translate "Select fixture files and choose a source path, then click Load." %}
-            </p>
+            <p id="fixture-status-text" class="fm-status-text"></p>
             <button id="dismiss-status-btn"
                     type="button"
                     class="fm-dismiss-btn"
@@ -85,11 +84,24 @@
                                 <span class="fm-name" title="{{ item.key }}">{{ item.display_name }}</span>
                             </div>
                             <div class="fm-col-source">
+                                {% with default_origin=item.sources.0.origin %}
+                                    <span class="fm-source-chip {% if default_origin == 'core' %}fm-chip-core{% elif default_origin == 'host-repo' %}fm-chip-host{% else %}fm-chip-neutral{% endif %}">
+                                        {% if default_origin == "core" %}
+                                            {% translate "Core" %}
+                                        {% elif default_origin == "host-repo" %}
+                                            {% translate "Host" %}
+                                        {% else %}
+                                            {{ default_origin }}
+                                        {% endif %}
+                                    </span>
+                                {% endwith %}
                                 <label class="fm-sr-only" for="source-fixture-{{ forloop.counter }}">
                                     {% blocktranslate with name=item.display_name %}Source for {{ name }}{% endblocktranslate %}
                                 </label>
                                 <select id="source-fixture-{{ forloop.counter }}" class="fm-source-select">
-                                    {% for src in item.sources %}<option value="{{ src.id }}">{{ src.label }}</option>{% endfor %}
+                                    {% for src in item.sources %}
+                                        <option value="{{ src.id }}" data-origin="{{ src.origin }}">{{ src.label }}</option>
+                                    {% endfor %}
                                 </select>
                             </div>
                             <div class="fm-col-action">
@@ -139,11 +151,24 @@
                                     <span class="fm-name" title="{{ item.key }}">{{ item.display_name }}</span>
                                 </div>
                                 <div class="fm-col-source">
+                                    {% with default_origin=item.sources.0.origin %}
+                                        <span class="fm-source-chip {% if default_origin == 'core' %}fm-chip-core{% elif default_origin == 'host-repo' %}fm-chip-host{% else %}fm-chip-neutral{% endif %}">
+                                            {% if default_origin == "core" %}
+                                                {% translate "Core" %}
+                                            {% elif default_origin == "host-repo" %}
+                                                {% translate "Host" %}
+                                            {% else %}
+                                                {{ default_origin }}
+                                            {% endif %}
+                                        </span>
+                                    {% endwith %}
                                     <label class="fm-sr-only" for="source-dev-{{ forloop.counter }}">
                                         {% blocktranslate with name=item.display_name %}Source for {{ name }}{% endblocktranslate %}
                                     </label>
                                     <select id="source-dev-{{ forloop.counter }}" class="fm-source-select">
-                                        {% for src in item.sources %}<option value="{{ src.id }}">{{ src.label }}</option>{% endfor %}
+                                        {% for src in item.sources %}
+                                            <option value="{{ src.id }}" data-origin="{{ src.origin }}">{{ src.label }}</option>
+                                        {% endfor %}
                                     </select>
                                 </div>
                                 <div class="fm-col-action">

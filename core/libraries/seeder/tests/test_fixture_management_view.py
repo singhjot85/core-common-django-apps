@@ -268,6 +268,15 @@ class TestFixtureManagementView:
         )
 
         with core_schema_context("fm_host_override"):
+            CustomerPreferenceType.objects.update_or_create(
+                code="dark_mode",
+                defaults={
+                    "label": "Old Core Label",
+                    "data_type": "bool",
+                    "default_value": False,
+                    "values": [],
+                },
+            )
             admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
             response = admin_client.post(
                 reverse("private_admin:fixture_management"),

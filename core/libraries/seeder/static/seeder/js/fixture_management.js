@@ -141,6 +141,32 @@
         });
     }
 
+    root.querySelectorAll(".fm-source-select").forEach(function (select) {
+        select.addEventListener("change", function () {
+            var row = select.closest(".fm-row");
+            if (!row) {
+                return;
+            }
+            var chip = row.querySelector(".fm-source-chip");
+            var selectedOption = select.options[select.selectedIndex];
+            if (!chip || !selectedOption) {
+                return;
+            }
+            var origin = selectedOption.dataset.origin || "";
+            chip.classList.remove("fm-chip-core", "fm-chip-host", "fm-chip-neutral");
+            if (origin === "core") {
+                chip.textContent = "Core";
+                chip.classList.add("fm-chip-core");
+            } else if (origin === "host-repo") {
+                chip.textContent = "Host";
+                chip.classList.add("fm-chip-host");
+            } else {
+                chip.textContent = origin;
+                chip.classList.add("fm-chip-neutral");
+            }
+        });
+    });
+
     root.querySelectorAll("[data-load-single]").forEach(function (btn) {
         btn.addEventListener("click", function () {
             var row = btn.closest(".fm-row");
