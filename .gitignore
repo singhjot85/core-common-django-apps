@@ -178,3 +178,8 @@ sample_project/compose/local/database/pg_dump/*
 !sample_project/compose/local/database/pg_dump/.gitkeep
 sample_project/compose/local/database/pg_backup/*
 !sample_project/compose/local/database/pg_backup/.gitkeep
+
+# Static collection and runtime media/branding uploads
+staticfiles/
+media/
+public_branding/

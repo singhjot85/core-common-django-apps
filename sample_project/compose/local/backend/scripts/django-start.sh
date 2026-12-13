@@ -6,6 +6,9 @@ set -o nounset
 
 ENABLE_DEBUGPY=${ENABLE_DEBUGPY:-0}
 
+echo "Collecting static files..."
+python sample_project/manage.py collectstatic --noinput
+
 echo "Running Django now..."
 
 if [ "$ENABLE_DEBUGPY" = "1" ]; then

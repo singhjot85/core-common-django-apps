@@ -27,7 +27,8 @@ Tenant Saved
   - `status`: Tracks tenant provisioning state using [`TenantStatus`](./constants.py#L5-L13) (`PROVISIONING`, `READY`, `FAILED`).
 - **[`AbstractDomain`](./models_abstract.py#L75-L87)**: Tenant domain routing model subclassing `DomainMixin`.
 - **[`AbstractTenantContactInfo`](./models_abstract.py#L89-L118)**: Structured contact information ([`TenantContactInfoChoices`](./constants.py#L15-L23): `EMAIL`, `ADDRESS`, `PHONE`).
-- **[`AbstractTenantBranding`](./models_abstract.py#L120-L141)**: One-to-one tenant branding and customization store.
+- **[`AbstractTenantBranding`](./models_abstract.py)**: One-to-one tenant branding and customization store.
+- **[`AbstractTenantBrandingAsset`](./models_abstract.py)**: Per-slot public branding asset (`brand_logo`, `favicon`, `auth_hero`, extensible via [`BrandingAssetSlotChoices`](./constants.py)) stored on `STORAGES["public_branding"]` with unique keys per upload.
 
 ### Swappable Concrete Models ([`models.py`](./models.py))
 
@@ -35,6 +36,12 @@ Tenant Saved
 - [`Domain`](./models.py#L14-L22) (`TENANTS_DOMAIN_MODEL`)
 - [`TenantContactInfo`](./models.py#L24-L32) (`TENANTS_CONTACT_INFO_MODEL`)
 - [`TenantBranding`](./models.py#L34-L42) (`TENANTS_BRANDING_MODEL`)
+- [`TenantBrandingAsset`](./models.py) (`TENANTS_BRANDING_ASSET_MODEL`)
+
+## Settings & Fixtures
+
+- [`TenantsSettings`](./app_settings.py) (`CORE_TENANTS_SETTINGS`): `SEED_FIXTURES_ON_PROVISION` (`bool`, default `True`), `ALLOWED_BRANDING_ASSET_EXTENSIONS` (`list[str]`, default `[".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"]`).
+- [`TenantBrandingFixtureSeeder`](./fixtures/seeder.py): `is_fixture=True` seeder loading default branding (`details` + related [`TenantBrandingAssetFixtureSeeder`](./fixtures/seeder.py) assets from `assets/defaults/` via `set_file()`).
 
 ## Tasks & API
 

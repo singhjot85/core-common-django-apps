@@ -16,6 +16,7 @@
         <meta name="keywords"
               content="login, signup, authentication, {{ project_label }}">
         <title>{{ project_label }} — {{ labels.sign_in }}</title>
+        {% if favicon_url %}<link rel="icon" href="{{ favicon_url }}">{% endif %}
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
@@ -28,9 +29,10 @@
     <body>
         <main class="auth-layout">
             <!-- Left Visual / Branding Panel -->
+            {% set hero_image_url = auth_hero_image_url|default(auth_hero_url|default('', true), true) %}
             <section class="auth-hero-panel" aria-label="{{ project_label }}">
-                {% if auth_hero_image_url %}
-                    <img src="{{ auth_hero_image_url }}"
+                {% if hero_image_url %}
+                    <img src="{{ hero_image_url }}"
                          alt="{{ project_label }}"
                          width="1200"
                          height="900"
@@ -52,11 +54,15 @@
                     </a>
                 </div>
                 <div class="auth-hero-copy">
-                    <h2 class="auth-hero-title">{{ auth_hero_title|default("Calm, secure access for modern operations.", true) }}</h2>
+                    {% set details = branding_details|default({}, true) %}
+                    <h2 class="auth-hero-title">
+                        {{ details.auth_hero_title|default(auth_hero_title|default("Calm, secure access for modern operations.", true) , true) }}
+                    </h2>
                     <p class="auth-hero-description">
-                        {{ auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) }}
+                        {{ details.auth_hero_description|default(auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) , true) }}
                     </p>
-                    {% if copyright_text %}<p class="auth-hero-copyright">{{ copyright_text }}</p>{% endif %}
+                    {% set resolved_copyright = details.copyright_text|default(copyright_text, true) %}
+                    {% if resolved_copyright %}<p class="auth-hero-copyright">{{ resolved_copyright }}</p>{% endif %}
                 </div>
             </section>
             <!-- Right Authentication Card Panel -->

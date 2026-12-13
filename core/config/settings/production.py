@@ -54,11 +54,51 @@ if CLOUDFLARE_R2_CUSTOM_DOMAIN:
 else:
     MEDIA_URL = "/media/"
 
+PUBLIC_BRANDING_BUCKET_NAME = os.getenv("PUBLIC_BRANDING_BUCKET_NAME", "")
+PUBLIC_BRANDING_CUSTOM_DOMAIN = os.getenv("PUBLIC_BRANDING_CUSTOM_DOMAIN", "")
+
+if PUBLIC_BRANDING_BUCKET_NAME:
+    public_branding_storage = {
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+        "OPTIONS": {
+            "bucket_name": PUBLIC_BRANDING_BUCKET_NAME,
+            "endpoint_url": CLOUDFLARE_R2_ENDPOINT_URL,
+            "region_name": "auto",
+            "signature_version": "s3v4",
+            "file_overwrite": False,
+            "default_acl": None,
+            "querystring_auth": False,
+            **(
+                {
+                    "access_key": CLOUDFLARE_R2_ACCESS_KEY_ID,
+                    "secret_key": CLOUDFLARE_R2_SECRET_ACCESS_KEY,
+                }
+                if CLOUDFLARE_R2_ACCESS_KEY_ID and CLOUDFLARE_R2_SECRET_ACCESS_KEY
+                else {}
+            ),
+            **(
+                {"custom_domain": PUBLIC_BRANDING_CUSTOM_DOMAIN}
+                if PUBLIC_BRANDING_CUSTOM_DOMAIN
+                else {}
+            ),
+        },
+    }
+else:
+    # Fall back to persistent disk mounted read-only into Nginx when no public bucket is configured.
+    public_branding_storage = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": PUBLIC_BRANDING_ROOT,
+            "base_url": PUBLIC_BRANDING_URL,
+        },
+    }
+
 STORAGES = {
     "default": {
         "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
         "OPTIONS": r2_options,
     },
+    "public_branding": public_branding_storage,
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },

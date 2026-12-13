@@ -295,7 +295,12 @@ broker-cli: docker-broker-cli
 # --------------------------
 # 	Common Dev targets
 # --------------------------
-.PHONY: poetry
+.PHONY: poetry, collectstatic
+
+docker-django-collectstatic:
+	@echo "⌛ Collecting static files...\n"
+	${TEMP_DJANGO_CONTAINER} python ${PATH_TO_MANAGE} collectstatic --noinput
+collectstatic: docker-django-collectstatic
 
 docker-poetry:
 	@echo "⌛ Executing poetry command $(if $(CMD),$(CMD),$(POETRY_COMMAND))..."

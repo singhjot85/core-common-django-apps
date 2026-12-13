@@ -37,6 +37,12 @@ class BaseAuthTemplateView(CoreTemplateView):
     redirect_authenticated_user: bool = True
 
     include_branding = True
+    branding_assets = ("brand_logo", "favicon", "auth_hero")
+    branding_asset_fallbacks = {
+        "brand_logo": "/defaults/brand-logo.svg",
+        "favicon": "/defaults/favicon.svg",
+        "auth_hero": "/defaults/auth-hero.svg",
+    }
     include_auth_routes = True
     include_legal_routes = True
     include_redirect_url = True

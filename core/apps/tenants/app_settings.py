@@ -20,3 +20,9 @@ class TenantsSettings(BaseSettings):
             "a new tenant schema."
         ),
     )
+
+    ALLOWED_BRANDING_ASSET_EXTENSIONS: list[str] = Settings(
+        default=[".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico"],
+        data_type=list,
+        help_text="Allowed file extensions for public tenant branding assets.",
+    )

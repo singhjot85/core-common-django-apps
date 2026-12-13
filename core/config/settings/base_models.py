@@ -12,6 +12,7 @@ TENANTS_TENANT_MODEL = "tenants.Tenants"
 TENANTS_DOMAIN_MODEL = "tenants.Domain"
 TENANTS_CONTACT_INFO_MODEL = "tenants.TenantContactInfo"
 TENANTS_BRANDING_MODEL = "tenants.TenantBranding"
+TENANTS_BRANDING_ASSET_MODEL = "tenants.TenantBrandingAsset"
 
 # App Settings & Seeder Library Apps
 SWAPPABLE_SETTINGS_APP = "core.libraries.swappable_settings"

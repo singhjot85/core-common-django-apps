@@ -10,12 +10,17 @@ class TenantsConfig(AppConfig):
 
     def ready(self):
         """
-        Connect the tenant admin context receiver after Django loads the apps.
+        Register default branding asset slots and connect tenant admin receivers.
         """
+        from core.apps.tenants.constants import (  # noqa: PLC0415
+            BrandingAssetSlotChoices,
+            DefaultBrandingAssetSlotChoices,
+        )
         from core.apps.tenants.recievers import (  # noqa: PLC0415
             add_tenant_admin_context,
         )
 
+        BrandingAssetSlotChoices.contribute(DefaultBrandingAssetSlotChoices)
         admin_context_ready.connect(
             add_tenant_admin_context,
             dispatch_uid="core.tenants.add_tenant_admin_context",

@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from core.apps.tenants import (
     get_domain_model,
+    get_tenant_branding_asset_model,
     get_tenant_branding_model,
     get_tenant_contact_info_model,
     get_tenant_model,
@@ -12,6 +13,7 @@ Tenant = get_tenant_model()
 Domain = get_domain_model()
 TenantContactInfo = get_tenant_contact_info_model()
 TenantBranding = get_tenant_branding_model()
+TenantBrandingAsset = get_tenant_branding_asset_model()
 
 
 class TenantContactInfoSerializer(ReadOnlyModelSerializer):
@@ -46,9 +48,24 @@ class TenantSerializer(ReadOnlyModelSerializer):
         return None
 
 
+class TenantBrandingAssetSerializer(ReadOnlyModelSerializer):
+    """Serializer for per-slot tenant branding assets."""
+
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TenantBrandingAsset
+        fields = ["slot", "url"]
+
+    def get_url(self, instance) -> str | None:
+        """Return the resolved storage URL for this branding asset."""
+        return instance.file.url if instance.file else None
+
+
 class TenantBrandingSerializer(ReadOnlyModelSerializer):
     tenant = TenantSerializer(read_only=True, required=False)
+    assets = TenantBrandingAssetSerializer(many=True, read_only=True)
 
     class Meta:
         model = TenantBranding
-        fields = ["tenant", "details"]
+        fields = ["tenant", "details", "assets"]
