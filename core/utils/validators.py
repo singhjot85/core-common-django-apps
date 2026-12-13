@@ -6,6 +6,7 @@ import os
 from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 
 def validate_file_extension(file_obj, allowed_extensions: Iterable[str]) -> None:
@@ -23,7 +24,7 @@ def validate_file_extension(file_obj, allowed_extensions: Iterable[str]) -> None
         ext.lower() if ext.startswith(".") else f".{ext.lower()}"
         for ext in allowed_extensions
     }
-    _, ext = os.path.splitext(getattr(file_obj, "name", "") or "")
+    ext = os.path.splitext(getattr(file_obj, "name", "") or "")[1]
     if not ext or ext.lower() not in normalized:
         raise ValidationError(
             _("Unsupported file type '%(ext)s'. Allowed types: %(allowed)s."),

@@ -1,0 +1,20 @@
+{
+    "tenant": "public",
+    "details": {
+        "copyright_text": "© 2026 Core Platform. All rights reserved."
+    },
+    "assets": [
+        {
+            "slot": "brand_logo",
+            "file": "assets/defaults/brand-logo.svg"
+        },
+        {
+            "slot": "favicon",
+            "file": "assets/defaults/favicon.svg"
+        },
+        {
+            "slot": "auth_hero",
+            "file": "assets/defaults/auth-hero.svg"
+        }
+    ]
+}

@@ -16,6 +16,7 @@
         <meta name="keywords"
               content="login, signup, authentication, {{ project_label }}">
         <title>{{ project_label }} — {{ labels.sign_in }}</title>
+        {% if favicon_url %}<link rel="icon" href="{{ favicon_url }}">{% endif %}
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
@@ -28,9 +29,10 @@
     <body>
         <main class="auth-layout">
             <!-- Left Visual / Branding Panel -->
+            {% set hero_image_url = auth_hero_image_url|default(auth_hero_url|default('', true), true) %}
             <section class="auth-hero-panel" aria-label="{{ project_label }}">
-                {% if auth_hero_image_url %}
-                    <img src="{{ auth_hero_image_url }}"
+                {% if hero_image_url %}
+                    <img src="{{ hero_image_url }}"
                          alt="{{ project_label }}"
                          width="1200"
                          height="900"

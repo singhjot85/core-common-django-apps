@@ -153,6 +153,8 @@ class CoreTemplateContextMixin:
     include_otp_actions: bool = False
     include_social_urls: bool = False
     include_branding: bool = False
+    branding_assets: tuple[str, ...] = ()
+    branding_asset_fallbacks: dict[str, str] = {}
     include_auth_routes: bool = False
     include_legal_routes: bool = False
     include_redirect_url: bool = False
@@ -247,14 +249,49 @@ class CoreTemplateContextMixin:
 
     def get_branding_context(self) -> dict[str, typing.Any]:
         """
-        Lazily build project branding metadata.
+        Lazily build project branding metadata, ``copyright_text``, and requested asset URLs.
         """
-        return {
+        copyright_text = getattr(settings, "COPYRIGHT_TEXT", None)
+        slot_urls: dict[str, str] = {}
+        tenant = getattr(getattr(self, "request", None), "tenant", None)
+
+        if tenant is not None and getattr(tenant, "pk", None) is not None:
+            from core.apps.tenants import (  # noqa: PLC0415
+                get_tenant_branding_asset_model,
+                get_tenant_branding_model,
+            )
+
+            TenantBranding = get_tenant_branding_model()
+            branding = (
+                TenantBranding.available_objects.filter(tenant=tenant)
+                .only("details")
+                .first()
+            )
+            if branding and isinstance(branding.details, dict):
+                copyright_text = (
+                    branding.details.get("copyright_text") or copyright_text
+                )
+
+            if self.branding_assets:
+                TenantBrandingAsset = get_tenant_branding_asset_model()
+                assets = TenantBrandingAsset.available_objects.filter(
+                    branding__tenant=tenant,
+                    slot__in=self.branding_assets,
+                ).only("slot", "file")
+                slot_urls = {
+                    asset.slot: asset.file.url for asset in assets if asset.file
+                }
+
+        context: dict[str, typing.Any] = {
             "PROJECT_LABEL": getattr(settings, "PROJECT_LABEL", "[Project Label]"),
-            "brand_logo_url": getattr(settings, "BRAND_LOGO_URL", None),
-            "auth_hero_image_url": getattr(settings, "AUTH_HERO_IMAGE_URL", None),
-            "copyright_text": getattr(settings, "COPYRIGHT_TEXT", None),
+            "copyright_text": copyright_text,
         }
+        for slot in self.branding_assets:
+            context[f"{slot}_url"] = slot_urls.get(
+                slot, self.branding_asset_fallbacks.get(slot)
+            )
+
+        return context
 
     def get_auth_routes(self) -> dict[str, str]:
         """

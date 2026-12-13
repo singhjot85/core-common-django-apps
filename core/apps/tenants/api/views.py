@@ -2,8 +2,10 @@ from rest_framework import viewsets
 from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
+from core.apps.tenants import get_tenant_branding_model
 from core.apps.tenants.api.serializers import TenantBrandingSerializer
-from core.apps.tenants.models import TenantBranding
+
+TenantBranding = get_tenant_branding_model()
 
 
 class TenantBrandingViewSet(viewsets.ReadOnlyModelViewSet):
