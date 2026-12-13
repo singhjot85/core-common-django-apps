@@ -76,4 +76,4 @@ class DevCustomerSeeder(BaseSeeder):
 
 ## Admin page
 
-`admin.py` connects to the admin settings `admin_urls_ready` signal and contributes `fixture-management/` (URL name `fixture_management`) to both core admin sites. The page is a superuser-only placeholder that currently renders "Hello world"; replace its body in `templates/seeder/fixture_management.html` with the real fixture controls. The admin site's `admin_view` enforces staff access, and the view itself raises `PermissionDenied` for non-superusers.
+`admin.py` connects to the admin settings `admin_urls_ready` signal and contributes `fixture-management/` (URL name `fixture_management`) to both core admin sites. The superuser-only page scans installed apps and `APP_OVERRIDE_MAP` targets for production fixture JSON files (and `DEV_SETUP_DIR` / `setup/` directories for development data when `DEBUG=True`), allowing superusers to choose a source (`core` vs host path) and load selected files through their registered seeders. The admin site's `admin_view` enforces staff access, and the view itself raises `PermissionDenied` for non-superusers.

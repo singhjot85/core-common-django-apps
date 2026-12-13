@@ -14,10 +14,8 @@ from core.libraries.admin_settings.quick_actions import (
     admin_quick_action_public_registry,
     admin_quick_action_tenant_registry,
 )
-from core.libraries.admin_settings.quick_actions.actions import (
-    FixtureManagementAction,
-)
 from core.libraries.admin_settings.sites import private_admin_site
+from core.libraries.seeder.admin import FixtureManagementAction
 
 
 @pytest.fixture
@@ -81,9 +79,9 @@ class TestFixtureManagementAction:
         ]
         assert b"Fixture Management" in visible.content
 
-    def test_action_redirects_to_hello_world_page(self, admin_client):
+    def test_action_redirects_to_fixture_management_page(self, admin_client):
         """
-        Execute the action and render the placeholder page it points at.
+        Execute the action and render the fixture management page it points at.
         """
         admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
         envelope = {
@@ -109,7 +107,7 @@ class TestFixtureManagementAction:
         page = admin_client.get(reverse("private_admin:fixture_management"))
         assert page.status_code == 200
         assert b"Fixture Management" in page.content
-        assert b"Hello world" in page.content
+        assert b"Production Fixtures" in page.content
 
     def test_page_rejects_non_superuser_staff(self, admin_client):
         """
