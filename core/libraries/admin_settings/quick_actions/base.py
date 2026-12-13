@@ -37,6 +37,7 @@ class BaseQuickAction(ABC):
     requires_confirmation: bool = False
     is_tenant_scoped: bool = False
     is_public_scoped: bool = False
+    admin_order: int
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """

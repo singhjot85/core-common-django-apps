@@ -32,6 +32,7 @@ class InvalidateCacheAction(BaseQuickAction):
     action_sub_type = ActionSubType.SEARCH_BAR
     is_public_scoped = True
     is_tenant_scoped = True
+    admin_order = 1
 
     MIN_SEARCH_LIMIT = 3
     MAX_SEARCH_LIMIT = 100

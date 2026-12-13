@@ -26,6 +26,7 @@ class FlushCacheAction(BaseQuickAction):
     requires_confirmation = True
     is_public_scoped = True
     is_tenant_scoped = True
+    admin_order = 2
 
     def has_permission(self, request: HttpRequest, site: AdminSite) -> bool:
         """

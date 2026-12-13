@@ -117,43 +117,55 @@ class CoreAdminSite(admin.AdminSite):
         context["dashboard_shortcuts"] = self._get_dashboard_shortcuts(
             context["app_list"]
         )
-        context["dashboard_quick_actions"] = self._get_quick_actions(request)
+        context["dashboard_quick_actions"] = self._get_dashboard_quick_actions(request)
         context["dashboard_stats"] = self._get_dashboard_stats(request)
         return response
+
+    @staticmethod
+    def _validate_class_ordering(
+        registry_keys: tuple[str], registry_obj: "ClassRegistry"
+    ) -> list[type["BaseAdminStats"], type["BaseQuickAction"]]:
+        classes = []
+        orders = {}
+        for key in registry_keys:
+            kls: typing.Union[type["BaseAdminStats"], type["BaseQuickAction"]] = (
+                registry_obj.get(key)
+            )
+            if kls is None:
+                raise ValueError(f"{key!r} is not registered.")
+
+            if other_key := orders.get(kls.admin_order):
+                raise ValueError(
+                    f"Admin stats {other_key!r} and {key!r} share order "
+                    f"{kls.admin_order}."
+                )
+
+            orders[kls.admin_order] = key
+            classes.append(kls)
+
+        return classes
 
     def _get_dashboard_stats(self, request: "HttpRequest") -> list[AdminStatsOutput]:
         """
         Validate order clashes before evaluating permitted stat providers.
         """
-        classes = []
-        orders = {}
-        # Validate that no 2 stats have same order
-        for key in self.get_admin_stat_keys(request):
-            StatClass: type["BaseAdminStats"] = self.admin_stat_registry.get(key)
-            if StatClass is None:
-                raise ValueError(f"Admin stat {key!r} is not registered.")
-
-            if other_key := orders.get(StatClass.admin_order):
-                raise ValueError(
-                    f"Admin stats {other_key!r} and {key!r} share order "
-                    f"{StatClass.admin_order}."
-                )
-
-            orders[StatClass.admin_order] = key
-            classes.append(StatClass)
+        classes = self._validate_class_ordering(
+            self.get_admin_stat_keys(request), self.admin_stat_registry
+        )
 
         # Build stat responses
         stat_responses = []
         stat_input = AdminStatsInput(request, self)
         for StatClass in sorted(classes, key=lambda cls: cls.admin_order):
-            StatClass: type["BaseAdminStats"]
-            stat = StatClass(stat_input)
+            stat: "BaseAdminStats" = StatClass(stat_input)
             if stat.has_permission():
                 stat_responses.append(stat.get_response())
 
         return stat_responses
 
-    def _get_quick_actions(self, request: "HttpRequest") -> list["BaseQuickAction"]:
+    def _get_dashboard_quick_actions(
+        self, request: "HttpRequest"
+    ) -> list["BaseQuickAction"]:
         """
         Return a registered action only when its permission hook allows it.
 
@@ -163,13 +175,13 @@ class CoreAdminSite(admin.AdminSite):
         Returns:
            list: The registered action only when its permission hook allows it.
         """
-        quick_actions = []
-        for key in self.get_quick_action_keys(request):
-            ActionClass: type["BaseQuickAction"] = self.quick_action_registry.get(key)
-            if ActionClass is None:
-                raise ValueError(f"Quick action {key!r} is not registered.")
+        classes = self._validate_class_ordering(
+            self.get_quick_action_keys(request), self.quick_action_registry
+        )
 
-            action = ActionClass()
+        quick_actions = []
+        for ActionClass in sorted(classes, key=lambda cls: cls.admin_order):
+            action: "BaseQuickAction" = ActionClass()
             if action.has_permission(request, self):
                 quick_actions.append(action)
 
