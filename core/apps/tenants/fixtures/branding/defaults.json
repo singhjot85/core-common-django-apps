@@ -1,7 +1,9 @@
 {
     "tenant": "public",
     "details": {
-        "copyright_text": "© 2026 Core Platform. All rights reserved."
+        "copyright_text": "© 2026 Core Platform. All rights reserved.",
+        "auth_hero_title": "Calm, secure access for modern operations.",
+        "auth_hero_description": "Verify your identity in seconds with a password or one-time verification code."
     },
     "assets": [
         {

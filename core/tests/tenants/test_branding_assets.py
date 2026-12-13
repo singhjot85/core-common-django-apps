@@ -124,7 +124,10 @@ class TestBrandingContextAndIsolation:
             tenant_b = TenantFactory(schema_name="beta_brand")
             branding_a = TenantBrandingFactory(
                 tenant=tenant_a,
-                details={"copyright_text": "© Alpha Corp"},
+                details={
+                    "copyright_text": "© Alpha Corp",
+                    "auth_hero_title": "Alpha Hero",
+                },
             )
             asset_a = TenantBrandingAssetFactory(
                 branding=branding_a,
@@ -148,6 +151,11 @@ class TestBrandingContextAndIsolation:
         assert ctx_a["brand_logo_url"] == asset_a.file.url
         assert ctx_a["favicon_url"] == "/defaults/favicon.svg"
         assert ctx_a["copyright_text"] == "© Alpha Corp"
+        assert ctx_a["branding_details"] == {
+            "copyright_text": "© Alpha Corp",
+            "auth_hero_title": "Alpha Hero",
+        }
+        assert ctx_a["auth_hero_title"] == "Alpha Hero"
         assert "auth_hero_url" not in ctx_a
 
         assert ctx_b["brand_logo_url"] == "/defaults/brand-logo.svg"

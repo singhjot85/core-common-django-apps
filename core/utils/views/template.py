@@ -249,9 +249,10 @@ class CoreTemplateContextMixin:
 
     def get_branding_context(self) -> dict[str, typing.Any]:
         """
-        Lazily build project branding metadata, ``copyright_text``, and requested asset URLs.
+        Lazily build project branding metadata, ``branding_details``, and requested asset URLs.
         """
         copyright_text = getattr(settings, "COPYRIGHT_TEXT", None)
+        branding_details: dict[str, typing.Any] = {}
         slot_urls: dict[str, str] = {}
         tenant = getattr(getattr(self, "request", None), "tenant", None)
 
@@ -268,8 +269,9 @@ class CoreTemplateContextMixin:
                 .first()
             )
             if branding and isinstance(branding.details, dict):
+                branding_details = dict(branding.details)
                 copyright_text = (
-                    branding.details.get("copyright_text") or copyright_text
+                    branding_details.get("copyright_text") or copyright_text
                 )
 
             if self.branding_assets:
@@ -285,7 +287,11 @@ class CoreTemplateContextMixin:
         context: dict[str, typing.Any] = {
             "PROJECT_LABEL": getattr(settings, "PROJECT_LABEL", "[Project Label]"),
             "copyright_text": copyright_text,
+            "branding_details": branding_details,
         }
+        for key, value in branding_details.items():
+            context.setdefault(key, value)
+
         for slot in self.branding_assets:
             context[f"{slot}_url"] = slot_urls.get(
                 slot, self.branding_asset_fallbacks.get(slot)

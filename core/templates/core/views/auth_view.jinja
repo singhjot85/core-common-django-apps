@@ -54,11 +54,15 @@
                     </a>
                 </div>
                 <div class="auth-hero-copy">
-                    <h2 class="auth-hero-title">{{ auth_hero_title|default("Calm, secure access for modern operations.", true) }}</h2>
+                    {% set details = branding_details|default({}, true) %}
+                    <h2 class="auth-hero-title">
+                        {{ details.auth_hero_title|default(auth_hero_title|default("Calm, secure access for modern operations.", true) , true) }}
+                    </h2>
                     <p class="auth-hero-description">
-                        {{ auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) }}
+                        {{ details.auth_hero_description|default(auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) , true) }}
                     </p>
-                    {% if copyright_text %}<p class="auth-hero-copyright">{{ copyright_text }}</p>{% endif %}
+                    {% set resolved_copyright = details.copyright_text|default(copyright_text, true) %}
+                    {% if resolved_copyright %}<p class="auth-hero-copyright">{{ resolved_copyright }}</p>{% endif %}
                 </div>
             </section>
             <!-- Right Authentication Card Panel -->
