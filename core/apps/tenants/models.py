@@ -39,3 +39,12 @@ class TenantBranding(models_abstract.AbstractTenantBranding):
 
     class Meta(models_abstract.AbstractTenantBranding.Meta):
         swappable = "TENANTS_BRANDING_MODEL"
+
+
+class TenantBrandingAsset(models_abstract.AbstractTenantBrandingAsset):
+    """
+    Swappable model for per-slot tenant branding assets.
+    """
+
+    class Meta(models_abstract.AbstractTenantBrandingAsset.Meta):
+        swappable = "TENANTS_BRANDING_ASSET_MODEL"

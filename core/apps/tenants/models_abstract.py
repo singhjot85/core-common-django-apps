@@ -1,22 +1,26 @@
+import os
 import typing
 import uuid
 
 from django.conf import settings
+from django.core.files.storage import storages
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django_tenants.models import DomainMixin, TenantMixin
 from model_utils.models import StatusModel
 
-from core.apps.tenants import get_tenant_model
+from core.apps.tenants import app_settings as tenants_app_settings, get_tenant_model
 from core.apps.tenants.constants import (
     TenantContactInfoChoices,
     TenantStatus,
     TenantTypeChoices,
+    get_branding_asset_slot_choices,
 )
 from core.apps.tenants.managers import TenantManager
 from core.apps.tenants.tasks import provision_tenant_schema
 from core.utils.models import BaseModel
 from core.utils.tasks import queue_task
+from core.utils.validators import validate_file_extension
 
 if typing.TYPE_CHECKING:
     from core.apps.tenants.managers import TenantQuerySet
@@ -162,3 +166,65 @@ class AbstractTenantBranding(BaseModel):
         abstract = True
         verbose_name = "Tenant Branding"
         verbose_name_plural = "Tenant Brandings"
+
+
+def get_public_branding_storage():
+    """Return the configured ``public_branding`` storage backend at runtime."""
+    return storages["public_branding"]
+
+
+def tenant_branding_asset_upload_to(instance, filename: str) -> str:
+    """
+    Build a unique, tenant-and-slot-scoped key so asset replacements get new URLs.
+    """
+    _, ext = os.path.splitext(filename)
+    schema_name = instance.branding.tenant.schema_name
+    return f"tenants/{schema_name}/{instance.slot}/{uuid.uuid4().hex}{ext.lower()}"
+
+
+def validate_branding_asset_file_type(value) -> None:
+    """Validate uploaded branding asset against configured allowed extensions."""
+    validate_file_extension(
+        value, tenants_app_settings.ALLOWED_BRANDING_ASSET_EXTENSIONS
+    )
+
+
+class AbstractTenantBrandingAsset(BaseModel):
+    """
+    Abstract model for per-slot public branding assets (logos, favicons, hero images).
+    """
+
+    branding = models.ForeignKey(
+        settings.TENANTS_BRANDING_MODEL,
+        on_delete=models.CASCADE,
+        null=False,
+        blank=False,
+        related_name="assets",
+    )
+    slot = models.CharField(
+        max_length=64,
+        choices=get_branding_asset_slot_choices,
+        null=False,
+        blank=False,
+    )
+    file = models.FileField(
+        upload_to=tenant_branding_asset_upload_to,
+        storage=get_public_branding_storage,
+        validators=[validate_branding_asset_file_type],
+        null=False,
+        blank=False,
+    )
+
+    class Meta:
+        abstract = True
+        verbose_name = "Tenant Branding Asset"
+        verbose_name_plural = "Tenant Branding Assets"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["branding", "slot"],
+                name="%(app_label)s_%(class)s_unique_branding_slot",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.branding.tenant.schema_name} - {self.slot}"

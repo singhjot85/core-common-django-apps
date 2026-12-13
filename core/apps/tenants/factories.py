@@ -6,11 +6,13 @@ import factory
 
 from core.apps.tenants import (
     get_domain_model,
+    get_tenant_branding_asset_model,
     get_tenant_branding_model,
     get_tenant_contact_info_model,
     get_tenant_model,
 )
 from core.apps.tenants.constants import (
+    DefaultBrandingAssetSlotChoices,
     TenantContactInfoChoices,
     TenantStatus,
     TenantTypeChoices,
@@ -19,6 +21,7 @@ from core.apps.tenants.constants import (
 Tenant = get_tenant_model()
 Domain = get_domain_model()
 TenantBranding = get_tenant_branding_model()
+TenantBrandingAsset = get_tenant_branding_asset_model()
 TenantContactInfo = get_tenant_contact_info_model()
 
 
@@ -53,6 +56,17 @@ class TenantBrandingFactory(factory.django.DjangoModelFactory):
         model = TenantBranding
 
     tenant = factory.SubFactory(TenantFactory)
+
+
+class TenantBrandingAssetFactory(factory.django.DjangoModelFactory):
+    """Factory for generating TenantBrandingAsset instances."""
+
+    class Meta:
+        model = TenantBrandingAsset
+
+    branding = factory.SubFactory(TenantBrandingFactory)
+    slot = DefaultBrandingAssetSlotChoices.BRAND_LOGO
+    file = factory.django.FileField(filename="logo.png", data=b"fake-image-bytes")
 
 
 class TenantContactInfoFactory(factory.django.DjangoModelFactory):
