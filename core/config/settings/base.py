@@ -63,6 +63,7 @@ if not SECRET_KEY:
 LOGGING = get_logging_config(LOGGING_CONFIG_PATH)
 
 STATIC_URL = "/static/"
+SERVE_MEDIA_IN_DEBUG = os.getenv("SERVE_MEDIA_IN_DEBUG", "False").lower() == "true"
 # NOTE: Host overrides these only in desperate scenarios
 ROOT_URLCONF = "core.config.urls.urls"
 PUBLIC_SCHEMA_URLCONF = "core.config.urls.public_urls"
@@ -237,8 +238,9 @@ TEMPLATES = [
     },
 ]
 
+STATIC_ROOT = os.getenv("DJANGO_STATIC_ROOT", os.path.join(BASE_DIR, "staticfiles"))
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, "static"),
+    os.path.join(CORE_BASE_DIR, "static"),
 ]
 
 # -----------------------------
@@ -246,10 +248,21 @@ STATICFILES_DIRS = [
 # -----------------------------
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
+PUBLIC_BRANDING_URL = "/branding/"
+PUBLIC_BRANDING_ROOT = os.getenv(
+    "DJANGO_PUBLIC_BRANDING_ROOT", os.path.join(BASE_DIR, "public_branding")
+)
 
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "public_branding": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {
+            "location": PUBLIC_BRANDING_ROOT,
+            "base_url": PUBLIC_BRANDING_URL,
+        },
     },
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",

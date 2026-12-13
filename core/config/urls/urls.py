@@ -32,5 +32,5 @@ if settings.ENABLE_PROJECT_TEMPLATES:
         path(settings.TEMPLATE_PATH_NAME, include(settings.TEMPLATE_URLS))
     )
 
-if settings.DEBUG:
+if settings.DEBUG and settings.SERVE_MEDIA_IN_DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
