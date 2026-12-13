@@ -12,7 +12,9 @@ class TenantsConfig(AppConfig):
         """
         Connect the tenant admin context receiver after Django loads the apps.
         """
-        from core.apps.tenants.signals import add_tenant_admin_context  # noqa: PLC0415
+        from core.apps.tenants.recievers import (  # noqa: PLC0415
+            add_tenant_admin_context,
+        )
 
         admin_context_ready.connect(
             add_tenant_admin_context,
