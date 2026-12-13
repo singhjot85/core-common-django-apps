@@ -63,6 +63,7 @@ if not SECRET_KEY:
 LOGGING = get_logging_config(LOGGING_CONFIG_PATH)
 
 STATIC_URL = "/static/"
+BASE_URL = os.getenv("BASE_URL", "localhost")
 SERVE_MEDIA_IN_DEBUG = os.getenv("SERVE_MEDIA_IN_DEBUG", "False").lower() == "true"
 # NOTE: Host overrides these only in desperate scenarios
 ROOT_URLCONF = "core.config.urls.urls"

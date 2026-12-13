@@ -32,6 +32,7 @@ services:
       - DJANGO_DEBUG=True
       - WATCHFILES_FORCE_POLLING=true
       - PYTHONPATH=/backend
+      - BASE_URL=core.localhost
       - DJANGO_SETTINGS_MODULE=sample_project.config.settings.local
       - DJANGO_STATIC_ROOT=/backend/staticfiles
       - DJANGO_PUBLIC_BRANDING_ROOT=/backend/public_branding

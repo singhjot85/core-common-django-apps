@@ -45,8 +45,9 @@ def _create_tenant(schema_name: str, domain: str, **kwargs):
         is_active=True,
         defaults={"label": tenant_label, **_filter_fields(Tenants, **kwargs)},
     )
-    Domain.objects.get_or_create(
+    Domain.objects.update_or_create(
         tenant=tenant,
+        is_primary=True,
         defaults={
             "domain": domain,
             "label": tenant_label,

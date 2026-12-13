@@ -16,7 +16,7 @@
         },
         {
             "slot": "auth_hero",
-            "file": "assets/defaults/auth-hero.svg"
+            "file": "assets/defaults/auth-hero.jpg"
         }
     ]
 }
