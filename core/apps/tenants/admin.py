@@ -112,7 +112,7 @@ class TenantBrandingAdmin(admin.ModelAdmin):
 class TenantBrandingAssetAdmin(admin.ModelAdmin):
     """Admin configuration for TenantBrandingAsset uploads."""
 
-    list_display = ("branding", "slot", "file", "created", "is_removed")
+    list_display = ("__str__", "branding", "slot", "file", "created", "is_removed")
     list_filter = ("slot", "is_removed")
     search_fields = ("branding__tenant__schema_name", "branding__tenant__label")
     readonly_fields = ("created", "modified")
