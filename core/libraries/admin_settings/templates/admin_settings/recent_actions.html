@@ -1,0 +1,35 @@
+{% load i18n log %}
+
+<aside class="core-dashboard-activity"
+       aria-labelledby="core-dashboard-activity-title">
+    <h2 id="core-dashboard-activity-title">{% translate "My recent actions" %}</h2>
+    {% get_admin_log 10 as admin_log for_user user %}
+    {% if admin_log %}
+        <ul class="core-dashboard-list">
+            {% for entry in admin_log %}
+                <li>
+                    {% with admin_url=entry.get_admin_url %}
+                        {% if admin_url and not entry.is_deletion %}
+                            <a href="{{ admin_url }}">{{ entry.object_repr }}</a>
+                        {% else %}
+                            <span>{{ entry.object_repr }}</span>
+                        {% endif %}
+                    {% endwith %}
+                    <div class="core-dashboard-activity-meta">
+                        {% if entry.is_addition %}
+                            <span>{% translate "Added" %}</span>
+                        {% elif entry.is_change %}
+                            <span>{% translate "Changed" %}</span>
+                        {% elif entry.is_deletion %}
+                            <span>{% translate "Deleted" %}</span>
+                        {% endif %}
+                        {% if entry.content_type %}<span>{{ entry.content_type.name|capfirst }}</span>{% endif %}
+                        <time datetime="{{ entry.action_time|date:'c' }}">{{ entry.action_time|date:"SHORT_DATETIME_FORMAT" }}</time>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="core-dashboard-empty">{% translate "No recent actions." %}</p>
+    {% endif %}
+</aside>

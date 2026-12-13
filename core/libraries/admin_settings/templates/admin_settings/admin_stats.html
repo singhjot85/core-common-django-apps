@@ -1,0 +1,16 @@
+{% load i18n %}
+
+{% if dashboard_stats %}
+    <section class="core-dashboard-stats"
+             aria-labelledby="core-dashboard-stats-title">
+        <h2 id="core-dashboard-stats-title">{% translate "Quick stats" %}</h2>
+        <div class="core-dashboard-stat-list">
+            {% for stat in dashboard_stats %}
+                {% if stat.output_type == "count" %}
+                    {% include "admin_settings/components/admin_stats/count_stats.html" %}
+
+                {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}

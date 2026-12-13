@@ -17,6 +17,7 @@ LOGIN_REDIRECT_URL = "/admin/"
 
 PROJECT_MIGRATION_PATH = "sample_project.db_migrations"
 MIGRATION_MODULES = {
+    "admin_settings": f"{PROJECT_MIGRATION_PATH}.admin_settings",
     "swappable_settings": f"{PROJECT_MIGRATION_PATH}.swappable_settings",
     "crm": f"{PROJECT_MIGRATION_PATH}.crm",
     "integrations": f"{PROJECT_MIGRATION_PATH}.integrations",

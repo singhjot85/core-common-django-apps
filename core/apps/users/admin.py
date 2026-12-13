@@ -4,7 +4,7 @@ from django.contrib.auth.models import Group, Permission
 from django.utils.translation import gettext_lazy as _
 
 from core.apps.users import get_otp_log_model, get_social_account_model, get_user_model
-from core.utils.admin import private_admin_site, public_admin_site
+from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 
 User = get_user_model()
 SocialAccount = get_social_account_model()

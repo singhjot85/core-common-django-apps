@@ -73,3 +73,7 @@ class DevCustomerSeeder(BaseSeeder):
     schemas = [settings.TENANT_TYPE_ORGANIZATION]
     is_fixture = False
 ```
+
+## Admin page
+
+`admin.py` connects to the admin settings `admin_urls_ready` signal and contributes `fixture-management/` (URL name `fixture_management`) to both core admin sites. The superuser-only page scans installed apps and `APP_OVERRIDE_MAP` targets for production fixture JSON files (and `DEV_SETUP_DIR` / `setup/` directories for development data when `DEBUG=True`), allowing superusers to choose a source (`core` vs host path) and load selected files through their registered seeders. The admin site's `admin_view` enforces staff access, and the view itself raises `PermissionDenied` for non-superusers.

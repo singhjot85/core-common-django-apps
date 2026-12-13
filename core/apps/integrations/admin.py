@@ -5,7 +5,7 @@ Admin site registrations for core integrations and credentials management.
 from django.contrib import admin
 
 from core.apps.integrations import get_credentials_manager_model, get_integration_model
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 Integration = get_integration_model()
 CredentialsManager = get_credentials_manager_model()

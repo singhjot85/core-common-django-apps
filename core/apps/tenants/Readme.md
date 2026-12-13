@@ -42,3 +42,9 @@ Tenant Saved
 - **[`TenantBrandingViewSet`](./api/views.py#L9-L24)**: Read-only API endpoint for retrieving branding data by `tenant__label` (e.g. `/api/branding/<tenant_name>/`). `list` action is disabled.
 - **Serializers ([`api/serializers.py`](./api/serializers.py))**: [`TenantSerializer`](./api/serializers.py#L12-L21), [`TenantContactInfoSerializer`](./api/serializers.py#L5-L10), and [`TenantBrandingSerializer`](./api/serializers.py#L23-L30).
 - **Router ([`urls.py`](./urls.py))**: Exports `tenants_router`.
+
+## Admin site context
+
+For a non-public tenant request, the [tenant admin context receiver](./signals.py) uses `request.tenant` to set `site_title` to the schema name and `site_header` to the tenant label. A blank label uses the schema name for the header. The context also includes `tenant`, `tenant_schema_name`, `tenant_label`, `tenant_public_id`, and `tenant_type`.
+
+Public and tenantless requests keep the site's defaults. Hosts can override these values through the [admin context signal](../../libraries/admin_settings/Readme.md#customize-admin-site-context).

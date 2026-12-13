@@ -6,7 +6,7 @@ from core.apps.tenants import (
     get_tenant_contact_info_model,
     get_tenant_model,
 )
-from core.utils.admin import public_admin_site
+from core.libraries.admin_settings.sites import public_admin_site
 
 Tenants = get_tenant_model()
 Domain = get_domain_model()
@@ -42,6 +42,7 @@ class TenantBrandingInline(admin.StackedInline):
 class TenantsAdmin(admin.ModelAdmin):
     """Admin configuration for Tenants and schema management."""
 
+    dashboard_shortcut_order = 10
     list_display = (
         "label",
         "schema_name",
@@ -61,6 +62,7 @@ class TenantsAdmin(admin.ModelAdmin):
 class DomainAdmin(admin.ModelAdmin):
     """Admin configuration for Domain mappings."""
 
+    dashboard_shortcut_order = 20
     list_display = ("domain", "tenant", "label", "is_primary", "is_removed")
     list_filter = ("is_primary", "is_removed")
     search_fields = ("domain", "label", "tenant__schema_name", "tenant__label")

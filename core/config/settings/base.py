@@ -156,6 +156,7 @@ CACHES = {
         "BACKEND": CACHE_BACKEND,
         "LOCATION": CACHE_URL,
         "KEY_FUNCTION": "django_tenants.cache.make_key",
+        "REVERSE_KEY_FUNCTION": "django_tenants.cache.reverse_key",
         "OPTIONS": RESOLVED_CACHE_OPTIONS,
         "IGNORE_EXCEPTIONS": True,
         "TIMEOUT": CACHE_LARGE_TIMEOUT,

@@ -31,7 +31,7 @@ RUN poetry export \
     -f requirements.txt \
     --output requirements.txt \
     --without-hashes \
-    --extras "social-auth external-storages ocr"
+    --extras "social-auth external-storages ocr dev"
 
 RUN pip wheel \
     --wheel-dir /usr/src/app/wheels \

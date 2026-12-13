@@ -1,0 +1,186 @@
+{% extends "admin/base_site.html" %}
+
+{% load i18n static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/variables.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'seeder/css/fixture_management.css' %}">
+{% endblock extrastyle %}
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'seeder/js/fixture_management.js' %}" defer></script>
+{% endblock extrahead %}
+{% block bodyclass %}
+    {{ block.super }} core-fixture-management
+{% endblock bodyclass %}
+{% block content_title %}
+{% endblock content_title %}
+{% block content %}
+    <div id="fixture-management-root"
+         class="fm-workspace"
+         data-endpoint="{{ request.path }}"
+         data-csrf-token="{{ csrf_token }}">
+        <header class="fm-header">
+            <div class="fm-header-copy">
+                <h1>{% translate "Fixture Management" %}</h1>
+                <p class="fm-subtitle">
+                    {% translate "Select JSON fixture files shipped with the codebase and choose a source path to seed database objects." %}
+                </p>
+            </div>
+            <button id="load-selected-btn" type="button" class="fm-btn-primary" disabled>
+                <svg class="fm-icon"
+                     width="16"
+                     height="16"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span id="load-selected-label">{% translate "Load Selected" %}</span>
+            </button>
+        </header>
+        <div id="fixture-status-banner"
+             class="fm-status-banner fm-status-info"
+             hidden
+             role="status"
+             aria-live="polite">
+            <p id="fixture-status-text" class="fm-status-text"></p>
+            <button id="dismiss-status-btn"
+                    type="button"
+                    class="fm-dismiss-btn"
+                    aria-label="{% translate "Dismiss notification" %}">×</button>
+        </div>
+        <section class="fm-card" aria-labelledby="production-fixtures-heading">
+            <div class="fm-card-header">
+                <div class="fm-card-title-group">
+                    <input id="select-all-fixture"
+                           type="checkbox"
+                           class="fm-select-all"
+                           data-section="fixture"
+                           aria-label="{% translate "Select all production fixture files" %}">
+                    <h2 id="production-fixtures-heading">{% translate "Production Fixtures" %}</h2>
+                </div>
+                <span class="fm-count-badge">
+                    {% blocktranslate count counter=fixture_files|length %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktranslate %}
+                </span>
+            </div>
+            {% if fixture_files %}
+                <ul class="fm-list">
+                    {% for item in fixture_files %}
+                        <li class="fm-row" data-category="fixture" data-key="{{ item.key }}">
+                            <div class="fm-col-name">
+                                <input type="checkbox"
+                                       class="fm-checkbox"
+                                       data-section="fixture"
+                                       aria-label="{% blocktranslate with name=item.display_name %}Select {{ name }}{% endblocktranslate %}">
+                                <span class="fm-name" title="{{ item.key }}">{{ item.display_name }}</span>
+                            </div>
+                            <div class="fm-col-source">
+                                {% with default_origin=item.sources.0.origin %}
+                                    <span class="fm-source-chip {% if default_origin == 'core' %}fm-chip-core{% elif default_origin == 'host-repo' %}fm-chip-host{% else %}fm-chip-neutral{% endif %}">
+                                        {% if default_origin == "core" %}
+                                            {% translate "Core" %}
+                                        {% elif default_origin == "host-repo" %}
+                                            {% translate "Host" %}
+                                        {% else %}
+                                            {{ default_origin }}
+                                        {% endif %}
+                                    </span>
+                                {% endwith %}
+                                <label class="fm-sr-only" for="source-fixture-{{ forloop.counter }}">
+                                    {% blocktranslate with name=item.display_name %}Source for {{ name }}{% endblocktranslate %}
+                                </label>
+                                <select id="source-fixture-{{ forloop.counter }}" class="fm-source-select">
+                                    {% for src in item.sources %}
+                                        <option value="{{ src.id }}" data-origin="{{ src.origin }}">{{ src.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="fm-col-action">
+                                <button type="button" class="fm-btn-load" data-load-single>
+                                    <svg class="fm-icon"
+                                         width="14"
+                                         height="14"
+                                         viewBox="0 0 24 24"
+                                         fill="currentColor"
+                                         aria-hidden="true">
+                                        <polygon points="6 4 20 12 6 20 6 4" />
+                                    </svg>
+                                    <span>{% translate "Load" %}</span>
+                                </button>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="fm-empty">{% translate "No production fixture files found." %}</p>
+            {% endif %}
+        </section>
+        {% if show_development_section %}
+            <section class="fm-card" aria-labelledby="development-data-heading">
+                <div class="fm-card-header">
+                    <div class="fm-card-title-group">
+                        <input id="select-all-development"
+                               type="checkbox"
+                               class="fm-select-all"
+                               data-section="development"
+                               aria-label="{% translate "Select all development data files" %}">
+                        <h2 id="development-data-heading">{% translate "Development Data" %}</h2>
+                    </div>
+                    <span class="fm-count-badge">
+                        {% blocktranslate count counter=development_files|length %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktranslate %}
+                    </span>
+                </div>
+                {% if development_files %}
+                    <ul class="fm-list">
+                        {% for item in development_files %}
+                            <li class="fm-row" data-category="development" data-key="{{ item.key }}">
+                                <div class="fm-col-name">
+                                    <input type="checkbox"
+                                           class="fm-checkbox"
+                                           data-section="development"
+                                           aria-label="{% blocktranslate with name=item.display_name %}Select {{ name }}{% endblocktranslate %}">
+                                    <span class="fm-name" title="{{ item.key }}">{{ item.display_name }}</span>
+                                </div>
+                                <div class="fm-col-source">
+                                    {% with default_origin=item.sources.0.origin %}
+                                        <span class="fm-source-chip {% if default_origin == 'core' %}fm-chip-core{% elif default_origin == 'host-repo' %}fm-chip-host{% else %}fm-chip-neutral{% endif %}">
+                                            {% if default_origin == "core" %}
+                                                {% translate "Core" %}
+                                            {% elif default_origin == "host-repo" %}
+                                                {% translate "Host" %}
+                                            {% else %}
+                                                {{ default_origin }}
+                                            {% endif %}
+                                        </span>
+                                    {% endwith %}
+                                    <label class="fm-sr-only" for="source-dev-{{ forloop.counter }}">
+                                        {% blocktranslate with name=item.display_name %}Source for {{ name }}{% endblocktranslate %}
+                                    </label>
+                                    <select id="source-dev-{{ forloop.counter }}" class="fm-source-select">
+                                        {% for src in item.sources %}
+                                            <option value="{{ src.id }}" data-origin="{{ src.origin }}">{{ src.label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="fm-col-action">
+                                    <button type="button" class="fm-btn-load" data-load-single>{% translate "Load" %}</button>
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="fm-empty">{% translate "No development data files found." %}</p>
+                {% endif %}
+            </section>
+        {% endif %}
+    </div>
+{% endblock content %}

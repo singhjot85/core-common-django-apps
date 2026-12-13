@@ -17,7 +17,7 @@ from core.apps.invoices import (
     get_organization_financials_model,
     get_organization_phone_model,
 )
-from core.utils.admin import private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
 
 BillingOrganization = get_billing_organization_model()
 Invoice = get_invoice_model()
@@ -176,6 +176,7 @@ class InvoiceItemEntryInline(admin.StackedInline):
 class InvoiceAdmin(admin.ModelAdmin):
     """Admin configuration for Invoice."""
 
+    dashboard_shortcut_order = 30
     list_display = (
         "invoice_number",
         "invoice_date",

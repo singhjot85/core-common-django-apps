@@ -1,0 +1,14 @@
+{% load i18n %}
+
+{% translate "Refresh" as refresh_label %}
+<article class="core-dashboard-stat">
+    <span class="core-dashboard-stat-label">{{ stat.label }}</span>
+    <form method="post" action="{% url 'admin:admin_stat_refresh' stat.key %}">
+        {% csrf_token %}
+        <button type="submit"
+                class="core-dashboard-stat-refresh"
+                aria-label="{{ refresh_label }} {{ stat.label }}"
+                title="{{ refresh_label }} {{ stat.label }}">↻</button>
+    </form>
+    <strong class="core-dashboard-stat-value">{{ stat.data.count }}</strong>
+</article>
