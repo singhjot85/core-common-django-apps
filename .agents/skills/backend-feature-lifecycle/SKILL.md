@@ -58,12 +58,13 @@ Only after approval. If something is unclear, go back to Phase 1.
 
 ## Phase 3: Refactor
 Behavior must not change. Run tests before and after (add tests first if there are none).
+- For any refactor larger than a single function, load `backend-e2e-test` and follow its refactor gate.
 - Find every caller of shared code (`graphify path`/`explain`, then grep). Fix root causes once.
 - Single-responsibility functions. Extract a helper on the third real duplicate, not earlier.
 - Keep public interfaces stable unless the plan says otherwise.
 
 ## Phase 4: Testing, docs, close-out
-- **How** to write and run tests: `backend-pytest`. **What** to cover comes from the Phase 1 plan:
+- Load `backend-pytest` (mandatory). **What** to cover comes from the Phase 1 plan:
   - happy path;
   - each invalid-data case, asserting the exact exception;
   - retries and exhaustion;

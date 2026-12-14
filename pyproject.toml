@@ -9,6 +9,7 @@ dependencies = [
     "django-tenants (>= 3.10.2,<4.0.0)",
     "django-model-utils (>= 5.0.0,<6.0.0)",
     "pytest (>= 9.1.1,<10.0.0)",
+    "pytest-cov (>= 7.0.0,<8.0.0)",
     "pytest-django (>= 4.12.0,<5.0.0)",
     "dj-rest-auth (>= 7.2.0,<8.0.0)",
     "psycopg2-binary (>= 2.9.12,<3.0.0)",
@@ -74,7 +75,7 @@ DJANGO_SETTINGS_MODULE = "sample_project.config.settings.test"
 python_files = ["test_*.py", "*_tests.py"]
 python_classes = ["Test*", "*Tests"]
 python_functions = ["test_*"]
-testpaths = ["tests", "core/tests", "core/libraries", "core/services", "sample_project/tests"]
+testpaths = ["core/tests", "core/libraries", "core/services", "sample_project/tests"]
 addopts = [
     "-vv",
     "--tb=short",
@@ -85,11 +86,18 @@ addopts = [
     "--maxfail=5",
 ]
 markers = [
-    "slow: marks tests that take longer to run",
-    "integration: marks tests that hit multiple components",
-    "unit: marks tests for isolated functions",
-    "celery: marks tests that involve celery tasks",
+    "e2e: end-to-end API flows (select with -m e2e)",
 ]
+
+[tool.coverage.run]
+source = ["core"]
+branch = true
+omit = ["*/migrations/*", "*/tests/*", "*/factories.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 0
 
 [tool.poetry]
 packages = [{ include = "core" }]

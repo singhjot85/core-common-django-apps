@@ -1,0 +1,27 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Create env files
+        run: |
+          cp .env.example .env
+          cp sample_project/compose/local/backend/.env.example sample_project/compose/local/backend/.env
+          cp sample_project/compose/local/database/.env.example sample_project/compose/local/database/.env
+      - run: make build
+      - run: make cov
+
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pre-commit/action@v3.0.1
