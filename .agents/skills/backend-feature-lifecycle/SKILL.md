@@ -7,7 +7,7 @@ description: Use for any new feature, new or changed model/task/cron/setting, be
 
 Do not start a phase before the previous one is done. Never write implementation code in Phase 1.
 
-Already loaded at session start: `vcs-workflow`, `graphify`. Load `ponytail` with this skill. Load the others below only at the step that names them. Precedence: AGENTS.md rules > this skill > `ponytail`. Ponytail decides how little code to write; it never skips a gate, the backup, tests, or docs.
+Already loaded at session start: `vcs-workflow`, `graphify`. Load the others below only at the step that names them. Precedence: AGENTS.md rules > this skill.
 
 ## Skill routing (load at that step, not before)
 
@@ -74,7 +74,6 @@ Behavior must not change. Run tests before and after (add tests first if there a
 - `poetry run pre-commit run --all-files` until clean.
 - `graphify update .`
 - Commit and PR per `vcs-workflow`.
-- Offer `ponytail-review` to the user. Do not run it unasked.
 
 ## Final report
 What was built; tests added and what they cover; backup file taken; what was **not** checked; stale migration/DB issues waiting on the user; adjacent problems noticed but left alone.

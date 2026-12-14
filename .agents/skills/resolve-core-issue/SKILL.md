@@ -7,7 +7,7 @@ description: Core repo only, never linked into hosts. Use when asked to resolve 
 
 You work in a standalone clone of the core repo. Never touch any host project. The issue is your only source of host context, and it should contain none.
 
-Load `backend-feature-lifecycle` (with `ponytail`) for the work itself. This skill adds what is specific to issues filed by hosts.
+Load `backend-feature-lifecycle` for the work itself. This skill adds what is specific to issues filed by hosts.
 
 ## 1. Read the issue
 `gh issue view <n> --repo <owner>/<core-repo> --json title,body,comments`

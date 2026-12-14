@@ -82,7 +82,7 @@ App order (each depends only on those above it): `tenants`/`integrations` → `s
 14. **Templates:** read `core/templates/Readme.md` first. No inline JS, no hardcoded colors (use `variables.css` tokens).
 15. **Use model factories for test objects and fixtures.** Always use `factory_boy` factories from `core.apps.<app>.factories` (e.g. `UserFactory`, `CustomerFactory`) in tests. Never use raw `Model.objects.create(...)` or `User.objects.create_user(...)`. When new models are introduced, create their factory in `core/apps/<app>/factories.py` using dynamic model getters (`get_<model>_model()`). *Why:* factories keep tests resilient to schema changes and enforce swappable model support.
 
-**Precedence:** these rules > the workflow skill > `ponytail`. Ponytail decides how little code to write. It never skips the analysis gate, the backup, tests, pre-commit, or documentation.
+**Precedence:** these rules > the workflow skill.
 
 ## 7. Skills
 
@@ -96,7 +96,6 @@ Skills live in `.agents/skills/`. **Load only what the task needs.** Do not load
 | --- | --- |
 | `backend-bugfix` | existing behavior is wrong, fix fits current models/tasks/interfaces |
 | `backend-feature-lifecycle` | new feature, model/task/cron/setting change, behavior change, refactor |
-| `ponytail` | keep the change minimal (smallest complete diff) |
 
 Do not edit code without a workflow skill loaded. Not sure which track? Pick `backend-feature-lifecycle` and say why.
 
@@ -109,8 +108,6 @@ Do not edit code without a workflow skill loaded. Not sure which track? Pick `ba
 | `backend-docs` | a Readme or `docs/` file must change, or a new app/module is added |
 | `create-django-app` | creating a new app |
 | `add-seeder` | adding fixtures or dev seed data |
-
-**Only when the user asks** (never load on your own): `ponytail-review`, `ponytail-audit`, `ponytail-debt`.
 
 Graphify fallback: if `graphify-out/graph.json` does not exist, read the module `Readme.md`, then targeted files.
 
