@@ -1,0 +1,5687 @@
+{
+  "components": {
+    "schemas": {
+      "AddressTypeEnum": {
+        "description": "* `permanent` - Permanent\n* `current` - Current / Residential\n* `billing` - Billing\n* `shipping` - Shipping\n* `office` - Office / Business\n* `other` - Other",
+        "enum": [
+          "permanent",
+          "current",
+          "billing",
+          "shipping",
+          "office",
+          "other"
+        ],
+        "type": "string"
+      },
+      "BlankEnum": {
+        "enum": [
+          ""
+        ]
+      },
+      "Customer": {
+        "description": "Serialize customer profile attributes for creation and updates.",
+        "properties": {
+          "business_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "customer_type": {
+            "$ref": "#/components/schemas/CustomerTypeEnum"
+          },
+          "date_of_birth": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "first_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "last_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "middle_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status4f2Enum"
+          },
+          "suffix": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "CustomerAddress": {
+        "description": "Serialize and validate customer physical and mailing addresses.\n\nExposes the composite ``full_address`` property as a read-only field.",
+        "properties": {
+          "address_line_1": {
+            "maxLength": 255,
+            "nullable": true,
+            "type": "string"
+          },
+          "address_line_2": {
+            "maxLength": 255,
+            "nullable": true,
+            "type": "string"
+          },
+          "address_type": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AddressTypeEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "city": {
+            "maxLength": 128,
+            "nullable": true,
+            "type": "string"
+          },
+          "country": {
+            "maxLength": 64,
+            "nullable": true,
+            "type": "string"
+          },
+          "customer": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "full_address": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "landmark": {
+            "maxLength": 128,
+            "nullable": true,
+            "type": "string"
+          },
+          "postal_code": {
+            "maxLength": 32,
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "maxLength": 128,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer",
+          "full_address",
+          "id"
+        ],
+        "type": "object"
+      },
+      "CustomerDetails": {
+        "description": "Read-only serializer for comprehensive customer profile details.\n\nEmbeds related phone numbers, email addresses, physical addresses,\nKYC identifications, and active preference settings.",
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerAddress"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "business_name": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "customer_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerTypeEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "date_of_birth": {
+            "format": "date",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "emails": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerEmail"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "first_name": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "full_name": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "identifications": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerIdentification"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "last_name": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "middle_name": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhone"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerPreference"
+            },
+            "readOnly": true,
+            "type": "array"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Status4f2Enum"
+              }
+            ],
+            "readOnly": true
+          },
+          "suffix": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "addresses",
+          "business_name",
+          "customer_type",
+          "date_of_birth",
+          "emails",
+          "first_name",
+          "full_name",
+          "id",
+          "identifications",
+          "last_name",
+          "middle_name",
+          "phones",
+          "preferences",
+          "status",
+          "suffix"
+        ],
+        "type": "object"
+      },
+      "CustomerEmail": {
+        "description": "Serialize and validate customer email addresses.\n\nEnforces email format validation and contact type choices.",
+        "properties": {
+          "customer": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 255,
+            "type": "string"
+          },
+          "email_type": {
+            "$ref": "#/components/schemas/EmailTypeEnum"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "is_verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer",
+          "email",
+          "id"
+        ],
+        "type": "object"
+      },
+      "CustomerIdentification": {
+        "description": "Serialize customer KYC, identity credentials, and verification status.\n\nIncludes the human-readable ``get_type_display`` label.",
+        "properties": {
+          "customer": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "details": {
+            "readOnly": true
+          },
+          "document": {
+            "format": "uri",
+            "nullable": true,
+            "title": "Document File",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "identity_type_display": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_verified": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerIdentificationStatusEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/TypeEnum"
+          },
+          "verified_on": {
+            "format": "date",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer",
+          "details",
+          "id",
+          "identity_type_display",
+          "is_verified",
+          "status",
+          "verified_on"
+        ],
+        "type": "object"
+      },
+      "CustomerIdentificationStatusEnum": {
+        "description": "* `un-verified` - Unverified\n* `pending` - Pending Verification\n* `verified` - Verified\n* `verification-failed` - Verification Failed\n* `verification-expired` - Verification Expired",
+        "enum": [
+          "un-verified",
+          "pending",
+          "verified",
+          "verification-failed",
+          "verification-expired"
+        ],
+        "type": "string"
+      },
+      "CustomerPhone": {
+        "description": "Serialize and validate customer phone numbers.\n\nEnforces phone format validation and contact type choices.",
+        "properties": {
+          "customer": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "is_verified": {
+            "type": "boolean"
+          },
+          "phone": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "phone_type": {
+            "$ref": "#/components/schemas/PhoneTypeEnum"
+          }
+        },
+        "required": [
+          "customer",
+          "id",
+          "phone"
+        ],
+        "type": "object"
+      },
+      "CustomerPreference": {
+        "description": "Serialize individual customer preference assignments.\n\nIncludes human-readable code and label sourced from the associated preference type.",
+        "properties": {
+          "customer": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "preference_code": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "preference_label": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "preference_type": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "value": {
+            "nullable": true
+          }
+        },
+        "required": [
+          "customer",
+          "id",
+          "preference_code",
+          "preference_label",
+          "preference_type"
+        ],
+        "type": "object"
+      },
+      "CustomerPreferenceType": {
+        "description": "Serialize customer preference type schemas and configuration options.",
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "data_type": {
+            "$ref": "#/components/schemas/DataTypeEnum"
+          },
+          "data_type_display": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "default_value": {
+            "nullable": true
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "values": {
+            "description": "Allowed choices/options for choice-based preference types."
+          }
+        },
+        "required": [
+          "code",
+          "created",
+          "data_type_display",
+          "id",
+          "label",
+          "modified"
+        ],
+        "type": "object"
+      },
+      "CustomerTypeEnum": {
+        "description": "* `individual` - Individual\n* `business` - Business / Corporate",
+        "enum": [
+          "individual",
+          "business"
+        ],
+        "type": "string"
+      },
+      "DataTypeEnum": {
+        "description": "* `bool` - Boolean\n* `choices` - Single Choices\n* `multi_select` - Multi-Select\n* `text` - Text\n* `number` - Number",
+        "enum": [
+          "bool",
+          "choices",
+          "multi_select",
+          "text",
+          "number"
+        ],
+        "type": "string"
+      },
+      "EmailOTPLogin": {
+        "description": "Authenticate an existing active user via verified Email OTP passcode.\n\nRequires an existing registered ``email`` and matching ``otp_code``.\nUpdates ``is_email_verified`` on the user record if not already marked.\n\nValidation rules:\n- ``email`` is required and must belong to an existing active account.\n- ``otp_code`` must match the active code stored in cache.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "otp_code": {
+            "maxLength": 6,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "otp_code"
+        ],
+        "type": "object"
+      },
+      "EmailOTPSend": {
+        "description": "Validate parameters for requesting an OTP code dispatched to an email address.\n\nFields:\n- ``email`` (EmailField): Target recipient email address.\n- ``purpose`` (ChoiceField): Purpose of the OTP (login, signup, etc.). Defaults to ``\"login\"``.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "purpose": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurposeEnum"
+              }
+            ],
+            "default": "login"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "EmailOTPSignup": {
+        "description": "Validate and provision a new user via verified Email OTP passcode.\n\nRequires ``first_name``, ``email``, and ``otp_code``.\nMarks the created user's ``is_email_verified`` flag as True upon creation.\n\nValidation rules:\n- ``email`` is required, valid syntax, and must not exist in database.\n- ``otp_code`` must match the active code issued to the email address.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "first_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "otp_code": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "phone_number": {
+            "nullable": true,
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "maxLength": 150,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "first_name",
+          "otp_code"
+        ],
+        "type": "object"
+      },
+      "EmailTypeEnum": {
+        "description": "* `work` - Work\n* `personal` - Personal\n* `other` - Other",
+        "enum": [
+          "work",
+          "personal",
+          "other"
+        ],
+        "type": "string"
+      },
+      "NullEnum": {
+        "enum": [
+          null
+        ]
+      },
+      "PasswordChange": {
+        "properties": {
+          "new_password1": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "new_password2": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password1",
+          "new_password2"
+        ],
+        "type": "object"
+      },
+      "PasswordLogin": {
+        "description": "Validate username and password credentials for existing users.\n\nAuthenticates user credentials using constant-time password comparison.\nPreserves zero-enumeration security by returning a generic error message\nwhether the user does not exist or provided the wrong password.\n\nValidation rules:\n- Both ``username`` and ``password`` are required and non-empty.\n- User account must be active (``is_active=True``).",
+        "properties": {
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object"
+      },
+      "PasswordReset": {
+        "description": "Serializer for requesting a password reset e-mail.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "PasswordResetConfirm": {
+        "description": "Serializer for confirming a password reset attempt.",
+        "properties": {
+          "new_password1": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "new_password2": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password1",
+          "new_password2",
+          "token",
+          "uid"
+        ],
+        "type": "object"
+      },
+      "PasswordSignup": {
+        "description": "Validate registration details and create users using password authentication.\n\nRequires an explicit username, first name, and a password meeting minimum complexity rules.\n\nValidation rules:\n- ``username`` is required, non-blank, and unique.\n- ``password`` is required, at least 8 characters long, and must be alphanumeric\n  (cannot be purely numeric or purely alphabetic).",
+        "properties": {
+          "email": {
+            "format": "email",
+            "nullable": true,
+            "type": "string"
+          },
+          "first_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "phone_number": {
+            "nullable": true,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 150,
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "password",
+          "username"
+        ],
+        "type": "object"
+      },
+      "PatchedUserDetails": {
+        "description": "Convert authenticated User instances into detailed JSON representations.\n\nExposes read-only identity, profile, contact attributes, CRM customer linkage,\nand verification status flags. Never exposes sensitive authentication hashes\nor security tokens.\n\nRead-only fields:\n- ``customer``, ``full_name``, ``is_phone_verified``,\n  ``is_email_verified``, ``has_password``, ``created``, ``modified``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customer": {
+            "additionalProperties": {},
+            "description": "Retrieve serialized CRM Customer details via ``app_settings.CUSTOMER_ADAPTER``.\n\nReturns ``{}`` when no adapter is configured or when running in the\n``public`` schema where CRM tables are not installed.",
+            "readOnly": true,
+            "type": "object"
+          },
+          "email": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "format": "email",
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ],
+            "title": "Email address"
+          },
+          "first_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "full_name": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "has_password": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "is_email_verified": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "is_phone_verified": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "last_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "phone_number": {
+            "maxLength": 128,
+            "nullable": true,
+            "type": "string"
+          },
+          "username": {
+            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "maxLength": 150,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PhoneOTPLogin": {
+        "description": "Authenticate an existing active user via verified Phone OTP passcode.\n\nRequires an existing registered ``phone_number`` and matching ``otp_code``.\nUpdates ``is_phone_verified`` on the user record if not already marked.\n\nValidation rules:\n- ``phone_number`` is required and must belong to an existing active account.\n- ``otp_code`` must match the active code stored in cache.",
+        "properties": {
+          "otp_code": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "phone_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "otp_code",
+          "phone_number"
+        ],
+        "type": "object"
+      },
+      "PhoneOTPSend": {
+        "description": "Validate parameters for requesting an OTP code dispatched to a phone number.\n\nFields:\n- ``phone_number`` (CharField): Destination phone number (minimum 7 digits).\n- ``purpose`` (ChoiceField): Purpose of the OTP (login, signup, etc.). Defaults to ``\"login\"``.",
+        "properties": {
+          "phone_number": {
+            "type": "string"
+          },
+          "purpose": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurposeEnum"
+              }
+            ],
+            "default": "login"
+          }
+        },
+        "required": [
+          "phone_number"
+        ],
+        "type": "object"
+      },
+      "PhoneOTPSignup": {
+        "description": "Validate and provision a new user via verified Phone OTP passcode.\n\nRequires ``first_name``, ``phone_number``, and ``otp_code``.\nMarks the created user's ``is_phone_verified`` flag as True upon creation.\n\nValidation rules:\n- ``phone_number`` is required, must contain at least 7 digits, and must not exist in database.\n- ``otp_code`` must match the active code issued to the phone number.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "nullable": true,
+            "type": "string"
+          },
+          "first_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "last_name": {
+            "default": "",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "otp_code": {
+            "maxLength": 6,
+            "type": "string"
+          },
+          "phone_number": {
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "maxLength": 150,
+            "type": "string"
+          }
+        },
+        "required": [
+          "first_name",
+          "otp_code",
+          "phone_number"
+        ],
+        "type": "object"
+      },
+      "PhoneTypeEnum": {
+        "description": "* `work` - Work\n* `personal` - Personal\n* `other` - Other",
+        "enum": [
+          "work",
+          "personal",
+          "other"
+        ],
+        "type": "string"
+      },
+      "PurposeEnum": {
+        "description": "* `login` - Login\n* `signup` - Signup\n* `verify` - Verification",
+        "enum": [
+          "login",
+          "signup",
+          "verify"
+        ],
+        "type": "string"
+      },
+      "RestAuthDetail": {
+        "properties": {
+          "detail": {
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "type": "object"
+      },
+      "Status4f2Enum": {
+        "description": "* `onboarding` - Onboarding\n* `verified` - Verified\n* `suspended` - Suspended",
+        "enum": [
+          "onboarding",
+          "verified",
+          "suspended"
+        ],
+        "type": "string"
+      },
+      "TokenBlacklist": {
+        "properties": {
+          "refresh": {
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "refresh"
+        ],
+        "type": "object"
+      },
+      "TokenRefresh": {
+        "properties": {
+          "access": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "refresh": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "refresh"
+        ],
+        "type": "object"
+      },
+      "TypeEnum": {
+        "description": "* `aadhaar` - Aadhaar Card\n* `pan` - PAN Card\n* `driving_license` - Driving License\n* `registration_certificate` - Registration Certificate\n* `puc` - PUC Certificate\n* `insurance` - Vehicle Insurance\n* `passport` - Passport\n* `voter_id` - Voter ID\n* `social_security` - Social Security\n* `other` - Other",
+        "enum": [
+          "aadhaar",
+          "pan",
+          "driving_license",
+          "registration_certificate",
+          "puc",
+          "insurance",
+          "passport",
+          "voter_id",
+          "social_security",
+          "other"
+        ],
+        "type": "string"
+      },
+      "UserDetails": {
+        "description": "Convert authenticated User instances into detailed JSON representations.\n\nExposes read-only identity, profile, contact attributes, CRM customer linkage,\nand verification status flags. Never exposes sensitive authentication hashes\nor security tokens.\n\nRead-only fields:\n- ``customer``, ``full_name``, ``is_phone_verified``,\n  ``is_email_verified``, ``has_password``, ``created``, ``modified``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customer": {
+            "additionalProperties": {},
+            "description": "Retrieve serialized CRM Customer details via ``app_settings.CUSTOMER_ADAPTER``.\n\nReturns ``{}`` when no adapter is configured or when running in the\n``public`` schema where CRM tables are not installed.",
+            "readOnly": true,
+            "type": "object"
+          },
+          "email": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "format": "email",
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ],
+            "title": "Email address"
+          },
+          "first_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "full_name": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "has_password": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "is_email_verified": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "is_phone_verified": {
+            "readOnly": true,
+            "type": "boolean"
+          },
+          "last_name": {
+            "maxLength": 150,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "phone_number": {
+            "maxLength": 128,
+            "nullable": true,
+            "type": "string"
+          },
+          "username": {
+            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "maxLength": 150,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "customer",
+          "full_name",
+          "has_password",
+          "is_email_verified",
+          "is_phone_verified",
+          "modified"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
+      },
+      "jwtAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Comprehensive API documentation for my backend service.",
+    "title": "My Django Project API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/customers/v1/customer-preference-types/": {
+      "get": {
+        "description": "ViewSet for managing customer preference type schemas and allowed values.\n\nProvides a standalone catalog of preference definitions (e.g. language, notification channels).",
+        "operationId": "api_customers_v1_customer_preference_types_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPreferenceType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/": {
+      "post": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_customers_v1_customers_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/addresses/": {
+      "get": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_customers_v1_customers_addresses_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerAddress"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_customers_v1_customers_addresses_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/addresses/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_customers_v1_customers_addresses_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_customers_v1_customers_addresses_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/addresses/{id}/set-primary/": {
+      "post": {
+        "description": "Set this address as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other addresses of the customer.\n    - Sets ``is_primary=True`` on this address record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated address object with HTTP 200 OK.",
+        "operationId": "api_customers_v1_customers_addresses_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/emails/": {
+      "get": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_customers_v1_customers_emails_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerEmail"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_customers_v1_customers_emails_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/emails/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_customers_v1_customers_emails_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_customers_v1_customers_emails_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/emails/{id}/set-primary/": {
+      "post": {
+        "description": "Set this email address as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other email addresses of the customer.\n    - Sets ``is_primary=True`` on this email record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated email object with HTTP 200 OK.",
+        "operationId": "api_customers_v1_customers_emails_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/identifications/": {
+      "get": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_customers_v1_customers_identifications_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerIdentification"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_customers_v1_customers_identifications_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/identifications/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_customers_v1_customers_identifications_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_customers_v1_customers_identifications_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/identifications/{id}/download/": {
+      "get": {
+        "description": "Stream the raw KYC identification document attachment.",
+        "operationId": "api_customers_v1_customers_identifications_download_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/phones/": {
+      "get": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_customers_v1_customers_phones_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPhone"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_customers_v1_customers_phones_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/phones/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_customers_v1_customers_phones_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_customers_v1_customers_phones_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/phones/{id}/set-primary/": {
+      "post": {
+        "description": "Set this phone number as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other phone numbers of the customer.\n    - Sets ``is_primary=True`` on this phone record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated phone object with HTTP 200 OK.",
+        "operationId": "api_customers_v1_customers_phones_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/preferences/": {
+      "get": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_customers_v1_customers_preferences_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPreference"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_customers_v1_customers_preferences_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{customer_pk}/preferences/{id}/": {
+      "get": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_customers_v1_customers_preferences_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Preference.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_customers_v1_customers_preferences_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Preference.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/customers/v1/customers/{id}/": {
+      "get": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_customers_v1_customers_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this Customer.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_customers_v1_customers_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this Customer.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customer-preference-types/": {
+      "get": {
+        "description": "ViewSet for managing customer preference type schemas and allowed values.\n\nProvides a standalone catalog of preference definitions (e.g. language, notification channels).",
+        "operationId": "api_protected_customers_v1_customer_preference_types_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPreferenceType"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/": {
+      "post": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_protected_customers_v1_customers_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/addresses/": {
+      "get": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_protected_customers_v1_customers_addresses_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerAddress"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_protected_customers_v1_customers_addresses_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/addresses/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_protected_customers_v1_customers_addresses_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer physical and mailing addresses.\n\nScoped under ``/customers/{customer_pk}/addresses/``. Supports primary address toggling.",
+        "operationId": "api_protected_customers_v1_customers_addresses_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/addresses/{id}/set-primary/": {
+      "post": {
+        "description": "Set this address as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other addresses of the customer.\n    - Sets ``is_primary=True`` on this address record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated address object with HTTP 200 OK.",
+        "operationId": "api_protected_customers_v1_customers_addresses_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Address.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerAddress"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddress"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/emails/": {
+      "get": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_protected_customers_v1_customers_emails_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerEmail"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_protected_customers_v1_customers_emails_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/emails/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_protected_customers_v1_customers_emails_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer email records.\n\nScoped under ``/customers/{customer_pk}/emails/``. Supports primary email toggling.",
+        "operationId": "api_protected_customers_v1_customers_emails_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/emails/{id}/set-primary/": {
+      "post": {
+        "description": "Set this email address as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other email addresses of the customer.\n    - Sets ``is_primary=True`` on this email record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated email object with HTTP 200 OK.",
+        "operationId": "api_protected_customers_v1_customers_emails_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Email.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerEmail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/identifications/": {
+      "get": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_protected_customers_v1_customers_identifications_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerIdentification"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_protected_customers_v1_customers_identifications_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/identifications/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_protected_customers_v1_customers_identifications_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer KYC and identity documents.\n\nScoped under ``/customers/{customer_pk}/identifications/``.",
+        "operationId": "api_protected_customers_v1_customers_identifications_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerIdentification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/identifications/{id}/download/": {
+      "get": {
+        "description": "Stream the raw KYC identification document attachment.",
+        "operationId": "api_protected_customers_v1_customers_identifications_download_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Identification.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerIdentification"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/phones/": {
+      "get": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_protected_customers_v1_customers_phones_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPhone"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_protected_customers_v1_customers_phones_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/phones/{id}/": {
+      "get": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_protected_customers_v1_customers_phones_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing customer phone records.\n\nScoped under ``/customers/{customer_pk}/phones/``. Supports primary phone toggling.",
+        "operationId": "api_protected_customers_v1_customers_phones_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/phones/{id}/set-primary/": {
+      "post": {
+        "description": "Set this phone number as primary for its customer.\n\nSide effects:\n    - Unsets primary flag on all other phone numbers of the customer.\n    - Sets ``is_primary=True`` on this phone record.\n\nArgs:\n    request (Request): Active HTTP request.\n\nReturns:\n    Response: Serialized updated phone object with HTTP 200 OK.",
+        "operationId": "api_protected_customers_v1_customers_phones_set_primary_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Phone.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhone"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/preferences/": {
+      "get": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_protected_customers_v1_customers_preferences_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerPreference"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_protected_customers_v1_customers_preferences_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{customer_pk}/preferences/{id}/": {
+      "get": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_protected_customers_v1_customers_preferences_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Preference.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing individual customer preference settings.\n\nScoped under ``/customers/{customer_pk}/preferences/``.",
+        "operationId": "api_protected_customers_v1_customers_preferences_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID string identifying this Customer Preference.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPreference"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/customers/v1/customers/{id}/": {
+      "get": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_protected_customers_v1_customers_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this Customer.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "ViewSet for managing top-level Customer profiles.\n\nProvides endpoints for creating, retrieving, and updating customer profiles.\nOptimizes queries for detail retrievals by prefetching all associated contacts,\nidentifications, and preferences.",
+        "operationId": "api_protected_customers_v1_customers_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this Customer.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/logout/": {
+      "post": {
+        "description": "Takes a token and blacklists it. Must be used with the\n`rest_framework_simplejwt.token_blacklist` app installed.",
+        "operationId": "api_protected_users_v1_auth_logout_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenBlacklist"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/email/login/": {
+      "post": {
+        "description": "Verify Email OTP and authenticate existing user.\n\nSide effects:\n- Resets failed attempt counter in cache on successful verification.\n- Marks ``is_email_verified=True`` on user model if previously False.\n\nArgs:\n    request (Request): DRF request with ``email`` and ``otp_code``.\n\nReturns:\n    Response: HTTP 200 OK containing JWT tokens and serialized user profile.\n\nRaises:\n    PermissionDenied: If OTP login is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_email_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/email/send/": {
+      "post": {
+        "description": "Dispatch an OTP verification code to the target email address asynchronously.\n\nSide effects:\n- Queues ``send_otp_task`` Celery job for asynchronous email delivery.\n\nArgs:\n    request (Request): DRF request with ``email`` and optional ``purpose``.\n\nReturns:\n    Response: HTTP 202 Accepted response.\n\nRaises:\n    PermissionDenied: If OTP authentication is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_email_send_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPSend"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/email/signup/": {
+      "post": {
+        "description": "Verify Email OTP and register a new user account.\n\nSide effects:\n- Creates a new User row with ``is_email_verified=True``.\n- Clears any lockout attempt counters for the registered email.\n\nArgs:\n    request (Request): DRF request with profile data, ``email``, and ``otp_code``.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If OTP registration is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_email_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/sms/login/": {
+      "post": {
+        "description": "Verify Phone OTP and authenticate existing user.\n\nSide effects:\n- Resets failed attempt counter in cache on successful verification.\n- Marks ``is_phone_verified=True`` on user model if previously False.\n\nArgs:\n    request (Request): DRF request with ``phone_number`` and ``otp_code``.\n\nReturns:\n    Response: HTTP 200 OK containing JWT tokens and serialized user profile.\n\nRaises:\n    PermissionDenied: If OTP login is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_sms_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/sms/send/": {
+      "post": {
+        "description": "Dispatch an OTP verification code to the target phone number asynchronously.\n\nSide effects:\n- Queues ``send_otp_task`` Celery job for asynchronous SMS delivery.\n\nArgs:\n    request (Request): DRF request with ``phone_number`` and optional ``purpose``.\n\nReturns:\n    Response: HTTP 202 Accepted response.\n\nRaises:\n    PermissionDenied: If OTP authentication is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_sms_send_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPSend"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/otp/sms/signup/": {
+      "post": {
+        "description": "Verify Phone OTP and register a new user account.\n\nSide effects:\n- Creates a new User row with ``is_phone_verified=True``.\n- Clears any lockout attempt counters for the registered phone number.\n\nArgs:\n    request (Request): DRF request with profile data, ``phone_number``, and ``otp_code``.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If OTP registration is disabled.",
+        "operationId": "api_protected_users_v1_auth_otp_sms_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/password/change/": {
+      "post": {
+        "description": "Calls Django Auth SetPasswordForm save method.\n\nAccepts the following POST parameters: new_password1, new_password2\nReturns the success/fail message.",
+        "operationId": "api_protected_users_v1_auth_password_change_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/password/login/": {
+      "post": {
+        "description": "Authenticate user with username and password.\n\nValidates credentials and enforces account lockout checks on consecutive failures.\n\nSide effects:\n- Increments failed attempt counter in cache on invalid credentials.\n- Clears failed attempt counter on successful login.\n\nArgs:\n    request (Request): DRF request with ``username`` and ``password``.\n\nReturns:\n    Response: Auth tokens, user details, and redirect URL on success; error response otherwise.\n\nRaises:\n    PermissionDenied: If password authentication is disabled.",
+        "operationId": "api_protected_users_v1_auth_password_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/password/reset/": {
+      "post": {
+        "description": "Calls Django Auth PasswordResetForm save method.\n\nAccepts the following POST parameters: email\nReturns the success/fail message.",
+        "operationId": "api_protected_users_v1_auth_password_reset_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/password/reset/confirm/": {
+      "post": {
+        "description": "Password reset e-mail link is confirmed, therefore\nthis resets the user's password.\n\nAccepts the following POST parameters: token, uid,\n    new_password1, new_password2\nReturns the success/fail message.",
+        "operationId": "api_protected_users_v1_auth_password_reset_confirm_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/password/signup/": {
+      "post": {
+        "description": "Register a new user account with username and password.\n\nSide effects:\n- Creates a new User row in the database.\n\nArgs:\n    request (Request): DRF request with registration fields.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If password authentication is disabled.",
+        "operationId": "api_protected_users_v1_auth_password_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/social/google/": {
+      "post": {
+        "description": "Verify Google ID token and return session and JWT tokens.\n\nSide effects:\n- Creates user record and social auth link if first-time signin.\n\nArgs:\n    request (Request): DRF request with ``id_token``.\n\nReturns:\n    Response: Auth tokens, user details, and redirect URL.\n\nRaises:\n    PermissionDenied: If social login is disabled.",
+        "operationId": "api_protected_users_v1_auth_social_google_create",
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/token/refresh/": {
+      "post": {
+        "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+        "operationId": "api_protected_users_v1_auth_token_refresh_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRefresh"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/unlock/": {
+      "get": {
+        "description": "Verify an account unlock token and clear lockout status.\n\nSide effects:\n- Removes lockout state and failure counters from cache.\n- Deletes used unlock token from cache.\n\nArgs:\n    request (Request): DRF request with ``token`` query parameter.\n\nReturns:\n    Response: JSON payload indicating success and unlock status.",
+        "operationId": "api_protected_users_v1_auth_unlock_retrieve",
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/users/v1/auth/user/": {
+      "get": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_protected_users_v1_auth_user_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_protected_users_v1_auth_user_partial_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_protected_users_v1_auth_user_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/logout/": {
+      "post": {
+        "description": "Takes a token and blacklists it. Must be used with the\n`rest_framework_simplejwt.token_blacklist` app installed.",
+        "operationId": "api_users_v1_auth_logout_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBlacklist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenBlacklist"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/email/login/": {
+      "post": {
+        "description": "Verify Email OTP and authenticate existing user.\n\nSide effects:\n- Resets failed attempt counter in cache on successful verification.\n- Marks ``is_email_verified=True`` on user model if previously False.\n\nArgs:\n    request (Request): DRF request with ``email`` and ``otp_code``.\n\nReturns:\n    Response: HTTP 200 OK containing JWT tokens and serialized user profile.\n\nRaises:\n    PermissionDenied: If OTP login is disabled.",
+        "operationId": "api_users_v1_auth_otp_email_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/email/send/": {
+      "post": {
+        "description": "Dispatch an OTP verification code to the target email address asynchronously.\n\nSide effects:\n- Queues ``send_otp_task`` Celery job for asynchronous email delivery.\n\nArgs:\n    request (Request): DRF request with ``email`` and optional ``purpose``.\n\nReturns:\n    Response: HTTP 202 Accepted response.\n\nRaises:\n    PermissionDenied: If OTP authentication is disabled.",
+        "operationId": "api_users_v1_auth_otp_email_send_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPSend"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/email/signup/": {
+      "post": {
+        "description": "Verify Email OTP and register a new user account.\n\nSide effects:\n- Creates a new User row with ``is_email_verified=True``.\n- Clears any lockout attempt counters for the registered email.\n\nArgs:\n    request (Request): DRF request with profile data, ``email``, and ``otp_code``.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If OTP registration is disabled.",
+        "operationId": "api_users_v1_auth_otp_email_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailOTPSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOTPSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/sms/login/": {
+      "post": {
+        "description": "Verify Phone OTP and authenticate existing user.\n\nSide effects:\n- Resets failed attempt counter in cache on successful verification.\n- Marks ``is_phone_verified=True`` on user model if previously False.\n\nArgs:\n    request (Request): DRF request with ``phone_number`` and ``otp_code``.\n\nReturns:\n    Response: HTTP 200 OK containing JWT tokens and serialized user profile.\n\nRaises:\n    PermissionDenied: If OTP login is disabled.",
+        "operationId": "api_users_v1_auth_otp_sms_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/sms/send/": {
+      "post": {
+        "description": "Dispatch an OTP verification code to the target phone number asynchronously.\n\nSide effects:\n- Queues ``send_otp_task`` Celery job for asynchronous SMS delivery.\n\nArgs:\n    request (Request): DRF request with ``phone_number`` and optional ``purpose``.\n\nReturns:\n    Response: HTTP 202 Accepted response.\n\nRaises:\n    PermissionDenied: If OTP authentication is disabled.",
+        "operationId": "api_users_v1_auth_otp_sms_send_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPSend"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/otp/sms/signup/": {
+      "post": {
+        "description": "Verify Phone OTP and register a new user account.\n\nSide effects:\n- Creates a new User row with ``is_phone_verified=True``.\n- Clears any lockout attempt counters for the registered phone number.\n\nArgs:\n    request (Request): DRF request with profile data, ``phone_number``, and ``otp_code``.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If OTP registration is disabled.",
+        "operationId": "api_users_v1_auth_otp_sms_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneOTPSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneOTPSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/password/change/": {
+      "post": {
+        "description": "Calls Django Auth SetPasswordForm save method.\n\nAccepts the following POST parameters: new_password1, new_password2\nReturns the success/fail message.",
+        "operationId": "api_users_v1_auth_password_change_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/password/login/": {
+      "post": {
+        "description": "Authenticate user with username and password.\n\nValidates credentials and enforces account lockout checks on consecutive failures.\n\nSide effects:\n- Increments failed attempt counter in cache on invalid credentials.\n- Clears failed attempt counter on successful login.\n\nArgs:\n    request (Request): DRF request with ``username`` and ``password``.\n\nReturns:\n    Response: Auth tokens, user details, and redirect URL on success; error response otherwise.\n\nRaises:\n    PermissionDenied: If password authentication is disabled.",
+        "operationId": "api_users_v1_auth_password_login_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordLogin"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/password/reset/": {
+      "post": {
+        "description": "Calls Django Auth PasswordResetForm save method.\n\nAccepts the following POST parameters: email\nReturns the success/fail message.",
+        "operationId": "api_users_v1_auth_password_reset_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/password/reset/confirm/": {
+      "post": {
+        "description": "Password reset e-mail link is confirmed, therefore\nthis resets the user's password.\n\nAccepts the following POST parameters: token, uid,\n    new_password1, new_password2\nReturns the success/fail message.",
+        "operationId": "api_users_v1_auth_password_reset_confirm_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestAuthDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/password/signup/": {
+      "post": {
+        "description": "Register a new user account with username and password.\n\nSide effects:\n- Creates a new User row in the database.\n\nArgs:\n    request (Request): DRF request with registration fields.\n\nReturns:\n    Response: HTTP 201 Created containing tokens and user profile.\n\nRaises:\n    PermissionDenied: If password authentication is disabled.",
+        "operationId": "api_users_v1_auth_password_signup_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordSignup"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/social/google/": {
+      "post": {
+        "description": "Verify Google ID token and return session and JWT tokens.\n\nSide effects:\n- Creates user record and social auth link if first-time signin.\n\nArgs:\n    request (Request): DRF request with ``id_token``.\n\nReturns:\n    Response: Auth tokens, user details, and redirect URL.\n\nRaises:\n    PermissionDenied: If social login is disabled.",
+        "operationId": "api_users_v1_auth_social_google_create",
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/token/refresh/": {
+      "post": {
+        "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+        "operationId": "api_users_v1_auth_token_refresh_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRefresh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenRefresh"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/unlock/": {
+      "get": {
+        "description": "Verify an account unlock token and clear lockout status.\n\nSide effects:\n- Removes lockout state and failure counters from cache.\n- Deletes used unlock token from cache.\n\nArgs:\n    request (Request): DRF request with ``token`` query parameter.\n\nReturns:\n    Response: JSON payload indicating success and unlock status.",
+        "operationId": "api_users_v1_auth_unlock_retrieve",
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          },
+          {}
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/users/v1/auth/user/": {
+      "get": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_users_v1_auth_user_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_users_v1_auth_user_partial_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedUserDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "put": {
+        "description": "Reads and updates UserModel fields\nAccepts GET, PUT, PATCH methods.\n\nDefault accepted fields: username, first_name, last_name\nDefault display fields: pk, username, email, first_name, last_name\nRead-only fields: pk, email\n\nReturns UserModel fields.",
+        "operationId": "api_users_v1_auth_user_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDetails"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetails"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    }
+  }
+}
