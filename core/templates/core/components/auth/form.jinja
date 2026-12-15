@@ -1,0 +1,58 @@
+<div class="auth-mode-toggle"
+     role="tablist"
+     aria-label="Authentication mode">
+    <button type="button"
+            role="tab"
+            class="auth-mode-btn{% if active_tab == 'signin' %} is-active{% endif %}"
+            aria-selected="{% if active_tab == 'signin' %}true{% else %}false{% endif %}"
+            data-auth-tab="signin">{{ labels.sign_in }}</button>
+    <button type="button"
+            role="tab"
+            class="auth-mode-btn{% if active_tab == 'signup' %} is-active{% endif %}"
+            aria-selected="{% if active_tab == 'signup' %}true{% else %}false{% endif %}"
+            data-auth-tab="signup">{{ labels.sign_up }}</button>
+</div>
+<div class="auth-heading-group">
+    <h1 class="auth-heading" data-auth-heading>{{ labels.sign_in }} to {{ project_label }}</h1>
+    <p class="auth-subtitle" data-auth-subtitle></p>
+</div>
+<div class="ui-alert is-hidden" role="alert" data-auth-alert></div>
+{% if current_auth_mode != "otp_only" %}
+    {{ password_auth_card(labels=labels,
+        login_action=login_action|default("", true) ,
+    signup_action=signup_action|default("", true),
+    forgot_password_url=forgot_password_url|default("", true),
+    terms_url=terms_url|default("", true),
+    privacy_url=privacy_url|default("", true),
+    project_label=project_label,
+    csrf_input=csrf_input|default("", true)
+    ) }}
+{% endif %}
+{{ email_auth_card(labels=labels,
+otp_send_action=otp_send_email_action|default("", true) ,
+otp_verify_action=otp_login_email_action|default("", true),
+otp_signup_action=otp_signup_email_action|default("", true),
+csrf_input=csrf_input|default("", true)
+) }}
+{{ phone_auth_card(labels=labels,
+otp_send_action=otp_send_phone_action|default("", true) ,
+otp_verify_action=otp_login_phone_action|default("", true),
+otp_signup_action=otp_signup_phone_action|default("", true),
+csrf_input=csrf_input|default("", true)
+) }}
+{% if social_urls and social_urls.google %}
+    <div class="auth-divider">
+        <span class="auth-divider-line"></span>
+        <span class="auth-divider-text">{{ labels.or_sso }}</span>
+        <span class="auth-divider-line"></span>
+    </div>
+    <div class="auth-social-grid">
+        <a class="ui-btn ui-btn-social" href="{{ social_urls.google }}">
+            <svg class="auth-social-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z">
+                </path>
+            </svg>
+            <span>Google</span>
+        </a>
+    </div>
+{% endif %}

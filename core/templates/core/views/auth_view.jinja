@@ -9,62 +9,82 @@
 <!DOCTYPE html>
 <html lang="{{ current_language|default('en', true) }}">
     <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta name="description"
-              content="{{ project_label }} authentication gateway.">
-        <meta name="keywords"
-              content="login, signup, authentication, {{ project_label }}">
-        <title>{{ project_label }} — {{ labels.sign_in }}</title>
-        {% if favicon_url %}<link rel="icon" href="{{ favicon_url }}">{% endif %}
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-              rel="stylesheet">
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-              rel="stylesheet">
-        <link rel="stylesheet" href="{{ static('core/css/variables.css') }}">
-        <link rel="stylesheet" href="{{ static('core/css/style.css') }}">
+        {% block meta %}
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <meta name="description"
+                  content="{{ project_label }} authentication gateway.">
+            <meta name="keywords"
+                  content="login, signup, authentication, {{ project_label }}">
+        {% endblock meta %}
+        {% block title %}
+            <title>{{ project_label }} — {{ labels.sign_in }}</title>
+        {% endblock title %}
+        {% block favicon %}
+            {% if favicon_url %}<link rel="icon" href="{{ favicon_url }}">{% endif %}
+        {% endblock favicon %}
+        {% block fonts %}
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+                  rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+                  rel="stylesheet">
+        {% endblock fonts %}
+        {% block styles %}
+            <link rel="stylesheet" href="{{ static('core/css/variables.css') }}">
+            <link rel="stylesheet" href="{{ static('core/css/common.css') }}">
+            <link rel="stylesheet"
+                  href="{{ static('core/css/mobile.css') }}"
+                  media="(max-width: 1023px)">
+            <link rel="stylesheet"
+                  href="{{ static('core/css/desktop.css') }}"
+                  media="(min-width: 1024px)">
+        {% endblock styles %}
+        {% block extra_head %}
+        {% endblock extra_head %}
     </head>
     <body>
         <main class="auth-layout">
-            <!-- Left Visual / Branding Panel -->
-            {% set hero_image_url = auth_hero_image_url|default(auth_hero_url|default('', true), true) %}
-            <section class="auth-hero-panel" aria-label="{{ project_label }}">
-                {% if hero_image_url %}
-                    <img src="{{ hero_image_url }}"
-                         alt="{{ project_label }}"
-                         width="1200"
-                         height="900"
-                         class="auth-hero-image"
-                         data-hero-image>
-                {% endif %}
-                <div>
-                    <a class="auth-brand" href="{{ redirect_url|default('/', true) }}">
-                        {% if brand_logo_url %}
-                            <img src="{{ brand_logo_url }}"
-                                 alt="{{ project_label }}"
-                                 width="28"
-                                 height="28"
-                                 class="auth-brand-logo">
-                        {% else %}
-                            <span class="auth-brand-dot" aria-hidden="true"></span>
-                        {% endif %}
-                        <span>{{ project_label }}</span>
-                    </a>
-                </div>
-                <div class="auth-hero-copy">
-                    {% set details = branding_details|default({}, true) %}
-                    <h2 class="auth-hero-title">
-                        {{ details.auth_hero_title|default(auth_hero_title|default("Calm, secure access for modern operations.", true) , true) }}
-                    </h2>
-                    <p class="auth-hero-description">
-                        {{ details.auth_hero_description|default(auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) , true) }}
-                    </p>
-                    {% set resolved_copyright = details.copyright_text|default(copyright_text, true) %}
-                    {% if resolved_copyright %}<p class="auth-hero-copyright">{{ resolved_copyright }}</p>{% endif %}
-                </div>
-            </section>
+            {% block auth_desktop %}
+                <!-- Left Visual / Branding Panel (desktop) -->
+                {% set hero_image_url = auth_hero_image_url|default(auth_hero_url|default('', true), true) %}
+                <section class="auth-hero-panel" aria-label="{{ project_label }}">
+                    {% if hero_image_url %}
+                        <img src="{{ hero_image_url }}"
+                             alt="{{ project_label }}"
+                             width="1200"
+                             height="900"
+                             class="auth-hero-image"
+                             data-hero-image>
+                    {% endif %}
+                    <div>
+                        <a class="auth-brand" href="{{ redirect_url|default('/', true) }}">
+                            {% if brand_logo_url %}
+                                <img src="{{ brand_logo_url }}"
+                                     alt="{{ project_label }}"
+                                     width="28"
+                                     height="28"
+                                     class="auth-brand-logo">
+                            {% else %}
+                                <span class="auth-brand-dot" aria-hidden="true"></span>
+                            {% endif %}
+                            <span>{{ project_label }}</span>
+                        </a>
+                    </div>
+                    <div class="auth-hero-copy">
+                        {% set details = branding_details|default({}, true) %}
+                        <h2 class="auth-hero-title">
+                            {{ details.auth_hero_title|default(auth_hero_title|default("Calm, secure access for modern operations.", true) , true) }}
+                        </h2>
+                        <p class="auth-hero-description">
+                            {{ details.auth_hero_description|default(auth_hero_description|default("Verify your identity in seconds with a password or one-time verification code.", true) , true) }}
+                        </p>
+                        {% set resolved_copyright = details.copyright_text|default(copyright_text, true) %}
+                        {% if resolved_copyright %}<p class="auth-hero-copyright">{{ resolved_copyright }}</p>{% endif %}
+                    </div>
+                </section>
+            {% endblock auth_desktop %}
             <!-- Right Authentication Card Panel -->
             <section id="auth-gateway"
                      class="auth-form-panel"
@@ -72,96 +92,49 @@
                      data-initial-method="{{ active_method }}"
                      data-auth-mode="{{ current_auth_mode }}"
                      data-redirect-url="{{ redirect_url|default('/', true) }}">
-                <header class="auth-nav-header">
-                    <div class="auth-nav-tabs"
-                         role="tablist"
-                         aria-label="Authentication method">
-                        {% if current_auth_mode != "otp_only" %}
-                            <button type="button"
-                                    role="tab"
-                                    class="auth-nav-tab{% if active_method == 'password' %} is-active{% endif %}"
-                                    aria-selected="{% if active_method == 'password' %}true{% else %}false{% endif %}"
-                                    data-auth-method="password">{{ labels.password }}</button>
-                        {% endif %}
-                        <button type="button"
-                                role="tab"
-                                class="auth-nav-tab{% if active_method in ['email-otp', 'otp'] %} is-active{% endif %}"
-                                aria-selected="{% if active_method in ['email-otp', 'otp'] %}true{% else %}false{% endif %}"
-                                data-auth-method="email-otp">{{ labels.email }}</button>
-                        <button type="button"
-                                role="tab"
-                                class="auth-nav-tab{% if active_method == 'phone-otp' %} is-active{% endif %}"
-                                aria-selected="{% if active_method == 'phone-otp' %}true{% else %}false{% endif %}"
-                                data-auth-method="phone-otp">{{ labels.phone }}</button>
-                    </div>
-                </header>
-                <div class="auth-card">
-                    <div class="auth-mode-toggle"
-                         role="tablist"
-                         aria-label="Authentication mode">
-                        <button type="button"
-                                role="tab"
-                                class="auth-mode-btn{% if active_tab == 'signin' %} is-active{% endif %}"
-                                aria-selected="{% if active_tab == 'signin' %}true{% else %}false{% endif %}"
-                                data-auth-tab="signin">{{ labels.sign_in }}</button>
-                        <button type="button"
-                                role="tab"
-                                class="auth-mode-btn{% if active_tab == 'signup' %} is-active{% endif %}"
-                                aria-selected="{% if active_tab == 'signup' %}true{% else %}false{% endif %}"
-                                data-auth-tab="signup">{{ labels.sign_up }}</button>
-                    </div>
-                    <div class="auth-heading-group">
-                        <h1 class="auth-heading" data-auth-heading>{{ labels.sign_in }} to {{ project_label }}</h1>
-                        <p class="auth-subtitle" data-auth-subtitle></p>
-                    </div>
-                    <div class="ui-alert is-hidden" role="alert" data-auth-alert></div>
-                    {% if current_auth_mode != "otp_only" %}
-                        {{ password_auth_card(labels=labels,
-                                                login_action=login_action|default("", true) ,
-                        signup_action=signup_action|default("", true),
-                        forgot_password_url=forgot_password_url|default("", true),
-                        terms_url=terms_url|default("", true),
-                        privacy_url=privacy_url|default("", true),
-                        project_label=project_label,
-                        csrf_input=csrf_input|default("", true)
-                        ) }}
-                    {% endif %}
-                    {{ email_auth_card(labels=labels,
-                                        otp_send_action=otp_send_email_action|default("", true) ,
-                    otp_verify_action=otp_login_email_action|default("", true),
-                    otp_signup_action=otp_signup_email_action|default("", true),
-                    csrf_input=csrf_input|default("", true)
-                    ) }}
-                    {{ phone_auth_card(labels=labels,
-                                        otp_send_action=otp_send_phone_action|default("", true) ,
-                    otp_verify_action=otp_login_phone_action|default("", true),
-                    otp_signup_action=otp_signup_phone_action|default("", true),
-                    csrf_input=csrf_input|default("", true)
-                    ) }}
-                    {% if social_urls and social_urls.google %}
-                        <div class="auth-divider">
-                            <span class="auth-divider-line"></span>
-                            <span class="auth-divider-text">{{ labels.or_sso }}</span>
-                            <span class="auth-divider-line"></span>
-                        </div>
-                        <div class="auth-social-grid">
-                            <a class="ui-btn ui-btn-social" href="{{ social_urls.google }}">
-                                <svg class="auth-social-icon" aria-hidden="true" viewBox="0 0 24 24">
-                                    <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z">
-                                    </path>
-                                </svg>
-                                <span>Google</span>
+                {% block authentication_card %}
+                    <header class="auth-nav-header">
+                        {% block authentication_navbar %}
+                            {% include "core/components/auth/navbar.jinja" %}
+
+                        {% endblock authentication_navbar %}
+                    </header>
+                    {% block auth_mobile %}
+                        <div class="auth-mobile-brand">
+                            <a class="auth-brand auth-brand-chip"
+                               href="{{ redirect_url|default('/', true) }}">
+                                {% if brand_logo_url %}
+                                    <img src="{{ brand_logo_url }}"
+                                         alt="{{ project_label }}"
+                                         width="22"
+                                         height="22"
+                                         class="auth-brand-logo">
+                                {% else %}
+                                    <span class="auth-brand-dot" aria-hidden="true"></span>
+                                {% endif %}
+                                <span>{{ project_label }}</span>
                             </a>
                         </div>
-                    {% endif %}
-                </div>
-                <footer class="auth-footer-links">
-                    {% if privacy_url %}<a class="auth-footer-link" href="{{ privacy_url }}">{{ labels.privacy_policy }}</a>{% endif %}
-                    {% if terms_url %}<a class="auth-footer-link" href="{{ terms_url }}">{{ labels.terms_of_service }}</a>{% endif %}
-                    {% if status_url %}<a class="auth-footer-link" href="{{ status_url }}">{{ labels.platform_status }}</a>{% endif %}
-                </footer>
+                    {% endblock auth_mobile %}
+                    <div class="auth-card">
+                        {% block authentication_form %}
+                            {% include "core/components/auth/form.jinja" %}
+
+                        {% endblock authentication_form %}
+                    </div>
+                    <footer class="auth-footer-links">
+                        {% block authentication_footer %}
+                            {% include "core/components/auth/footer.jinja" %}
+
+                        {% endblock authentication_footer %}
+                    </footer>
+                {% endblock authentication_card %}
             </section>
         </main>
-        <script src="{{ static('core/js/views/auth_view.js') }}" defer></script>
+        {% block scripts %}
+            <script src="{{ static('core/js/views/auth_view.js') }}" defer></script>
+        {% endblock scripts %}
+        {% block extra_scripts %}
+        {% endblock extra_scripts %}
     </body>
 </html>
