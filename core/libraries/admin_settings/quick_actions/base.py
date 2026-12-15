@@ -37,7 +37,7 @@ class BaseQuickAction(ABC):
     requires_confirmation: bool = False
     is_tenant_scoped: bool = False
     is_public_scoped: bool = False
-    admin_order: int
+    admin_order: int | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """
@@ -74,6 +74,8 @@ class BaseQuickAction(ABC):
             raise ValueError("Quick actions need a valid action_sub_type.")
         if not cls.is_tenant_scoped and not cls.is_public_scoped:
             raise ValueError("Quick actions need at least one site scope.")
+        if not isinstance(cls.admin_order, int) or isinstance(cls.admin_order, bool):
+            raise ValueError("Quick actions need an integer admin_order.")
         if (
             cls.action_sub_type == ActionSubType.SEARCH_BAR
             and cls.get is BaseQuickAction.get
