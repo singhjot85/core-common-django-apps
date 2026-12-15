@@ -210,8 +210,8 @@ m: docker-django-migrate
 
 docker-django-migrate-schemas:
 	@echo "⌛ Migrating Schema's now...\n"
-	${TEMP_DJANGO_CONTAINER} python ${PATH_TO_MANAGE} migrate_scheams $(if $(SCHEMA),)
-ms: docker-django-migrate
+	${TEMP_DJANGO_CONTAINER} python ${PATH_TO_MANAGE} migrate_schemas $(if $(SCHEMA),--schema=$(SCHEMA))
+ms: docker-django-migrate-schemas
 
 docker-django-makemigrations-empty:
 	@echo "⌛ Making an empty migration in App: ➡️[${APP_LABEL}] with Name: ➡️[${EMN}]...\n"
@@ -223,7 +223,7 @@ mme: docker-django-makemigrations-empty
 # --------------------------
 # 	Pytest Targets
 # # --------------------------
-.PHONY: t, td, tf, test
+.PHONY: t, td, tf, cov, test
 
 docker-django-pytest:
 	@echo "⌛ Running tests...\n"
@@ -234,7 +234,12 @@ test: docker-django-pytest
 docker-django-pytest-filter:
 	@echo "⌛ Running tests...\n"
 	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) -k ${TEST_FILTER}
-tf: docker-django-pytest
+tf: docker-django-pytest-filter
+
+docker-django-pytest-cov:
+	@echo "⌛ Running tests with coverage...\n"
+	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) --cov=core --cov-report=term-missing ${TEST_DIR}
+cov: docker-django-pytest-cov
 
 docker-django-pytest-debug:
 	@echo "⌛ Running tests with debugger...\n"

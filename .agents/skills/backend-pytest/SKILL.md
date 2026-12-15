@@ -1,177 +1,109 @@
 ---
 name: backend-pytest
-description: Write or extend pytest test coverage for Python backend code (Django / DRF). Use after finishing a model, view, serializer, util, service or task, when the user asks for tests or more coverage, or when fixing a bug that needs a regression test. Covers file layout, fixtures, factories, what to mock, test patterns and how to run tests with make targets.
+description: Load before writing, changing or running any pytest test for Django/DRF backend code - after finishing a model, view, serializer, util, service or task, for bug regression tests, to backfill coverage on existing code, or to characterize code before a refactor. Covers layout, factories, tenancy and on_commit testing, what to mock, coverage and make-target runs. Cross-app flows through the API belong to backend-e2e-test.
 ---
 
-# Backend Pytest Skill
+# Backend pytest
 
-## Goal
+Tests prove real behaviour through real workflows, fail for one clear reason, and are easy to read when they break. Fewer realistic tests beat many tests that only check mocks.
 
-Tests should prove real behaviour through real workflows, fail for one clear reason, and be easy to read when they break. Prefer fewer, realistic tests over many tests that only check mocks.
+Paths, make targets and fixture names come from the repo's `AGENTS.md` and its existing `tests/conftest.py`. Mirror the existing layout; do not invent one.
+
+## Pick the mode
+
+| Mode | When | Start with |
+| --- | --- | --- |
+| A. New or changed code | after a model/view/serializer/util/service/task | read the code, list the cases (see "What to cover") |
+| B. Bug regression | fixing a bug | write the test first; it must fail on the pre-fix code |
+| C. Backfill | the user asks for coverage, or you touch untested code | see "Backfill mode" |
+| D. Pre-refactor | before restructuring a module | backfill the module, then add flows via `backend-e2e-test` |
 
 ## Workflow
-
-1. Read the code under test. Know its inputs, outputs, side effects, permissions and failure cases.
-2. Look at existing tests first: the app's `conftest.py`, existing fixtures and factories. Reuse them. Do not duplicate setup that already exists.
-3. Decide the cases (see "What to cover").
-4. Write the tests in the right file (see "Layout").
-5. Run only the new tests, fix failures, then run the whole app folder to check nothing else broke (see "Running tests").
-6. If a test fails because the code is wrong, tell the user. Do not bend the test to pass a bug.
+1. Read the code under test: inputs, outputs, side effects, permissions, failure cases.
+2. Read the app's existing `conftest.py`, fixtures and factories. Reuse them.
+3. Write the tests, run the narrowest make target, then the whole app folder.
+4. **Prove each test can fail** (see below).
+5. If a test fails because the code is wrong, tell the user. Never bend a test to pass a bug.
 
 ## Layout
-
-Tests live under `backend/tests/`, in one folder per app, mirroring the source file they cover.
-
-```
-backend
-  |- tests
-      |- app_name
-      |   |- test_models.py
-      |   |- test_views.py
-      |   |- test_utils.py
-      |- crm
-          |- conftest.py
-          |- test_models.py
-          |- test_views.py
-          |- test_utils.py
-          |- test_serializers.py
-```
-
-Rules:
-- The shared-fixtures file is named exactly `conftest.py`. Pytest ignores any other spelling (such as `conftests.py`), so fixtures in it silently will not load.
-- Name files `test_<source_module>.py`: `test_models.py`, `test_views.py`, `test_serializers.py`, `test_utils.py`, `test_tasks.py`, `test_services.py`, `test_permissions.py`.
-- Put fixtures used by several files of one app in that app's `conftest.py`. Put fixtures used across apps in `tests/conftest.py`. Keep fixtures used by one file in that file.
-- Several folders contain a file with the same name (`test_models.py`). Pytest needs each test folder to be a package (add an empty `__init__.py`) or the project to use `--import-mode=importlib`. Check which the project uses before adding a new app folder, otherwise you get "import file mismatch" errors.
+- Mirror the source: one folder per app, `test_<source_module>.py` (`test_models.py`, `test_views.py`, `test_serializers.py`, `test_services.py`, `test_tasks.py`, `test_utils.py`, `test_permissions.py`).
+- Every test directory has an `__init__.py` (the project uses pytest's default import mode, so same-named test files need packages).
+- Shared fixtures: exactly `conftest.py`. Per-app fixtures in the app's `conftest.py`, cross-app in `tests/conftest.py`, single-file fixtures in that file.
+- Do not scatter one module's tests across several locations.
 
 ## Structure and naming
+- Group related tests in `Test<Thing>` classes; no `__init__` on test classes.
+- Name: `test_<action>_<condition>_<expected>`. One behaviour per test.
+- Arrange / Act / Assert, blank line between parts.
+- One-line docstring on every test (scenario and result). See `backend-doc-string`.
+- No dependence on order or on other tests. Each test builds its own data.
+- Use fixtures, not `setup_method`.
 
-- Group related tests in a class named `Test<Thing>` (for example `TestShipmentCancel`). No `__init__` method on test classes.
-- Name tests `test_<action>_<condition>_<expected result>`: `test_cancel_after_pickup_returns_400`.
-- One behaviour per test. A test that checks five unrelated things is five tests.
-- Write each test in Arrange / Act / Assert order, with a blank line between the parts.
-- Add a one-line docstring saying what scenario and result the test covers (see the `backend-doc-string` skill).
-- Tests must not depend on each other or on run order. Each test builds its own data.
-- Tests must be deterministic. No real clock, randomness or network. Freeze time (for example `freezegun` or `time_machine`, whichever the project already uses) and seed randomness where the result depends on them.
-
-## Setup: fixtures, factories, database
-
-- Prefer pytest fixtures over `setup_method`. Use `setup_method` only when it is clearly simpler and the project already does it.
-- Create database objects with model factories from `core.apps.<app>.factories` (using `factory_boy`). Never use raw `Model.objects.create(...)` or `User.objects.create_user(...)` in tests. Factories create real rows with valid default relationships and dynamic swappable model resolution. That is the right way, and it is not mocking.
+## Setup: factories, fixtures, database
+- Mark DB tests `@pytest.mark.django_db` (on the class when all need it).
+- Create objects with `factory_boy` factories from `core/apps/<app>/factories.py`. Never raw `Model.objects.create(...)` or `create_user(...)`. If a factory is missing, add it, resolving models through `get_<model>_model()`.
+- Override only the fields the test cares about: `CustomerFactory(status="inactive")`.
 - Never mock the ORM, models, querysets or serializers. Use the real test database.
-- Mark any test that touches the database with `@pytest.mark.django_db` (on the class when every test needs it).
-- Make a factory or fixture return the minimum valid object. Override only the fields the test cares about, so the test shows what matters:
+- Resolve models with the app getters, never concrete imports.
+
+## Tenancy
+- DB tests already run inside the test tenant's schema (autouse fixture). Do not create schemas inside tests; tenants are provisioned once per session.
+- Any tenant-scoped feature needs an **isolation test**: create data as tenant A, assert tenant B cannot see it (list excludes it, detail returns 404). Use `second_tenant` / `other_tenant_client`.
+- After a request, the DB connection can be left on that request's tenant. For ORM assertions after cross-tenant requests, wrap them in `schema_context(...)` or assert through the API.
+- Celery tasks receive the schema name explicitly. Eager test mode runs the task body in the caller's process, so it does **not** prove header propagation; that needs a targeted test of `TenantAwareTask`.
+
+## Async work and `on_commit`
+`queue_task()` defers dispatch to transaction commit. The DB test transaction never commits, so the dispatch never fires unless you capture it.
 
 ```python
-shipment = ShipmentFactory(status=Shipment.Status.IN_TRANSIT)
+def test_signup_queues_otp(self, tenant_client, run_on_commit):
+    """Signing up dispatches the OTP task after commit."""
+    with run_on_commit() as callbacks:
+        response = tenant_client.post(url, payload, format="json")
+
+    assert response.status_code == 202
+    assert len(callbacks) == 1
 ```
+- Do not mock `queue_task`. Run callbacks (Celery is eager in tests) and assert the effect: row written, message in `mailoutbox`.
+- Rollback case: a task queued inside a rolled-back `atomic()` must not dispatch (`callbacks == []`).
 
-- Put sensible defaults in the factory, not in every test.
-- When creating a new app or new models, always define their factories in `core/apps/<app>/factories.py` resolving models via dynamic getters (`get_<model>_model()`).
-
-## What to mock (and what not to)
-
-Mock only things outside your process:
-- External HTTP APIs and third-party services (payment, SMS, email gateways).
-- Other network I/O.
-- Disk I/O (file writes, uploads) and storage backends.
-
-Do not mock:
-- Your own utils, services, serializers, models or managers. Run the real workflow, even when it feels redundant. Mocking them hides integration bugs.
-- The database.
-
-When you do mock:
-- Patch where the name is used, not where it is defined: `patch("crm.services.sms.send")`, not `patch("sms_client.send")`.
-- Prefer a fake response from the boundary (a stub that returns data) over asserting that a function was called.
-- Also assert the visible result: the response, the DB state, the status change. A test that only asserts `mock.assert_called_once()` proves little.
-- Run Celery tasks eagerly or call the task function directly. Do not mock the task body.
+## What to mock
+Only things outside the process: external HTTP/APIs, SMS/email/payment gateways, network I/O, disk and storage backends. Prefer a fake at the boundary (a stub returning data, or a fake backend fixture) over `assert_called`.
+- Patch where the name is used, not where it is defined.
+- Always also assert the visible result (response, DB state, status).
+- Never mock your own utils, services, serializers, managers, `transaction.atomic`, or schema context.
+- Logs: `caplog`. Files: `tmp_path`. Email: `mailoutbox`. Query counts: `django_assert_max_num_queries`.
+- Time: freeze with `time-machine`. Seed any randomness. No real clock, network or sleeps.
 
 ## What to cover
+Happy path; validation failures (bad, missing, boundary); permissions (anonymous, wrong user, right user, staff); not-found and wrong-state; edge cases (empty, None, duplicates, max sizes); side effects (rows, status transitions, tasks queued); tenant isolation; soft delete behaviour where the model is soft-deletable. Do not test Django or DRF themselves.
 
-For each unit, pick the cases that apply:
+## Per file type
+- **Models:** methods, properties, constraints, `clean`/`save`, managers, transitions (invalid ones raise).
+- **Views:** `APIClient`, `force_authenticate` unless testing auth. Assert status, body shape, DB state. Cover every status in the view's docstring.
+- **Serializers:** valid passes; one failing case per rule, check the error key; read-only fields ignored.
+- **Utils/services:** direct in/out, `parametrize` for data tables; services also check a mid-way failure saves nothing.
+- **Tasks:** the effect, safe to run twice if meant to be idempotent, and the failure path.
+- **Permissions:** one test per role per allowed and denied outcome.
 
-- Happy path.
-- Validation failures (bad, missing or boundary input).
-- Permissions: anonymous user, wrong user, correct user, staff.
-- Not-found and wrong-state cases (for example cancelling an already delivered shipment).
-- Edge cases: empty list, None, duplicates, maximum sizes.
-- Side effects: DB rows created or changed, status transitions, tasks queued.
-- Regression test for every bug fixed.
+## Prove the test can fail
+After a new test passes, break the behaviour it protects (delete the line, flip the condition), confirm it fails for the expected reason, then restore. A regression test must fail against the pre-fix code. A test that cannot fail is deleted. Banned: zero assertions, `assert_called_once()` as the only assertion, `assert True`.
 
-Do not test Django or DRF themselves (for example, that `CharField(max_length=10)` rejects 11 characters). Test your rules.
-
-## Patterns per file type
-
-### Models (`test_models.py`)
-- Custom methods, properties, constraints, `save` / `clean` logic, managers and status transitions.
-- Test invalid transitions raise errors, and valid ones update the right fields.
-
-### Views (`test_views.py`)
-- Use DRF's `APIClient` with a fixture for each user type, and authenticate with `force_authenticate` unless you are testing auth itself.
-- Assert the status code, the response body shape and the database state.
-- Cover every status code listed in the view's `API details` docstring.
-
-```python
-@pytest.mark.django_db
-class TestShipmentCancel:
-    def test_owner_can_cancel_created_shipment(self, api_client, user):
-        """
-        Owner cancelling a Created shipment gets 200 and status becomes Cancelled.
-        """
-        shipment = ShipmentFactory(sender=user, status=Shipment.Status.CREATED)
-        api_client.force_authenticate(user)
-
-        response = api_client.post(f"/api/shipments/{shipment.id}/cancel/")
-
-        assert response.status_code == 200
-        shipment.refresh_from_db()
-        assert shipment.status == Shipment.Status.CANCELLED
-```
-
-### Serializers (`test_serializers.py`)
-- Valid data passes. Each validation rule has one failing case. Check the error key and message. Check read-only fields are ignored on input.
-
-### Utils and services (`test_utils.py`, `test_services.py`)
-- Test input and output directly. Use `pytest.mark.parametrize` for many input and output pairs.
-- For services, also check transaction behaviour: when it fails halfway, nothing is saved.
-
-### Tasks (`test_tasks.py`)
-- Test the effect, that it is safe to run twice (idempotent) if it should be, and the retry or failure path using a mocked external call.
-
-### Permissions (`test_permissions.py`)
-- One test per role per allowed and denied outcome.
-
-## Parametrize instead of copy-paste
-
-```python
-@pytest.mark.parametrize(
-    "weight, expected_price",
-    [(1, 50), (10, 200), (0, None)],
-)
-def test_price_for_weight(weight, expected_price):
-    """
-    Price grows with weight, and zero weight has no price.
-    """
-    assert calculate_price(weight) == expected_price
-```
-
-Use it when only the data changes. If the logic changes between cases, write separate tests.
+## Backfill mode
+1. Run coverage on the target module only (command in AGENTS.md).
+2. Rank gaps by risk: money and totals, auth/OTP, permissions, tenancy, async dispatch, state transitions, then the rest. Skip admin registrations and pure declarations.
+3. Characterize **current** behaviour. Do not change production code in a backfill pass.
+4. If you find a bug, do not fix it. Write the test for the correct behaviour with `@pytest.mark.xfail(strict=True, reason="<what is wrong>")` and report it.
+5. Report coverage before and after for the module.
 
 ## Running tests
+Use the make targets from AGENTS.md (`make t`, `make t TEST_DIR=<path>`, `make tf TEST_FILTER=<expr>`), narrowest first, then the app folder. If a target is broken, say so; do not fall back silently to raw `pytest`.
 
-Always use the make targets, not raw `pytest`:
-
-- `make t`: run the whole suite.
-- `make t DIR=<path>`: run one folder, for example `make t DIR=tests/crm`.
-- `make tf TEST_FILTER=<expression>`: run tests matching a filter, for example `make tf TEST_FILTER=test_cancel`.
-
-Run the narrowest target while writing (`tf` or `DIR`), then the app folder before finishing. If a make target is missing or fails to start, tell the user instead of falling back silently.
-
-## Quick checklist before finishing
-
-- [ ] Files are in `tests/<app>/` and named `test_<module>.py`. Shared fixtures are in `conftest.py`.
-- [ ] Related tests are grouped in a class, with clear `test_<action>_<condition>_<result>` names.
-- [ ] DB tests have `django_db`. Objects come from factories or fixtures.
-- [ ] Only external APIs and I/O are mocked, and the visible result is also asserted.
-- [ ] Happy path, validation, permission and edge cases are covered where they apply.
-- [ ] Tests do not depend on order, real time or network.
-- [ ] New tests pass with the make targets, and the surrounding folder still passes.
+## Checklist
+- [ ] Layout, `__init__.py`, `conftest.py` spelling correct
+- [ ] Classes, names, one-line docstrings, no `setup_method`
+- [ ] Factories and fixtures, `django_db`, no ORM mocks
+- [ ] Only boundaries mocked, and the visible result asserted
+- [ ] Happy, validation, permission, edge, isolation (if tenant-scoped), on_commit (if async)
+- [ ] Deterministic; each test proven able to fail
+- [ ] New tests and the surrounding folder pass via make targets

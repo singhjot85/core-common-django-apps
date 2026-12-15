@@ -74,9 +74,10 @@ PASSWORD_HASHERS = [
 ]
 
 # -----------------------------------------
-# DISABLED FOR TESTS
+# DISABLED / OVERRIDDEN FOR TESTS
 # -----------------------------------------
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+ALLOWED_HOSTS = [*ALLOWED_HOSTS, "test.localhost", "other.localhost"]
 SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False

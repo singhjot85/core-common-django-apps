@@ -103,7 +103,8 @@ Do not edit code without a workflow skill loaded. Not sure which track? Pick `ba
 
 | Skill | Load when |
 | --- | --- |
-| `backend-pytest` | writing, extending or running tests |
+| `backend-pytest` | **before any test change**, or any code change that needs tests |
+| `backend-e2e-test` | adding or changing API flow tests, and before and after a large refactor |
 | `backend-doc-string` | adding or changing docstrings |
 | `backend-docs` | a Readme or `docs/` file must change, or a new app/module is added |
 | `create-django-app` | creating a new app |
@@ -117,7 +118,6 @@ Module `Readme.md` first (every app and util has one; the `integrations/{email,s
 
 ## 9. Known gaps (do not assume these exist)
 
-- No tenant-isolation tests exist yet. Add one when touching tenant-scoped code.
-- No on-commit capture helper is used in tests yet.
-- No CI and no coverage config.
-- Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `tests/invoices/test_views.py`.
+- Tenant-isolation coverage and e2e flows are incomplete (see `docs/test-refactor/report.md`). Backfill when you touch untested code (`backend-pytest`, backfill mode).
+- No CI history yet (workflow added in `.github/workflows/tests.yml`; `fail_under` in `pyproject.toml` starts at `0`).
+- Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `core/tests/invoices/test_views.py`.
