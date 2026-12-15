@@ -52,6 +52,16 @@ class UsersSettings(BaseSettings):
         data_type=SettingsType.IMPORT.value,
         help_text="Callable to generate unique usernames when omitted during signup.",
     )
+    AUTH_LOGIN_VALIDATOR = Settings(
+        default=None,
+        data_type=SettingsType.IMPORT.value,
+        help_text="Optional callable(request, user) invoked before session/token creation to gate logins.",
+    )
+    AUTH_REDIRECT_RESOLVER = Settings(
+        default="core.utils.views.template.get_auth_redirect_url",
+        data_type=SettingsType.IMPORT.value,
+        help_text="Callable(request, *, user=None, same_hosts_only=True) resolving post-auth redirect URLs.",
+    )
 
     # Runtime Feature Toggles (Constance)
     ENABLE_PASSWORD_LOGIN = Constance(

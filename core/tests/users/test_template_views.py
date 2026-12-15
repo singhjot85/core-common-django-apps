@@ -8,7 +8,7 @@ import pytest
 from constance.test import override_config
 from django.conf import settings
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
 from core.apps.users.api.template_views import (
@@ -209,3 +209,25 @@ class TestAuthTemplateViews:
         response = LogoutView.as_view()(request)
         assert response.status_code == 302
         assert response.url == "/login/"
+
+    def test_login_view_uses_auth_redirect_resolver_for_authenticated_user(self):
+        """Authenticated user visiting LoginView is redirected via AUTH_REDIRECT_RESOLVER."""
+        request = RequestFactory().get("/login/")
+        mock_user = MagicMock()
+        mock_user.is_authenticated = True
+        mock_user.is_staff = True
+        request.user = mock_user
+
+        with override_settings(
+            CORE_USERS_SETTINGS={
+                "AUTH_REDIRECT_RESOLVER": f"{__name__}._template_role_resolver"
+            }
+        ):
+            response = LoginView.as_view()(request)
+
+        assert response.status_code == 302
+        assert response.url == "/admin/"
+
+
+def _template_role_resolver(request, *, user=None, same_hosts_only=True):
+    return "/admin/" if (user and user.is_staff) else "/portal/"

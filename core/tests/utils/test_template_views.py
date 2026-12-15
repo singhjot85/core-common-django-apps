@@ -12,7 +12,13 @@ from core.apps.crm.constants import PreferenceDataTypeChoices
 from core.apps.crm.factories import CustomerFactory, CustomerPreferenceTypeFactory
 from core.apps.users.api.template_views import LoginView
 from core.apps.users.factories import UserFactory
-from core.utils.views.template import CoreTemplateView, SetLanguageView
+from core.utils.views.template import (
+    CoreTemplateView,
+    SetLanguageView,
+    _get_next_from_request,
+    get_auth_redirect_url,
+    is_safe_redirect_url,
+)
 
 CustomerPreference = get_customer_preference_model()
 
@@ -115,6 +121,20 @@ class TestCoreTemplateViewLanguageAndRouting:
         assert "supported_languages" in context
         assert "login_action" not in context
         assert "sso_google_url" not in context
+
+    def test_get_next_from_request_and_same_hosts_only_validation(self):
+        """_get_next_from_request extracts next and is_safe_redirect_url enforces same_hosts_only."""
+        factory = RequestFactory()
+        req = factory.get("/login/?next=%20/dashboard/%20")
+        assert _get_next_from_request(req) == "/dashboard/"
+        assert get_auth_redirect_url(req, same_hosts_only=True) == "/dashboard/"
+        assert is_safe_redirect_url(req, "/dashboard/", same_hosts_only=True) is True
+        assert (
+            is_safe_redirect_url(
+                req, "https://evil.example.com/phish", same_hosts_only=True
+            )
+            is False
+        )
 
 
 class TestSetLanguageView:

@@ -63,6 +63,8 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 - **`CUSTOMER_ADAPTER`** (`SettingsType.IMPORT`): Adapter class bridging user signup and profile serialization with CRM `Customer` records (default: `"core.apps.crm.adapters.UserCustomerAdapter"`). Set to `None` to disable CRM customer coupling; `UserCustomerAdapter` automatically no-ops and returns `{}` in the `public` schema.
 - **`SMS_BACKEND`** (`SettingsType.IMPORT`): Adapter class responsible for SMS dispatch (default: `"core.services.sms.backends.console.ConsoleSMSBackend"`).
 - **`USERNAME_GENERATOR`** (`SettingsType.IMPORT`): Strategy callable for generating unique usernames when omitted during signup (default: `"core.utils.generators.username.generate_unique_username"` backed by `core.utils.generators.UsernameGenerator`).
+- **`AUTH_LOGIN_VALIDATOR`** (`SettingsType.IMPORT`, default `None`): Optional `callable(request, user)` invoked in `_build_auth_response()` before session login and JWT issuance; raising an `APIException` (e.g. `PermissionDenied`) blocks login.
+- **`AUTH_REDIRECT_RESOLVER`** (`SettingsType.IMPORT`, default `"core.utils.views.template.get_auth_redirect_url"`): Callable `(request, *, user=None, same_hosts_only=True) -> str` used by `_build_auth_response()` and `BaseAuthTemplateView.dispatch()` to resolve post-auth redirect destinations.
 - **`SYSTEM_USER_USERNAME`** (`str`, default: `"system"`): Username used for the internal audit system user provisioned via `post_migrate`.
 - **`LOCKOUT_TOKEN_TIMEOUT`** (`int`, default: `86400`): Cache validity timeout (in seconds) for account lockout unlock tokens.
 

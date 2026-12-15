@@ -1,7 +1,9 @@
 from unittest.mock import patch
 
 import pytest
+from django.test import override_settings
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIRequestFactory
 
 from core.apps.users import get_user_model
@@ -14,7 +16,7 @@ from core.apps.users.api.views import (
 from core.apps.users.constants import OTPPurposeChoices
 from core.apps.users.factories import UserFactory
 from core.services.otp import OTPVerifyOutput
-from core.utils.views.template import get_auth_redirect_url
+from core.utils.views.template import _get_next_from_request, get_auth_redirect_url
 
 User = get_user_model()
 
@@ -250,3 +252,87 @@ class TestUsersViews:
         assert "id" not in response.data["user"]
         assert "customer" in response.data["user"]
         assert response.data["user"]["username"] == user.username
+
+    @pytest.mark.django_db
+    def test_auth_login_validator_blocks_restricted_user_before_tokens(self):
+        """AUTH_LOGIN_VALIDATOR raising PermissionDenied blocks login without tokens or session."""
+        user = UserFactory(
+            username="restricted_user",
+            password="ValidPass123",  # pragma: allowlist secret
+            is_staff=False,
+        )
+
+        view = PasswordAuthViewSet.as_view({"post": "login"})
+        request = self.factory.post(
+            "/api/users/v1/auth/password/login/",
+            {
+                "username": user.username,
+                "password": "ValidPass123",  # pragma: allowlist secret
+            },
+            format="json",
+        )
+        with (
+            override_settings(
+                CORE_USERS_SETTINGS={
+                    "AUTH_LOGIN_VALIDATOR": f"{__name__}._reject_non_staff"
+                }
+            ),
+            patch("core.apps.users.api.views.login") as mock_login,
+        ):
+            response = view(request)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert "access" not in response.data
+        assert "refresh" not in response.data
+        mock_login.assert_not_called()
+
+    @pytest.mark.django_db
+    def test_auth_redirect_resolver_routes_by_role_unless_next_given(self):
+        """AUTH_REDIRECT_RESOLVER selects role-based redirect_url when next is omitted."""
+        staff_user = UserFactory(
+            username="staff_redirect_user",
+            password="ValidPass123",  # pragma: allowlist secret
+            is_staff=True,
+        )
+        view = PasswordAuthViewSet.as_view({"post": "login"})
+
+        with override_settings(
+            CORE_USERS_SETTINGS={
+                "AUTH_REDIRECT_RESOLVER": f"{__name__}._role_redirect_resolver"
+            }
+        ):
+            req_default = self.factory.post(
+                "/api/users/v1/auth/password/login/",
+                {
+                    "username": staff_user.username,
+                    "password": "ValidPass123",  # pragma: allowlist secret
+                },
+                format="json",
+            )
+            res_default = view(req_default)
+            assert res_default.status_code == status.HTTP_200_OK
+            assert res_default.data["redirect_url"] == "/admin/"
+
+            req_next = self.factory.post(
+                "/api/users/v1/auth/password/login/",
+                {
+                    "username": staff_user.username,
+                    "password": "ValidPass123",  # pragma: allowlist secret
+                    "next": "/custom/",
+                },
+                format="json",
+            )
+            res_next = view(req_next)
+            assert res_next.status_code == status.HTTP_200_OK
+            assert res_next.data["redirect_url"] == "/custom/"
+
+
+def _reject_non_staff(request, user):
+    if not user.is_staff:
+        raise PermissionDenied("Role not permitted for web login.")
+
+
+def _role_redirect_resolver(request, *, user=None, same_hosts_only=True):
+    if _get_next_from_request(request):
+        return get_auth_redirect_url(request, same_hosts_only=same_hosts_only)
+    return "/admin/" if (user and user.is_staff) else "/portal/"
