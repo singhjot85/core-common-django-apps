@@ -37,7 +37,9 @@ core/
 │   └── core/
 │       ├── css/
 │       │   ├── variables.css      # CSS design tokens (palette, typography, spacing, shadows)
-│       │   └── style.css          # Auth gateway, micro-component, and card styles
+│       │   ├── common.css         # Shared base, micro-component, button, input, and card styles
+│       │   ├── mobile.css         # Mobile layout styles (< 1024px)
+│       │   └── desktop.css        # Desktop layout styles (>= 1024px)
 │       └── js/
 │           └── views/
 │               └── auth_view.js   # Auth gateway controller (tabs, OTP input, API submission)
@@ -221,6 +223,12 @@ Consuming projects (such as `sample_project` or customer microservices) can cons
     - `data-otp-group`: Auto-advances focus across 6 segmented challenge digits.
   - All event listeners are automatically attached on `DOMContentLoaded` by `core.js`.
 
+### Rule 8: Segregated CSS (`common.css`, `mobile.css`, `desktop.css`)
+- All Jinja2 UI templates (exception: Django Admin templates) must segregate styles into three stylesheets alongside `variables.css`:
+  - `common.css`: shared base rules, tokens usage, micro-components, buttons, inputs, and cards.
+  - `mobile.css` (`media="(max-width: 1023px)"`): mobile-only layout and responsive overrides.
+  - `desktop.css` (`media="(min-width: 1024px)"`): desktop-only layout and split-screen overrides.
+
 ---
 
 ## 4. Form Templates & Authentication Views
@@ -264,16 +272,23 @@ Schema-driven form engine that accepts a list of field specifications and dispat
 {{ dynamic_form(fields=fields, action="/register/", submit_label="Create Account") }}
 ```
 
-### Authentication View (`core/templates/core/views/authenticated_view.jinja`)
+### Authentication View (`core/templates/core/views/auth_view.jinja`)
 
-A ready-to-use authentication page that extends `core/base.jinja` and replaces navigation chrome with a focused, centered gateway card.
+A ready-to-use split-screen authentication gateway rendered by `BaseAuthTemplateView` (`LoginView`, `SignupView`).
 
 - **Capabilities**:
   - Tabbed interface switching between **Sign In** and **Create Account**.
-  - Sub-method toggle between **Password** and **One-Time Passcode (OTP)**.
-  - Social Single Sign-On (SSO) buttons for Google Workspace, Apple ID, and Enterprise identity providers.
-  - Security badges in footer (256-bit SSL, Tenant Isolation, PCI-DSS compliance).
-- **Interactivity**: 100% declarative via data attributes (`data-auth-tab`, `data-auth-method`, `data-password-toggle`, `data-otp-group`). Zero inline JavaScript.
-- **Customization**:
-  - Context variables: `PROJECT_LABEL`, `brand_logo_url`, `terms_url`, `privacy_url`, `status_url`, `social_providers`.
-  - Blocks: `{% block auth_header %}`, `{% block auth_card %}`, `{% block auth_footer %}`.
+  - Sub-method toggle between **Password**, **Email OTP**, and **Phone OTP**.
+  - Optional branding panel (`auth_hero_image_url`, `brand_logo_url`, `favicon_url`, `branding_details`) and Google SSO button (`social_urls`).
+- **Interactivity**: 100% declarative via data attributes (`data-auth-tab`, `data-auth-method`, `data-password-toggle`, `data-otp-group`) and `core/js/views/auth_view.js`. Zero inline JavaScript.
+- **Extension Blocks**:
+  - `<head>` blocks: `meta`, `title`, `favicon`, `fonts`, `styles`, `extra_head`.
+  - Layout & responsive blocks: `auth_desktop` (desktop hero/branding panel, `>= 1024px`), `auth_mobile` (mobile brand chip above card, `< 1024px`).
+  - Card & partials: `authentication_card` wrapping `authentication_navbar` (`core/components/auth/navbar.jinja`), `authentication_form` (`core/components/auth/form.jinja`), and `authentication_footer` (`core/components/auth/footer.jinja`).
+  - Scripts: `scripts` (default `auth_view.js`), `extra_scripts`.
+
+```jinja
+{% extends "core/views/auth_view.jinja" %}
+{% block styles %}{{ super() }}<link rel="stylesheet" href="{{ static('custom/tokens.css') }}">{% endblock %}
+{% block authentication_footer %}<span>Custom Footer</span>{% endblock %}
+```

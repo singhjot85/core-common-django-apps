@@ -79,7 +79,7 @@ App order (each depends only on those above it): `tenants`/`integrations` → `s
 11. **Never log secrets or PII.** Route PII-bearing data through `ContentMaskingUtils`.
 12. **Never bypass pre-commit** (`--no-verify`, disabling rules). Fix the cause.
 13. **Documentation stays clear and crisp.** Update the module `Readme.md` in the same change that alters documented behavior. No code dumps, no `TODO` stubs, no stale claims. Agent working notes go in `docs/<feature>/analysis.md`, never in Readmes. Load `backend-docs`.
-14. **Templates:** read `core/templates/Readme.md` first. No inline JS, no hardcoded colors (use `variables.css` tokens).
+14. **Templates:** read `core/templates/Readme.md` first. No inline JS, no hardcoded colors (use `variables.css` tokens), and segregate CSS into `common.css`, `mobile.css` (`max-width: 1023px`), and `desktop.css` (`min-width: 1024px`) (exception: Django Admin templates).
 15. **Use model factories for test objects and fixtures.** Always use `factory_boy` factories from `core.apps.<app>.factories` (e.g. `UserFactory`, `CustomerFactory`) in tests. Never use raw `Model.objects.create(...)` or `User.objects.create_user(...)`. When new models are introduced, create their factory in `core/apps/<app>/factories.py` using dynamic model getters (`get_<model>_model()`). *Why:* factories keep tests resilient to schema changes and enforce swappable model support.
 
 **Precedence:** these rules > the workflow skill.

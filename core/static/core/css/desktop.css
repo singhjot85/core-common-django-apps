@@ -1,0 +1,84 @@
+/**
+ * Desktop Authentication Layout Styles (>= 1024px)
+ */
+
+.auth-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.auth-hero-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100vh;
+  padding: var(--space-xl);
+  background: linear-gradient(145deg, var(--color-hero-gradient-start), var(--color-hero-gradient-end));
+  overflow: hidden;
+}
+
+.auth-hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.auth-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 28rem;
+  margin-top: auto;
+  background-color: var(--color-surface-overlay);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-panel);
+}
+
+.auth-hero-title {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-on-surface);
+}
+
+.auth-hero-description {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--color-on-surface-variant);
+}
+
+.auth-hero-copyright {
+  margin: var(--space-md) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.auth-form-panel {
+  min-height: 100vh;
+  padding: var(--space-lg);
+}
+
+.auth-nav-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-lg);
+}
+
+.auth-nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.auth-mobile-brand {
+  display: none;
+}
+
+.auth-footer-links {
+  justify-content: flex-end;
+}
