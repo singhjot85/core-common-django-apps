@@ -6,6 +6,7 @@ from core.apps.users.api.serializers import (
 from core.apps.users.app_settings import UsersSettings
 from core.services.sms.backends import ConsoleSMSBackend
 from core.utils.generators.username import generate_unique_username
+from core.utils.views.template import get_auth_redirect_url
 
 
 class TestUsersAppSettings:
@@ -38,3 +39,5 @@ class TestUsersAppSettings:
         assert UsersSettings.OTP_MAX_ATTEMPTS.default == 5
         assert UsersSettings.OTP_LENGTH.default == 6
         assert UsersSettings.SYSTEM_USER_USERNAME.default == "system"
+        assert UsersSettings.AUTH_LOGIN_VALIDATOR.default is None
+        assert app_settings.AUTH_REDIRECT_RESOLVER == get_auth_redirect_url

@@ -16,7 +16,7 @@ from django.views import View
 
 from core.apps.users import app_settings
 from core.config.middlewares.jwt_cookie_auth import JWTCookieAuthenticationMiddleware
-from core.utils.views import CoreTemplateView, get_auth_redirect_url
+from core.utils.views import CoreTemplateView
 from core.utils.views.template import _safe_reverse, is_safe_redirect_url
 
 LOGGER = logging.getLogger(__name__)
@@ -81,9 +81,10 @@ class BaseAuthTemplateView(CoreTemplateView):
             and getattr(request, "user", None)
             and request.user.is_authenticated
         ):
-            redirect_url = get_auth_redirect_url(
+            redirect_url = app_settings.AUTH_REDIRECT_RESOLVER(
                 request,
-                only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+                user=request.user,
+                same_hosts_only=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
             )
             if (urlparse(redirect_url).path or "/") != request.path:
                 return redirect(redirect_url)
@@ -190,7 +191,7 @@ class LogoutView(View):
         if next_candidate and is_safe_redirect_url(
             request,
             next_candidate,
-            only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+            same_hosts_only=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
         ):
             target = next_candidate
         else:

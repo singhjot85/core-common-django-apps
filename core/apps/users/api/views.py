@@ -44,7 +44,6 @@ from core.apps.users.utils import (
     record_user_failed_attempt,
     unlock_user_account,
 )
-from core.utils.views.template import get_auth_redirect_url
 
 if typing.TYPE_CHECKING:
     from core.apps.users.models_abstract import AbstractUser
@@ -103,6 +102,9 @@ def _build_auth_response(
     Returns:
         Response: HTTP Response containing tokens, serialized user details, and redirect URL.
     """
+    if validator := app_settings.AUTH_LOGIN_VALIDATOR:
+        validator(request, user)
+
     if hasattr(request, "session"):
         login(getattr(request, "_request", request), user)
 
@@ -114,9 +116,10 @@ def _build_auth_response(
         {
             **tokens,
             "user": user_data,
-            "redirect_url": get_auth_redirect_url(
+            "redirect_url": app_settings.AUTH_REDIRECT_RESOLVER(
                 request,
-                only_in_app=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
+                user=user,
+                same_hosts_only=app_settings.ONLY_ALLOW_IN_APP_REDIRECTS,
             ),
         },
         status=status_code,

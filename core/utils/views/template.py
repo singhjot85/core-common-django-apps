@@ -61,7 +61,7 @@ def is_safe_redirect_url(
     request: typing.Any,
     target: str,
     *,
-    only_in_app: bool = True,
+    same_hosts_only: bool = True,
 ) -> bool:
     """
     Return True if ``target`` is a safe redirect URL for ``request``.
@@ -69,7 +69,7 @@ def is_safe_redirect_url(
     Args:
         request (Any): Incoming Django or DRF request.
         target (str): Candidate redirect URL.
-        only_in_app (bool, optional): Restrict redirects to the current request host.
+        same_hosts_only (bool, optional): Restrict redirects to the current request host.
             When False, falls back to ``settings.ALLOWED_HOSTS``. Defaults to True.
 
     Returns:
@@ -78,7 +78,7 @@ def is_safe_redirect_url(
     if not target:
         return False
 
-    if only_in_app:
+    if same_hosts_only:
         allowed_hosts = {request.get_host()} if hasattr(request, "get_host") else None
     else:
         allowed_hosts = set(getattr(settings, "ALLOWED_HOSTS", [])) or None
@@ -91,25 +91,9 @@ def is_safe_redirect_url(
     )
 
 
-def get_auth_redirect_url(
-    request: typing.Any,
-    *,
-    only_in_app: bool = True,
-) -> str:
+def _get_next_from_request(request: typing.Any) -> str | None:
     """
-    Resolve post-authentication redirect destination URL safely.
-
-    Checks ``next`` in request payload and query params, verifying that the target
-    is a safe URL to prevent open redirects. Falls back to ``LOGIN_REDIRECT_URL``
-    or ``"/"``.
-
-    Args:
-        request (Any): The incoming DRF or Django HTTP request.
-        only_in_app (bool, optional): Restrict redirects to the current request host.
-            Defaults to True.
-
-    Returns:
-        str: Validated, safe redirect path string.
+    Extract a ``next`` redirect candidate from DRF data, POST form, JSON body, or query params.
     """
     target_candidate = None
     if hasattr(request, "data") and isinstance(request.data, dict):
@@ -127,12 +111,40 @@ def get_auth_redirect_url(
     if not target_candidate and hasattr(request, "GET"):
         target_candidate = request.GET.get("next")
 
-    fallback = str(getattr(settings, "LOGIN_REDIRECT_URL", "/") or "/")
-
     if target_candidate and isinstance(target_candidate, str):
-        target = target_candidate.strip()
-        if target and is_safe_redirect_url(request, target, only_in_app=only_in_app):
-            return target
+        return target_candidate.strip() or None
+    return None
+
+
+def get_auth_redirect_url(
+    request: typing.Any,
+    *,
+    same_hosts_only: bool = True,
+    user: typing.Any = None,
+) -> str:
+    """
+    Resolve post-authentication redirect destination URL safely.
+
+    Checks ``next`` via ``_get_next_from_request(request)``, verifying that the target
+    is a safe URL to prevent open redirects. Falls back to ``LOGIN_REDIRECT_URL``
+    or ``"/"``.
+
+    Args:
+        request (Any): The incoming DRF or Django HTTP request.
+        same_hosts_only (bool, optional): Restrict redirects to the current request host.
+            Defaults to True.
+        user (Any, optional): Authenticated user (accepted for resolver signature compatibility).
+
+    Returns:
+        str: Validated, safe redirect path string.
+    """
+    fallback = str(getattr(settings, "LOGIN_REDIRECT_URL", "/") or "/")
+    target = _get_next_from_request(request)
+
+    if target and is_safe_redirect_url(
+        request, target, same_hosts_only=same_hosts_only
+    ):
+        return target
 
     return fallback
 
