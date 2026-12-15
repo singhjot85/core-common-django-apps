@@ -92,7 +92,7 @@ Base DRF model serializers enforcing field-level mutability contracts.
 
 ### 10. [`views/`](./views/)
 Server-rendered template views, i18n language switching, and localized label resolution.
-* **[`template.py`](./views/template.py)**: [`CoreTemplateContextMixin`](./views/template.py), [`CoreTemplateView`](./views/template.py), [`SetLanguageView`](./views/template.py), and [`get_auth_redirect_url()`](./views/template.py).
+* **[`template.py`](./views/template.py)**: [`CoreTemplateContextMixin`](./views/template.py), [`CoreTemplateView`](./views/template.py), [`SetLanguageView`](./views/template.py) (persists language cookie + authenticated user's `"language"` preference via `CUSTOMER_ADAPTER`), and [`get_auth_redirect_url()`](./views/template.py).
 * **[`labels.py`](./views/labels.py)**: [`LabelDict`](./views/labels.py), [`resolve_labels()`](./views/labels.py), [`get_json_template_labels()`](./views/labels.py), and [`get_db_template_labels()`](./views/labels.py).
 
 ---

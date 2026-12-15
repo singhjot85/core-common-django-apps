@@ -8,11 +8,17 @@ from typing import Any
 from django.db import connection, transaction
 from django_tenants.utils import get_public_schema_name
 
-from core.apps.crm import get_customer_model
+from core.apps.crm import (
+    get_customer_model,
+    get_customer_preference_model,
+    get_customer_preference_type_model,
+)
 from core.apps.crm.adapters.serializers import UserCustomerAdapterSerializer
 from core.apps.crm.constants import CustomerStatusChoices, CustomerTypeChoices
 
 Customer = get_customer_model()
+CustomerPreference = get_customer_preference_model()
+CustomerPreferenceType = get_customer_preference_type_model()
 LOGGER = logging.getLogger(__name__)
 
 
@@ -93,3 +99,48 @@ class UserCustomerAdapter:
         if not customer:
             return {}
         return UserCustomerAdapterSerializer(customer).data
+
+    def set_preference(self, user: Any, code: str, value: Any) -> bool:
+        """
+        Upsert a ``CustomerPreference`` value for ``user`` by preference ``code``.
+
+        No-ops and returns ``False`` in the ``public`` schema, or when no linked
+        ``Customer`` or ``CustomerPreferenceType`` exists for ``code``.
+        """
+        if self._is_public_schema():
+            LOGGER.debug(
+                "Skipping preference '%s' update for user %s in public schema.",
+                code,
+                getattr(user, "pk", None),
+            )
+            return False
+
+        customer = Customer.available_objects.filter(user=user).first()
+        if not customer:
+            LOGGER.debug(
+                "Skipping preference '%s' update: no Customer found for user %s.",
+                code,
+                getattr(user, "pk", None),
+            )
+            return False
+
+        pref_type = CustomerPreferenceType.available_objects.filter(code=code).first()
+        if not pref_type:
+            LOGGER.debug(
+                "Skipping preference '%s' update: CustomerPreferenceType not found.",
+                code,
+            )
+            return False
+
+        CustomerPreference.available_objects.update_or_create(
+            customer=customer,
+            preference_type=pref_type,
+            defaults={"value": value},
+        )
+        LOGGER.info(
+            "Updated preference '%s' for customer %s (schema=%s).",
+            code,
+            customer.pk,
+            connection.schema_name,
+        )
+        return True

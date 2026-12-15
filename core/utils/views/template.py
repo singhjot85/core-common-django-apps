@@ -502,6 +502,15 @@ class SetLanguageView(View):
                 samesite="Lax",
                 path="/",
             )
+            user = getattr(request, "user", None)
+            if user is not None and getattr(user, "is_authenticated", False):
+                from core.apps.users import (  # noqa: PLC0415
+                    app_settings as users_app_settings,
+                )
+
+                adapter_cls = users_app_settings.CUSTOMER_ADAPTER
+                if adapter_cls is not None:
+                    adapter_cls().set_preference(user, "language", lang)
 
         return response
 
