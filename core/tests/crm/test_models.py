@@ -337,6 +337,45 @@ class TestCRMModelsDB:
         assert customer.phones.count() == 1
         assert customer.emails.count() == 1
 
+    def test_user_customer_adapter_set_preference_upserts_and_noops(self):
+        """UserCustomerAdapter.set_preference upserts CustomerPreference and returns False when missing."""
+        from core.apps.crm import (  # noqa: PLC0415
+            get_customer_preference_model,
+        )
+        from core.apps.crm.constants import PreferenceDataTypeChoices  # noqa: PLC0415
+        from core.apps.crm.factories import (  # noqa: PLC0415
+            CustomerPreferenceTypeFactory,
+        )
+
+        CustomerPreference = get_customer_preference_model()
+        adapter = UserCustomerAdapter()
+        user_without_customer = UserFactory()
+        assert adapter.set_preference(user_without_customer, "language", "es") is False
+
+        user = UserFactory()
+        customer = CustomerFactory(user=user)
+        assert adapter.set_preference(user, "language", "es") is False
+
+        pref_type = CustomerPreferenceTypeFactory(
+            code="language",
+            data_type=PreferenceDataTypeChoices.CHOICES,
+            values=["en", "es", "fr"],
+        )
+        assert adapter.set_preference(user, "language", "es") is True
+        assert (
+            CustomerPreference.objects.get(
+                customer=customer, preference_type=pref_type
+            ).value
+            == "es"
+        )
+        assert adapter.set_preference(user, "language", "fr") is True
+        assert (
+            CustomerPreference.objects.get(
+                customer=customer, preference_type=pref_type
+            ).value
+            == "fr"
+        )
+
     def test_customer_unique_primary_constraints_enforced(self):
         """Test UniqueConstraint prevents duplicate active primary records but allows after soft delete."""
         customer = CustomerFactory(first_name="Grace", last_name="Hopper")
