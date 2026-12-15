@@ -36,6 +36,7 @@ def test_action_registry_requires_scope():
             key = "tests.unscoped"
             label = "Unscoped"
             action_sub_type = ActionSubType.ACTION_BUTTON
+            admin_order = 100
 
             def has_permission(self, request, site):
                 return True
@@ -67,6 +68,7 @@ def demo_actions():
         label = "Open customers"
         action_sub_type = ActionSubType.ACTION_BUTTON
         is_tenant_scoped = True
+        admin_order = 100
 
         def has_permission(self, request, site):
             """
@@ -89,6 +91,7 @@ def demo_actions():
         label = "Pick a customer"
         action_sub_type = ActionSubType.SEARCH_BAR
         is_tenant_scoped = True
+        admin_order = 101
 
         def has_permission(self, request, site):
             """
@@ -339,6 +342,7 @@ class TestQuickActionView:
             label = "Unsafe redirect"
             action_sub_type = ActionSubType.ACTION_BUTTON
             is_tenant_scoped = True
+            admin_order = 102
 
             def has_permission(self, request, site):
                 """
@@ -383,6 +387,7 @@ class TestQuickActionView:
             action_sub_type = ActionSubType.ACTION_BUTTON
             requires_confirmation = True
             is_tenant_scoped = True
+            admin_order = 103
 
             def has_permission(self, request, site):
                 """
@@ -448,6 +453,7 @@ def test_search_action_requires_get_hook():
             label = "Missing search hook"
             action_sub_type = ActionSubType.SEARCH_BAR
             is_tenant_scoped = True
+            admin_order = 104
 
             def has_permission(self, request, site):
                 """
@@ -459,4 +465,23 @@ def test_search_action_requires_get_hook():
                 """
                 Return a valid POST response.
                 """
+                return PostActionResponse()
+
+
+def test_action_registry_requires_admin_order():
+    """
+    Reject a concrete action without an integer admin_order.
+    """
+    with pytest.raises(ValueError, match="integer admin_order"):
+
+        class MissingOrderAction(BaseQuickAction):
+            key = "tests.missing_order"
+            label = "Missing order"
+            action_sub_type = ActionSubType.ACTION_BUTTON
+            is_tenant_scoped = True
+
+            def has_permission(self, request, site):
+                return True
+
+            def post(self, action_request):
                 return PostActionResponse()

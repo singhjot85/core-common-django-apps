@@ -135,6 +135,6 @@ Single-file utilities located directly under `core/utils/`:
 * **[`camel_to_snake_case(class_name)`](./strings.py#L4-L26)**: Regex-based case converter handling acronyms (e.g. `"HTTPResponse"` -> `"http_response"`).
 
 ### [`tasks.py`](./tasks.py)
-* **[`queue_task(task, on_commit=True, ignore_result=True, idempotency_key=None, ...)`](./tasks.py#L39-L98)**: Celery task dispatch wrapper supporting database transaction `on_commit` hooks, schema-prefixed idempotency keys, and result backend suppression.
+* **[`queue_task(task, on_commit=True, ignore_result=True, ...)`](./tasks.py#L39-L108)**: Celery task dispatch wrapper supporting database transaction `on_commit` hooks and result backend suppression.
 * **[`import_task(task_path)`](./tasks.py#L19-L37)**: Resolves and imports a Celery task function from a dotted Python path.
 * **[`TaskQueuingException`](./tasks.py#L11-L16)**: Domain exception raised on task queuing validation errors.

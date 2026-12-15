@@ -2,7 +2,6 @@ import typing
 from importlib import import_module
 
 from celery.contrib.django.task import DjangoTask
-from django.db import connection
 
 if typing.TYPE_CHECKING:
     from celery.result import AsyncResult
@@ -40,7 +39,6 @@ def queue_task(
     task: typing.Union[str, "DjangoTask"],
     on_commit: bool = True,
     ignore_result: bool = True,
-    idempotency_key: str = None,
     task_args=None,
     task_kwargs=None,
     *args,
@@ -48,21 +46,32 @@ def queue_task(
 ) -> typing.Optional["AsyncResult"]:
     """
     A wrapper over celery's `task.delay`/`task.apply_async` to standardize task queuing.
-    This wrapper make's it easier to modify task queuing behaviour
+    This wrapper makes it easier to modify task queuing behaviour.
+
+    Celery auto-populates ``task_id``; do not override it for deduplication because
+    Celery brokers do not deduplicate messages by ``task_id``.
+
+    TODO: Implement true task-level idempotency when required:
+    1. Atomic Cache Locks (``cache.add`` / Redis ``SET NX EX``):
+       Acquire a lock keyed by ``<schema>:<task_name>:<idempotency_key>`` inside
+       the ``on_commit`` callback or ``TenantAwareTask`` execution wrapper (never
+       before commit, so rolled-back transactions do not poison the key).
+    2. DB-backed Idempotency for Critical Side Effects:
+       Pair cache deduplication with a DB guard inside ``transaction.atomic()``
+       (e.g., ``select_for_update()`` + status check or a unique idempotency
+       record) for operations that must never execute twice across cache eviction
+       or TTL expiry.
 
     Args:
         task (str, DjangoTask): Task name as a strigified path to task, or the task function itself
         on_commit (bool): Whether to queue task after current db-transaction commit or not.
             defaults to True.
         ignore_result (bool): Whether to save the results of django tasks to result backend or not.
-            default to False.
+            default to True.
         task_args (tuple, optional): Set of argument's to be passed to the task directly.
             Defaults to None.
         task_kwargs (dict, optional): Set of keyword arguments to be passed to the task directly.
             Defaults to None.
-        idempotency_key (str): Some string, to ensure idempotency (i.e. one task run's only once even if queued multiple times).
-            default's to None
-            NOTE: Ensure the string generated passed remains constant as this will trigger celery retries.
 
     Kwargs:
         queue_name (str, optional): Task queue name, in which the task is to be pushed.
@@ -87,10 +96,6 @@ def queue_task(
     task: DjangoTask
 
     kwargs["ignore_result"] = ignore_result
-    if idempotency_key:
-        kwargs["task_id"] = (
-            f"{connection.schema_name}:{task.__name__}-{idempotency_key}"
-        )
 
     if on_commit:
         task.apply_async_on_commit(args=task_args, kwargs=task_kwargs, *args, **kwargs)  # noqa: B026

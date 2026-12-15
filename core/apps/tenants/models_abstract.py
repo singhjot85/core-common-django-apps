@@ -95,7 +95,6 @@ class AbstractTenants(TenantMixin, BaseModel, StatusModel):
             queue_task(
                 provision_tenant_schema,
                 on_commit=True,
-                idempotency_key=str(self.pk),
                 task_kwargs={"tenant_id": str(self.pk)},
             )
 
