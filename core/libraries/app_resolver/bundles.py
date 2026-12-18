@@ -23,6 +23,10 @@ CORE_APP_BUNDLES: Dict[str, List[str]] = {
         "core.apps.crm",
         "core.apps.invoices",
     ],
+    "$bundle_billing": [
+        "core.apps.users",
+        "core.apps.billing",
+    ],
     "$bundle_integrations": [
         "core.apps.integrations",
         "core.apps.integrations.email",
@@ -34,6 +38,7 @@ CORE_APP_BUNDLES: Dict[str, List[str]] = {
         "core.apps.users",
         "core.apps.crm",
         "core.apps.invoices",
+        "core.apps.billing",
         "core.apps.integrations",
         "core.apps.integrations.email",
         "core.apps.integrations.sms",

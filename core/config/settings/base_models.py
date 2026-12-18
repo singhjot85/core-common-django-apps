@@ -56,6 +56,16 @@ INVOICES_INVOICE_ITEM_MODEL = "invoices.InvoiceItem"
 INVOICES_INVOICE_ITEM_ENTRY_MODEL = "invoices.InvoiceItemEntry"
 INVOICES_INVOICE_ITEM_FEE_MODEL = "invoices.InvoiceItemFee"
 
+# Billing App
+BILLING_APP = "core.apps.billing"
+BILLING_PARTY_MODEL = "billing.Party"
+BILLING_PARTY_TAX_ID_MODEL = "billing.PartyTaxId"
+BILLING_TAX_RATE_MODEL = "billing.TaxRate"
+BILLING_INVOICE_TEMPLATE_MODEL = "billing.InvoiceTemplate"
+BILLING_DOCUMENT_SERIES_MODEL = "billing.DocumentSeries"
+BILLING_INVOICE_MODEL = "billing.Invoice"
+BILLING_RECEIPT_MODEL = "billing.Receipt"
+
 # Users App
 USERS_APP = "core.apps.users"
 AUTH_USER_MODEL = "users.User"
@@ -121,6 +131,7 @@ PROJECT_APPS = [
     SEEDER_APP,
     CRM_APP,
     INVOICES_APP,
+    BILLING_APP,
     USERS_APP,
     INTEGRATIONS_APP,
     INTEGRATIONS_EMAIL_APP,
@@ -155,6 +166,7 @@ DJANGO_TENANT_PRIVATE_APPS = [
     SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
     INVOICES_APP,
+    BILLING_APP,
     USERS_APP,
     INTEGRATIONS_APP,
     INTEGRATIONS_EMAIL_APP,
