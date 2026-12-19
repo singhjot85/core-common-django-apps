@@ -14,7 +14,7 @@ Context for AI agents and developers. Workflows live in skills (section 7). Modu
 
 1. **Models:** abstract class in `models_abstract.py` holds all fields and logic. `models.py` has a thin concrete subclass with `swappable = "APP_MODEL_KEY"`. The app's `__init__.py` exports `get_<model>_model()`. A host overrides `settings.APP_MODEL_KEY` to substitute its own model.
 2. **Settings:** each app declares descriptors (`Settings`, `Constance`, `Configuration`) on a `BaseSettings` subclass in `app_settings.py`. The singleton is created in the app's `__init__.py`.
-3. **Async:** `queue_task()` wraps Celery. It prefixes idempotency keys with the schema name and defers dispatch to commit. `TenantAwareTask` carries `_schema_name` in message headers, and a `task_prerun` signal switches the worker to that schema.
+3. **Async:** `core.apps.scheduling.utils.queue_task()` wraps Celery. Its cache guard scopes idempotency keys to the schema, and callers can opt into dispatch after commit. `TenantAwareTask` carries `_schema_name` in message headers, and a `task_prerun` signal switches the worker to that schema.
 4. **Tenancy:** `django-tenants`. `SHARED_APPS` live in `public`, `TENANT_APPS` in each tenant schema. `core.apps.users` is deliberately in both. Tenant schemas are created asynchronously (`provision_tenant_schema`), never on the request thread.
 5. **Extension:** apps extend each other through registries (`core/utils/registry`, `LazyDynamicChoiceTypes`, seeder registries), not through imports.
 
@@ -42,7 +42,7 @@ Everything runs in Docker via `make`. Only `pre-commit` runs on the host. Target
 
 ```
 core/libraries/   core libraries (swappable_settings, seeder, app_resolver)
-core/utils/       small cross-cutting helpers: error_handling, generators, models, serializers, registry, tasks.py (queue_task), routers.py
+core/utils/       small cross-cutting helpers: error_handling, generators, models, serializers, registry, routers.py
 core/config/      settings, logging, api_exception_handler, urls
 core/apps/        tenants, scheduling (celery + TenantDatabaseScheduler), users, crm, invoices, integrations (+email/sms/payments)
 core/templates/   Jinja2 UI

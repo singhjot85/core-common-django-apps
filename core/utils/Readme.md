@@ -14,7 +14,6 @@ Find the right utility by what you want to accomplish:
 
 | Intent / Task | Recommended Utility | Import Path |
 | :--- | :--- | :--- |
-| **Queue Celery task (transaction-safe)** | [`queue_task()`](./tasks.py#L39-L98) | `from core.utils.tasks import queue_task` |
 | **Switch tenant DB schema** | [`core_schema_context`](./database.py#L14-L33) | `from core.utils.database import core_schema_context` |
 | **Base entity model (UUID + soft-delete)** | [`BaseModel`](./models/model_bases.py#L89-L120) | `from core.utils.models import BaseModel` |
 | **Safe single-object DB fetch** | [`get_object_or_raise()`](./models/helpers.py#L9-L20) | `from core.utils.models import get_object_or_raise` |
@@ -133,8 +132,3 @@ Single-file utilities located directly under `core/utils/`:
 
 ### [`strings.py`](./strings.py)
 * **[`camel_to_snake_case(class_name)`](./strings.py#L4-L26)**: Regex-based case converter handling acronyms (e.g. `"HTTPResponse"` -> `"http_response"`).
-
-### [`tasks.py`](./tasks.py)
-* **[`queue_task(task, on_commit=True, ignore_result=True, ...)`](./tasks.py#L39-L108)**: Celery task dispatch wrapper supporting database transaction `on_commit` hooks and result backend suppression.
-* **[`import_task(task_path)`](./tasks.py#L19-L37)**: Resolves and imports a Celery task function from a dotted Python path.
-* **[`TaskQueuingException`](./tasks.py#L11-L16)**: Domain exception raised on task queuing validation errors.

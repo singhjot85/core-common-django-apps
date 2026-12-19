@@ -149,7 +149,7 @@ class TestPhoneOTPSerializers:
         assert serializer.send() is True
         mock_queue_task.assert_called_once()
         _, kwargs = mock_queue_task.call_args
-        assert kwargs["task_kwargs"]["identifier"] == "+12025550123"
+        assert kwargs["identifier"] == "+12025550123"
 
     @patch.object(OTPService, "verify_otp")
     def test_phone_otp_signup_serializer_verifies_e164(self, mock_verify_otp):

@@ -5,6 +5,7 @@ Concrete service log adapters for payment integrations.
 from typing import Any
 
 from core.apps.integrations.payments.tasks import log_payment_dispatch
+from core.apps.scheduling.utils import TaskConfig, queue_task
 from core.services.payments import (
     PaymentChargeInput,
     PaymentChargeOutput,
@@ -12,7 +13,6 @@ from core.services.payments import (
     PaymentRefundOutput,
     PaymentServiceLogAdapter,
 )
-from core.utils.tasks import queue_task
 
 
 class IntegrationPaymentServiceLogAdapter(PaymentServiceLogAdapter):
@@ -37,16 +37,14 @@ class IntegrationPaymentServiceLogAdapter(PaymentServiceLogAdapter):
         )
         return queue_task(
             log_payment_dispatch,
-            on_commit=False,
-            task_kwargs={
-                "transaction_id": output_data.transaction_id,
-                "amount": output_data.amount,
-                "currency": output_data.currency,
-                "status": output_data.status,
-                "gateway": output_data.gateway,
-                "source": source,
-                "message": output_data.message,
-                "traceback": output_data.traceback,
-                "details": output_data.details,
-            },
+            task_config=TaskConfig(on_commit=False, short_term=False),
+            transaction_id=output_data.transaction_id,
+            amount=output_data.amount,
+            currency=output_data.currency,
+            status=output_data.status,
+            gateway=output_data.gateway,
+            source=source,
+            message=output_data.message,
+            traceback=output_data.traceback,
+            details=output_data.details,
         )

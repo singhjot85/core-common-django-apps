@@ -5,6 +5,7 @@ Concrete service log adapters for the Users app.
 import logging
 from typing import Any
 
+from core.apps.scheduling.utils import TaskConfig, queue_task
 from core.apps.users import get_otp_log_model
 from core.apps.users.constants import OTPDeliveryStatusChoices
 from core.services.otp import (
@@ -22,7 +23,6 @@ from core.services.otp_lockout import (
     UnlockOutput,
 )
 from core.utils.dates import get_local_date, get_local_datetime
-from core.utils.tasks import queue_task
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,16 +49,14 @@ class UsersOTPServiceLogAdapter(OTPServiceLogAdapter):
         )
         return queue_task(
             "core.apps.users.tasks.create_otp_log_task",
-            task_args=(input_data.identifier,),
-            task_kwargs={
-                "recipient": output_data.identifier or input_data.identifier.strip(),
-                "channel": output_data.channel,
-                "purpose": output_data.purpose,
-                "status": status_value,
-                "message": output_data.message,
-                "traceback": output_data.traceback,
-            },
-            on_commit=False,
+            input_data.identifier,
+            recipient=output_data.identifier or input_data.identifier.strip(),
+            channel=output_data.channel,
+            purpose=output_data.purpose,
+            status=status_value,
+            message=output_data.message,
+            traceback=output_data.traceback,
+            task_config=TaskConfig(on_commit=False, short_term=False),
         )
 
     @staticmethod
@@ -113,11 +111,9 @@ class UsersOTPLockoutLogAdapter(OTPLockoutServiceLogAdapter):
         ):
             return queue_task(
                 "core.apps.users.tasks.send_account_unlock_email_task",
-                task_kwargs={
-                    "user_id": output_data.locked_record_pk,
-                    "token": output_data.unlock_token,
-                    "recipient_email": output_data.target_email,
-                },
-                on_commit=False,
+                user_id=output_data.locked_record_pk,
+                token=output_data.unlock_token,
+                recipient_email=output_data.target_email,
+                task_config=TaskConfig(on_commit=False, short_term=False),
             )
         return None
