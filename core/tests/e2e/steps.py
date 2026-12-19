@@ -106,3 +106,34 @@ def extract_unlock_token_from_email(email_message) -> str:
     match = re.search(r"token=([A-Za-z0-9._-]+)", body)
     assert match is not None, f"No unlock token found in email body: {body!r}"
     return match.group(1)
+
+
+def create_customer(client, **overrides):
+    """Create a customer through the tenant API and return its response."""
+    response = client.post(
+        reverse("customer-list"),
+        {"first_name": "Ada", "last_name": "Lovelace", **overrides},
+        format="json",
+    )
+    assert response.status_code == 201, response.content
+    return response.json()
+
+
+def create_customer_child(client, resource, customer_id, payload):
+    """Create a nested customer resource under its URL parent."""
+    response = client.post(
+        reverse(f"{resource}-list", kwargs={"customer_pk": customer_id}),
+        payload,
+        format="json",
+    )
+    assert response.status_code == 201, response.content
+    return response.json()
+
+
+def get_detail(client, basename, object_id, *, expected_status=200, **kwargs):
+    """Fetch one API resource and check its status before returning JSON."""
+    response = client.get(
+        reverse(f"{basename}-detail", kwargs={"pk": object_id, **kwargs})
+    )
+    assert response.status_code == expected_status, response.content
+    return response.json()
