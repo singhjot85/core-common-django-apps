@@ -7,6 +7,10 @@ import typing
 from django.apps import apps as django_apps
 from django.conf import settings
 
+from core.apps.scheduling.app_settings import SchedulingSettings
+
+app_settings: SchedulingSettings = SchedulingSettings()
+
 if typing.TYPE_CHECKING:
     from core.apps.scheduling.models_abstract import AbstractPeriodicTaskConfig
 

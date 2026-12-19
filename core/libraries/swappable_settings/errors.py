@@ -51,6 +51,7 @@ class CoreException(Exception):
         display_msg: str = "",
         tech_msg: str = "",
         status_code: int | None = None,
+        data: dict | None = None,
         extra: dict[str, typing.Any] | None = None,
     ):
         """
@@ -65,6 +66,7 @@ class CoreException(Exception):
                 ``error_def.tech_msg`` when provided). Defaults to "".
             status_code (int | None, optional): HTTP status code for API responses.
                 Defaults to ``self.default_status_code``.
+            data(dict, optional): Data needed to populate string messages.
             extra (dict[str, Any] | None, optional): Additional structured metadata. Defaults to None.
         """
         default_code = getattr(settings, "DEFAULT_ERROR_CODE", "UNKWN0001")
@@ -85,6 +87,10 @@ class CoreException(Exception):
             status_code if status_code is not None else self.default_status_code
         )
         self.extra = extra or {}
+        data = data or {}
+
+        self.display_msg.format(**data)
+        self.tech_msg.format(**data)
 
         message = (
             f"{self.error_code} - {self.display_msg}"
