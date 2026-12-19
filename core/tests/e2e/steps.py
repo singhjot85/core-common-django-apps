@@ -130,13 +130,6 @@ def create_customer_child(client, resource, customer_id, payload):
     return response.json()
 
 
-def create_invoice_resource(client, basename, payload):
-    """Create an invoice resource through the mounted invoice API."""
-    response = client.post(reverse(f"{basename}-list"), payload, format="json")
-    assert response.status_code == 201, response.content
-    return response.json()
-
-
 def get_detail(client, basename, object_id, *, expected_status=200, **kwargs):
     """Fetch one API resource and check its status before returning JSON."""
     response = client.get(
