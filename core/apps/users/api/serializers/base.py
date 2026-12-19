@@ -16,6 +16,7 @@ from phonenumber_field.phonenumber import to_python
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 
+from core.apps.scheduling.utils import TaskConfig, queue_task
 from core.apps.users import app_settings, get_user_model
 from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
@@ -26,7 +27,6 @@ from core.apps.users.utils import (
     record_user_failed_attempt,
 )
 from core.services import get_otp_service
-from core.utils.tasks import queue_task
 
 User = get_user_model()
 LOGGER = logging.getLogger(__name__)
@@ -244,12 +244,10 @@ class SendOTPMixin:
         try:
             queue_task(
                 task=send_otp_task,
-                task_kwargs={
-                    "identifier": identifier,
-                    "channel": channel,
-                    "purpose": purpose,
-                },
-                on_commit=True,
+                identifier=identifier,
+                channel=channel,
+                purpose=purpose,
+                task_config=TaskConfig(on_commit=True, short_term=False),
             )
             return True
         except Exception as e:

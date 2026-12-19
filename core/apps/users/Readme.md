@@ -118,7 +118,7 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 ### 3. Asynchronous OTP Dispatch Policy
 - Calling `/api/users/v1/auth/otp/sms/send/` or `/api/users/v1/auth/otp/email/send/` validates identifier syntax (returns `400 Bad Request` only on malformed phone/email syntax).
 - For all valid formats, the endpoint immediately returns **`202 Accepted`** with no user existence disclosure, protecting against account enumeration and timing attacks.
-- The actual user existence lookup (for login flows), OTP code generation, Redis TTL caching, and SMS/Email dispatch are processed in a Celery background task via `core.utils.tasks.queue_task`.
+- The actual user existence lookup (for login flows), OTP code generation, Redis TTL caching, and SMS/Email dispatch are processed in a Celery background task via `core.apps.scheduling.utils.queue_task` after commit.
 - Under no circumstance should external delivery calls (SMS/Email) execute directly on the main HTTP request thread; if queuing fails, the error is logged without executing blocking external calls synchronously.
 
 ### 4. Server-Side Cookie Authentication & Middleware (`JWTCookieAuthenticationMiddleware`)

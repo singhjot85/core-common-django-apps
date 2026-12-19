@@ -98,7 +98,7 @@ Destructive targets: `db-destroy`, `clean`, `clean-setup`, `db-delete`, `db-rest
 
 - **Swappable models.** Abstract models hold the logic (`models_abstract.py`); concrete models are thin subclasses declared `swappable`. Resolve models with the app's `get_<model>_model()` getters, never by importing the concrete class.
 - **App settings.** Each app declares typed settings, live admin flags and versioned JSON configuration through descriptors in `app_settings.py`. See `core/utils/app_settings/Readme.md`.
-- **Async work.** Background jobs go through `queue_task()`, which defers dispatch until commit and carries the tenant schema to the worker.
+- **Async work.** Background jobs go through `core.apps.scheduling.utils.queue_task()`. Callers opt into commit deferral; Celery carries the tenant schema to the worker.
 - **Tenancy.** Public apps live in the shared schema and tenant apps in each tenant schema. Schemas are provisioned asynchronously, never on the request thread.
 
 Each module's `Readme.md` documents its models, settings and public API.

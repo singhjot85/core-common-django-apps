@@ -452,12 +452,11 @@ class TestOTPLogServiceFunctionality:
         mock_exists.assert_called_once_with("+1555123456", OTPChannelChoices.PHONE)
         mock_deliver.assert_called_once()
         mock_queue_task.assert_called_once()
-        task_name = mock_queue_task.call_args[0][0]
-        task_args = mock_queue_task.call_args[1]["task_args"]
-        task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
+        task_name, *task_args = mock_queue_task.call_args.args
+        task_kwargs = mock_queue_task.call_args.kwargs
 
         assert task_name == "core.apps.users.tasks.create_otp_log_task"
-        assert task_args == ("+1555123456",)
+        assert task_args == ["+1555123456"]
         assert task_kwargs["recipient"] == "+1555123456"
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.SENT.value
         assert task_kwargs["channel"] == OTPChannelChoices.PHONE
@@ -482,7 +481,7 @@ class TestOTPLogServiceFunctionality:
         assert out.success is False
         mock_deliver.assert_not_called()
         mock_queue_task.assert_called_once()
-        task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
+        task_kwargs = mock_queue_task.call_args.kwargs
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.FAILED.value
         assert "No user found" in task_kwargs["message"]
         assert "traceback" in task_kwargs
@@ -506,7 +505,7 @@ class TestOTPLogServiceFunctionality:
         assert out.success is False
         mock_exists.assert_not_called()
         mock_queue_task.assert_called_once()
-        task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
+        task_kwargs = mock_queue_task.call_args.kwargs
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.FAILED.value
         assert "Failed to deliver" in task_kwargs["message"]
 
@@ -528,7 +527,7 @@ class TestOTPLogServiceFunctionality:
 
         assert out.success is False
         mock_queue_task.assert_called_once()
-        task_kwargs = mock_queue_task.call_args[1]["task_kwargs"]
+        task_kwargs = mock_queue_task.call_args.kwargs
         assert task_kwargs["status"] == OTPDeliveryStatusChoices.FAILED.value
         assert "SMS Gateway 500" in task_kwargs["message"]
 

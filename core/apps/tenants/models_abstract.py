@@ -9,6 +9,7 @@ from django.db import models
 from django_tenants.models import DomainMixin, TenantMixin
 from model_utils.models import StatusModel
 
+from core.apps.scheduling.utils import queue_task
 from core.apps.tenants import app_settings as tenants_app_settings, get_tenant_model
 from core.apps.tenants.constants import (
     TenantContactInfoChoices,
@@ -19,7 +20,6 @@ from core.apps.tenants.constants import (
 from core.apps.tenants.managers import TenantManager
 from core.apps.tenants.tasks import provision_tenant_schema
 from core.utils.models import BaseModel
-from core.utils.tasks import queue_task
 from core.utils.validators import validate_file_extension
 
 if typing.TYPE_CHECKING:
@@ -95,7 +95,8 @@ class AbstractTenants(TenantMixin, BaseModel, StatusModel):
             queue_task(
                 provision_tenant_schema,
                 on_commit=True,
-                task_kwargs={"tenant_id": str(self.pk)},
+                idempotency_key=str(self.pk),
+                tenant_id=str(self.pk),
             )
 
 
