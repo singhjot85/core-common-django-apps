@@ -23,7 +23,7 @@ Your project keeps ownership of its settings, its migrations and any model overr
 | [`invoices`](core/apps/invoices/Readme.md) | tenant | billing organizations, parties, invoices, items, fees |
 | [`integrations`](core/apps/integrations/Readme.md) | tenant | provider credentials; email, SMS and payment adapters |
 
-Shared building blocks live in [`core/services/`](core/services/Readme.md) (domain-agnostic services: OCR, Email, SMS, Payments, OTP, OTP Lockout), `core/libraries/` (seeder, and others as they move in) and `core/utils/` (base models, soft delete, versioning, error handling, routers, `queue_task`).
+Shared building blocks live in [`core/services/`](core/services/Readme.md) (domain-agnostic services: OCR, Email, SMS, Payments, OTP, OTP Lockout), `core/libraries/` (seeder, and others as they move in) and `core/utils/` (base models, soft delete, versioning, error handling, routers). Task publication lives in [`core/apps/scheduling/`](core/apps/scheduling/Readme.md).
 
 ## Tech stack
 

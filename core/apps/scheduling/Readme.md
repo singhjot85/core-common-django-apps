@@ -42,8 +42,6 @@ Shared infrastructure for registering and coordinating periodic and asynchronous
 | `TaskConfig` | Set publication behavior. `get_default_config()` builds a config; `queue_task()` validates it and publishes or registers an `on_commit` callback. |
 | `queue_task(task, *args, task_config=None, options=None, **kwargs)` | Use a supplied config or build one, keeping Celery options separate from task body arguments. Immediate calls return a Celery result or `None` for a duplicate; deferred calls return `None`. |
 
-`core.utils.tasks.queue_task` remains a separate legacy API with its own defaults and argument shape. It does not dispatch through `TaskConfig`.
-
 ## Gotchas & Operational Constraints
 
 - **Singleton Beat:** `DatabaseScheduler` has no distributed leader election; run a single Beat process unless explicit schedule sharding/locking is added.
