@@ -25,6 +25,11 @@ class AbstractEmailTemplate(BaseTemplateModel):
 
     REGISTRY_KEY = "communications.emailtemplate"
     INTERFACE_TYPE_CHOICES = EmailTemplateInterfaceTypeChoices.choices
+    TEMPLATE_FIELDS = BaseTemplateModel.TEMPLATE_FIELDS | {
+        "subject": "txt",
+        "html_template": "html",
+    }
+    CACHABLE_FIELDS = tuple(TEMPLATE_FIELDS)
 
     subject = models.CharField(
         max_length=255,
@@ -53,40 +58,6 @@ class AbstractEmailTemplate(BaseTemplateModel):
             str: Formatted string representing template identity.
         """
         return f"{self.interface_type} v{self.version} ({self.subject or 'No subject'})"
-
-    @classmethod
-    def serialize_for_cache(cls, obj: "AbstractEmailTemplate | None") -> dict:
-        """
-        Serialize template content and subject for caching in Redis.
-
-        Args:
-            obj (AbstractEmailTemplate | None): Template instance to serialize.
-
-        Returns:
-            dict: Serialized dictionary with 'plain_text', 'html_template', and 'subject'.
-        """
-        if not obj:
-            return {}
-
-        return {
-            "plain_text": obj.template,
-            "html_template": obj.html_template,
-            "subject": obj.subject,
-        }
-
-    @classmethod
-    def get_template_source(cls, interface_type):
-        """
-        Retrieve cached HTML template content for a given interface type.
-
-        Args:
-            interface_type (str): Interface type key identifier.
-
-        Returns:
-            str | None: Raw HTML template source string from cache, or None.
-        """
-        serialized = cls.get_template(interface_type)
-        return serialized.get("html_template")
 
 
 class AbstractEmailLog(BaseLogModel):
@@ -178,21 +149,6 @@ class AbstractSMSTemplate(BaseTemplateModel):
             str: Formatted string representing template identity.
         """
         return f"{self.interface_type} v{self.version}"
-
-    @classmethod
-    def serialize_for_cache(cls, obj: "AbstractSMSTemplate | None") -> dict:
-        """
-        Serialize template content for caching in Redis.
-
-        Args:
-            obj (AbstractSMSTemplate | None): Template instance to serialize.
-
-        Returns:
-            dict: Serialized dictionary containing the 'template' text body.
-        """
-        if not obj:
-            return {}
-        return {"template": obj.template}
 
 
 class AbstractSMSLog(BaseLogModel):
