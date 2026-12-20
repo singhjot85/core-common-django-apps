@@ -1,11 +1,9 @@
 """
-Email backend implementations and delivery adapters.
+Email backend interfaces and local implementations.
 """
 
 from .console import CoreConsoleEmailBackend
-from .sendgrid import SendGridEmailBackend
 
 __all__ = [
     "CoreConsoleEmailBackend",
-    "SendGridEmailBackend",
 ]

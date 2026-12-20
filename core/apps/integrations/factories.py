@@ -1,5 +1,5 @@
 """
-Model factories for root integrations and credentials, re-exporting sub-app factories.
+Create provider configuration and credential model instances.
 """
 
 import factory
@@ -11,14 +11,6 @@ from core.apps.integrations import (
 from core.apps.integrations.constants import (
     CredentialsNameChoices,
     IntegrationKeyChoices,
-)
-from core.apps.integrations.email.factories import (
-    EmailLogFactory,
-    EmailTemplateFactory,
-)
-from core.apps.integrations.sms.factories import (
-    SMSLogFactory,
-    SMSTemplateFactory,
 )
 
 Integration = get_integration_model()
@@ -49,9 +41,5 @@ class IntegrationFactory(factory.django.DjangoModelFactory):
 
 __all__ = [
     "CredentialsManagerFactory",
-    "EmailLogFactory",
-    "EmailTemplateFactory",
     "IntegrationFactory",
-    "SMSLogFactory",
-    "SMSTemplateFactory",
 ]

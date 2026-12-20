@@ -7,7 +7,7 @@ from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
 
-from .base import BaseSMSBackend
+from core.services.sms.backends.base import BaseSMSBackend
 
 LOGGER = logging.getLogger(__name__)
 

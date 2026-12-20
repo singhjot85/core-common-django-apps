@@ -1,11 +1,5 @@
-"""
-Unified dispatch facade utilities for email and SMS integrations.
-"""
+"""Compatibility imports for the communications send helpers."""
 
-from core.apps.integrations.email.utils import send_email
-from core.apps.integrations.sms.utils import send_sms
+from core.apps.communications.utils import send_email, send_sms
 
-__all__ = [
-    "send_email",
-    "send_sms",
-]
+__all__ = ["send_email", "send_sms"]

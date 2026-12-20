@@ -1,72 +1,37 @@
-# Integrations (`core.apps.integrations`)
+# Integrations
 
-The `integrations` app provides a multi-tenant gateway to manage tenant `Integration` configurations, credentials, templates, and audit logs while delegating execution to [`core.services`](../../services/Readme.md).
+`core.apps.integrations` stores each tenant's provider configuration and credentials. It also houses provider-specific clients. Email and SMS templates, delivery logs, and application-facing send helpers belong to [communications](../communications/Readme.md); reusable delivery workflows belong to [services](../../services/Readme.md).
 
-## Architecture
+## Tenant models
 
-```
-core/apps/integrations/
-├── __init__.py                     # Exports app_settings, get_integration_model, get_credentials_manager_model
-├── apps.py                         # AppConfig (name="core.apps.integrations", label="integrations")
-├── app_settings.py                 # BaseSettings configuration
-├── constants.py                    # IntegrationKeyChoices, CredentialsNameChoices
-├── models_abstract.py              # AbstractIntegration, AbstractCredentialsManager
-├── models.py                       # Swappable models
-├── admin.py                        # Admin registration on private_admin_site
-├── utils.py                        # Facades: send_email(), send_sms()
-├── email/                          # Email sub-app (label: integrations_email)
-│   ├── adapters.py                 # IntegrationEmailServiceLogAdapter -> log_email_dispatch
-│   ├── utils.py                    # render_email_template(), send_email(), send_email_result()
-│   ├── models_abstract.py          # EmailLog (BaseLogModel), EmailTemplate (BaseTemplateModel)
-│   └── tasks.py                    # Asynchronous log_email_dispatch Celery task
-├── sms/                            # SMS sub-app (label: integrations_sms)
-│   ├── adapters.py                 # IntegrationSMSServiceLogAdapter -> log_sms_dispatch
-│   ├── utils.py                    # render_sms_template(), send_sms(), send_sms_result()
-│   ├── models_abstract.py          # SMSLog (BaseLogModel), SMSTemplate (BaseTemplateModel)
-│   └── tasks.py                    # Asynchronous log_sms_dispatch Celery task
-└── payments/                       # Payments sub-app (label: integrations_payments)
-    ├── adapters.py                 # IntegrationPaymentServiceLogAdapter -> log_payment_dispatch
-    ├── utils.py                    # charge_payment(), refund_payment()
-    ├── models_abstract.py          # PaymentLog (BaseLogModel)
-    └── tasks.py                    # Asynchronous log_payment_dispatch Celery task
-```
+| Model | Host swappable setting | Role |
+| --- | --- | --- |
+| `Integration` | `INTEGRATIONS_INTEGRATION_MODEL` | Selects a service category, active state, mock mode, and optional credentials. |
+| `CredentialsManager` | `INTEGRATIONS_CREDENTIALS_MANAGER_MODEL` | Holds provider details, an optional credential file, and optional expiry time. |
 
-## Models & Swappability Keys
+An `Integration` points to a `CredentialsManager` through a nullable foreign key. Its `integration_key` identifies a category such as `email`, `sms`, or `payment`; `label` distinguishes configurations, `is_active` records whether the configuration is enabled, and `mock` requests a mock service. Credential files are stored under a path prefixed with the current tenant schema. Treat `details` and files as secrets; keep them out of service logs.
 
-| Model | Sub-App | Swappable Setting Key | Description |
-| :-- | :-- | :-- | :-- |
-| `Integration` | `integrations` | `INTEGRATIONS_INTEGRATION_MODEL` | Active service instance binding keys, label, webhooks, and mock toggle |
-| `CredentialsManager` | `integrations` | `INTEGRATIONS_CREDENTIALS_MANAGER_MODEL` | Provider credentials and JSON details |
-| `EmailLog` | `integrations_email` | `INTEGRATIONS_EMAIL_EMAIL_LOG_MODEL` | Email audit log tracking delivery, recipient, and backend |
-| `EmailTemplate` | `integrations_email` | `INTEGRATIONS_EMAIL_EMAIL_TEMPLATE_MODEL` | Semantic versioned email template with Django template rendering |
-| `SMSLog` | `integrations_sms` | `INTEGRATIONS_SMS_SMS_LOG_MODEL` | SMS delivery audit log |
-| `SMSTemplate` | `integrations_sms` | `INTEGRATIONS_SMS_SMS_TEMPLATE_MODEL` | Semantic versioned SMS text template |
-| `PaymentLog` | `integrations_payments` | `INTEGRATIONS_PAYMENTS_PAYMENT_LOG_MODEL` | Payment operation audit log (charges, refunds) |
+The models are abstract in `models_abstract.py`. Default concrete models and their swappable declarations are in `models.py`. Hosts can substitute models using the settings above and must provide their migrations.
 
-## Usage Examples
+## Provider code and service selection
 
-### Unified Facades
-```python
-from core.apps.integrations.utils import send_email, send_sms
+| Location | Implementation | Service contract |
+| --- | --- | --- |
+| `providers/email/sendgrid.py` | `SendGridEmailBackend` | Django email backend used by the email service. |
+| `providers/sms/twilio.py` | `TwilioSMSBackend` | SMS backend used by the SMS service. |
 
-send_email(
-    to="driver@example.com",
-    subject="Welcome to RideShare",
-    plain_body="Your account is ready.",
-)
+The service layer looks up the tenant's `Integration` by service key, extracts its credential details, and selects live or mock behavior from `mock`. This lookup currently does not filter on `is_active`. A caller can supply an integration or backend override when needed. Default email and SMS backend classes come from `CORE_COMMUNICATIONS_SETTINGS`; payment defaults come from the optional [payments app](./payments/Readme.md). Provider-specific classes live here, while their interfaces live with the services.
 
-send_sms(
-    to="+15551234567",
-    message="Your OTP code is 482910",
-)
-```
+The old `integrations.email` and `integrations.sms` Django apps have been removed. Hosts install `core.apps.communications` for email and SMS models and configure its swappable model keys. The optional payments app remains separate.
 
-### Direct Service Resolution
-```python
-from core.services import get_email_service
-from core.services.email import EmailInput
+## Public surface
 
-# Automatically routes to MockEmailService when integration.mock is True or missing
-email_service = get_email_service()
-email_service.send(EmailInput(to="test@example.com", subject="Hi", plain_body="Hello"))
-```
+| Import | Purpose |
+| --- | --- |
+| `get_integration_model()` | Resolve the host's configured `Integration` model. |
+| `get_credentials_manager_model()` | Resolve the configured credential model. |
+| `app_settings` | Access `IntegrationsSettings`; it declares no provider backend defaults. |
+| `IntegrationFactory`, `CredentialsManagerFactory` | Create the two root models in development and tests. |
+| `core.apps.integrations.utils.send_email` / `send_sms` | Compatibility imports that forward to communications helpers. |
+
+There are no HTTP endpoints or scheduled tasks in this root app. Email and SMS send helpers, templates, and delivery logs are documented in [communications](../communications/Readme.md). Domain log models register with the generic service log task through the [services layer](../../services/Readme.md).
