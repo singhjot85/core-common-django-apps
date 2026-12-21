@@ -16,6 +16,16 @@ class CommunicationsSettings(BaseSettings):
         data_type=SettingsType.IMPORT.value,
         help_text="SMS delivery backend class.",
     )
+    EMAIL_INTEGRATION = Settings(
+        default=None,
+        data_type=(str, type(None)),
+        help_text="Provider integration key for email in the active tenant schema.",
+    )
+    SMS_INTEGRATION = Settings(
+        default=None,
+        data_type=(str, type(None)),
+        help_text="Provider integration key for SMS in the active tenant schema.",
+    )
     DEFAULT_FROM_EMAIL = Settings(
         default="noreply@example.com",
         data_type=str,

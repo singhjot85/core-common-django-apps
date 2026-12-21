@@ -33,7 +33,7 @@ class IntegrationFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Integration
 
-    integration_key = IntegrationKeyChoices.EMAIL
+    integration_key = IntegrationKeyChoices.SENDGRID_EMAIL
     label = factory.Sequence(lambda n: f"Integration {n}")
     is_active = True
     mock = True

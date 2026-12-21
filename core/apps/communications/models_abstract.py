@@ -23,7 +23,6 @@ class AbstractEmailTemplate(BaseTemplateModel):
         html_template (str): HTML formatted email template body.
     """
 
-    REGISTRY_KEY = "communications.emailtemplate"
     INTERFACE_TYPE_CHOICES = EmailTemplateInterfaceTypeChoices.choices
     TEMPLATE_FIELDS = BaseTemplateModel.TEMPLATE_FIELDS | {
         "subject": "txt",
@@ -58,6 +57,21 @@ class AbstractEmailTemplate(BaseTemplateModel):
             str: Formatted string representing template identity.
         """
         return f"{self.interface_type} v{self.version} ({self.subject or 'No subject'})"
+
+    @classmethod
+    def render_email_template(
+        cls, template_name: str, rendering_context: dict
+    ) -> tuple[str, str | None, str]:
+        """Render an email template's subject, optional HTML, and plain text fields."""
+        subject = cls.render_field(template_name, rendering_context, field="subject")
+        html_source = cls.get_template_source(template_name, "html_template")
+        html = (
+            cls.render_field(template_name, rendering_context, field="html_template")
+            if html_source
+            else None
+        )
+        plain_text = cls.render_field(template_name, rendering_context)
+        return subject, html, plain_text
 
 
 class AbstractEmailLog(BaseLogModel):
@@ -133,8 +147,12 @@ class AbstractSMSTemplate(BaseTemplateModel):
     Inherits schema-level caching and versioning via ``BaseTemplateModel``.
     """
 
-    REGISTRY_KEY = "communications.smstemplate"
     INTERFACE_TYPE_CHOICES = SMSTemplateInterfaceTypeChoices.choices
+
+    @classmethod
+    def render_sms_template(cls, template_name: str, rendering_context: dict) -> str:
+        """Render an SMS template's text field in the current tenant schema."""
+        return cls.render_field(template_name, rendering_context)
 
     class Meta(BaseTemplateModel.Meta):
         abstract = True

@@ -92,18 +92,18 @@ class AbstractCredentialsManager(BaseModel):
 
 class AbstractIntegration(BaseModel):
     """
-    Manage service activation, provider credentials, and mock routing.
+    Manage provider activation, credentials, and mock routing.
 
-    Controls whether specific integration categories (email, SMS, payments)
-    are enabled for the current tenant and whether operations should route to mock services.
+    Each record identifies a provider capability, such as Twilio SMS, for the
+    current tenant. Credentials remain linked through ``CredentialsManager``.
 
     Relations:
         credentials (ForeignKey): CredentialsManager instance providing API keys or certs.
 
     Attributes:
-        integration_key (str): Service category choice from ``IntegrationKeyChoices``.
+        integration_key (str): Provider and capability choice from ``IntegrationKeyChoices``.
         label (str): Human-friendly name for this integration configuration.
-        is_active (bool): Whether the integration is active for live operations.
+        is_active (bool): Whether communications can select this integration.
         has_webhooks (bool): Indicates if the integration handles inbound webhooks.
         mock (bool): When True, bypasses third-party APIs and routes to mock services.
     """

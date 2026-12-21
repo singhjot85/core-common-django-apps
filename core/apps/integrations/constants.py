@@ -8,15 +8,15 @@ from django.utils.translation import gettext_lazy as _
 
 class IntegrationKeyChoices(models.TextChoices):
     """
-    Service category keys managed by the integrations framework.
+    Identify a third-party provider and the capability it supplies.
     """
 
-    EMAIL = "email", _("Email")
-    SMS = "sms", _("SMS")
-    PAYMENT = "payment", _("Payment")
-    MAPS = "maps", _("Maps")
-    WEBHOOK = "webhook", _("Webhook")
-    OTHER = "other", _("Other")
+    TWILIO_SMS = "twilio.sms", _("Twilio - SMS")
+    TWILIO_SMS = "twilio.email", _("Twilio - Email")
+    SENDGRID_EMAIL = "sendgrid.email", _("SendGrid - Email")
+    AWS_SES_EMAIL = "aws_ses.email", _("AWS SES - Email")
+    AWS_SNS_SMS = "aws_sns.sms", _("AWS SNS - SMS")
+    RAZORPAY_PAYMENT = "razorpay.payment", _("Razorpay - Payment")
 
 
 class CredentialsNameChoices(models.TextChoices):
@@ -29,6 +29,3 @@ class CredentialsNameChoices(models.TextChoices):
     AWS_SES = "aws_ses", _("AWS SES")
     AWS_SNS = "aws_sns", _("AWS SNS")
     RAZORPAY = "razorpay", _("Razorpay")
-    STRIPE = "stripe", _("Stripe")
-    GOOGLE_MAPS = "google_maps", _("Google Maps")
-    CUSTOM = "custom", _("Custom / Generic")
