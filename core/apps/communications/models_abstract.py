@@ -2,7 +2,10 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from core.apps.communications import get_email_template_model
 from core.apps.communications.constants import (
+    EMAIL_LOG_REGISTRY_KEY,
+    SMS_LOG_REGISTRY_KEY,
     EmailLogStatusChoices,
     EmailTemplateInterfaceTypeChoices,
     SMSLogStatusChoices,
@@ -63,7 +66,16 @@ class AbstractEmailTemplate(BaseTemplateModel):
     def render_email_template(
         cls, template_name: str, rendering_context: dict
     ) -> tuple[str, str | None, str]:
-        """Render an email template's subject, optional HTML, and plain text fields."""
+        """
+        Render subject, optional HTML, and plain text for one email template.
+
+        Args:
+            template_name (str): Template interface type in the active schema.
+            rendering_context (dict): Values supplied to the Jinja renderer.
+
+        Returns:
+            tuple[str, str | None, str]: Subject, HTML body if present, and text body.
+        """
         subject = cls.render_field(template_name, rendering_context, field="subject")
         html_source = cls.get_template_source(template_name, "html_template")
         html = (
@@ -91,7 +103,7 @@ class AbstractEmailLog(BaseLogModel, ServiceLogModelMixin):
         backend (str): Identifier name of the delivery backend used.
     """
 
-    REGISTRY_KEY = "communications.emaillog"
+    REGISTRY_KEY = EMAIL_LOG_REGISTRY_KEY
     STATUS = EmailLogStatusChoices.choices
 
     recipient = models.CharField(
@@ -105,6 +117,12 @@ class AbstractEmailLog(BaseLogModel, ServiceLogModelMixin):
         blank=True,
         verbose_name=_("Subject"),
     )
+    plain_content = models.TextField(
+        null=True, blank=True, verbose_name=_("Plain Email Content")
+    )
+    html_content = models.TextField(
+        null=True, blank=True, verbose_name=_("HTML Email Content")
+    )
     template = models.ForeignKey(
         settings.COMMUNICATIONS_EMAIL_TEMPLATE_MODEL,
         null=True,
@@ -113,17 +131,17 @@ class AbstractEmailLog(BaseLogModel, ServiceLogModelMixin):
         related_name="email_logs",
         verbose_name=_("Template"),
     )
-    context = models.JSONField(
-        default=dict,
-        blank=True,
-        verbose_name=_("Context Data"),
-    )
-    backend = models.CharField(
-        max_length=128,
-        blank=True,
-        default="",
-        verbose_name=_("Backend"),
-    )
+    # context = models.JSONField(
+    #     default=dict,
+    #     blank=True,
+    #     verbose_name=_("Context Data"),
+    # )
+    # backend = models.CharField(
+    #     max_length=128,
+    #     blank=True,
+    #     default="",
+    #     verbose_name=_("Backend"),
+    # )
 
     class Meta(BaseLogModel.Meta):
         abstract = True
@@ -139,6 +157,37 @@ class AbstractEmailLog(BaseLogModel, ServiceLogModelMixin):
         """
         return f"Email to {self.recipient} [{self.get_status_display()}] ({self.pk})"
 
+    @classmethod
+    def record_service_log(cls, input_data: dict, output: dict, **log_fields):
+        """
+        Create an email log from a service input and output contract.
+
+        Args:
+            input_data (dict): Serialized email request fields.
+            output (dict): Serialized email result fields.
+            **log_fields (Any): Additional fields; currently ignored.
+
+        Returns:
+            AbstractEmailLog: The created email log row.
+        """
+        EmailTemplate = get_email_template_model()
+
+        return cls.objects.create(
+            reference_id=input_data.get("tracking_id", output.get("tracking_id")),
+            message=output.get("message", None),
+            traceback=output.get("traceback", None),
+            status=output.get("status", EmailLogStatusChoices.FAILED.value),
+            recipient=input_data.get("to"),
+            subject=input_data.get("subject"),
+            template=(
+                EmailTemplate.get_template_object(template_key)
+                if (template_key := input_data.get("template_key"))
+                else None
+            ),
+            plain_content=input_data.get("plain_body", ""),
+            html_content=input_data.get("html_body", ""),
+        )
+
 
 class AbstractSMSTemplate(BaseTemplateModel):
     """
@@ -152,7 +201,16 @@ class AbstractSMSTemplate(BaseTemplateModel):
 
     @classmethod
     def render_sms_template(cls, template_name: str, rendering_context: dict) -> str:
-        """Render an SMS template's text field in the current tenant schema."""
+        """
+        Render an SMS template's text field in the current tenant schema.
+
+        Args:
+            template_name (str): Template interface type in the active schema.
+            rendering_context (dict): Values supplied to the Jinja renderer.
+
+        Returns:
+            str: Rendered SMS body.
+        """
         return cls.render_field(template_name, rendering_context)
 
     class Meta(BaseTemplateModel.Meta):
@@ -185,7 +243,7 @@ class AbstractSMSLog(BaseLogModel, ServiceLogModelMixin):
         backend (str): Identifier name of the delivery backend used.
     """
 
-    REGISTRY_KEY = "communications.smslog"
+    REGISTRY_KEY = SMS_LOG_REGISTRY_KEY
     STATUS = SMSLogStatusChoices.choices
 
     recipient = models.CharField(
@@ -201,17 +259,17 @@ class AbstractSMSLog(BaseLogModel, ServiceLogModelMixin):
         related_name="sms_logs",
         verbose_name=_("Template"),
     )
-    context = models.JSONField(
-        default=dict,
-        blank=True,
-        verbose_name=_("Context Data"),
-    )
-    backend = models.CharField(
-        max_length=128,
-        blank=True,
-        default="",
-        verbose_name=_("Backend"),
-    )
+    # context = models.JSONField(
+    #     default=dict,
+    #     blank=True,
+    #     verbose_name=_("Context Data"),
+    # )
+    # backend = models.CharField(
+    #     max_length=128,
+    #     blank=True,
+    #     default="",
+    #     verbose_name=_("Backend"),
+    # )
 
     class Meta(BaseLogModel.Meta):
         abstract = True

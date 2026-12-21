@@ -1,4 +1,4 @@
-from core.libraries.swappable_settings import BaseSettings, Settings, SettingsType
+from core.libraries.swappable_settings import BaseSettings, Settings
 
 
 class CommunicationsSettings(BaseSettings):
@@ -8,12 +8,12 @@ class CommunicationsSettings(BaseSettings):
 
     EMAIL_BACKEND = Settings(
         default="core.services.email.backends.console.CoreConsoleEmailBackend",
-        data_type=SettingsType.IMPORT.value,
+        data_type=str,
         help_text="Email delivery backend class.",
     )
     SMS_BACKEND = Settings(
         default="core.services.sms.backends.console.ConsoleSMSBackend",
-        data_type=SettingsType.IMPORT.value,
+        data_type=str,
         help_text="SMS delivery backend class.",
     )
     EMAIL_INTEGRATION = Settings(
@@ -30,4 +30,7 @@ class CommunicationsSettings(BaseSettings):
         default="noreply@example.com",
         data_type=str,
         help_text="Default sender email address.",
+    )
+    DEFAULT_FROM_NUMBER = Settings(
+        default="", data_type=str, help_text="Default sender phone number"
     )

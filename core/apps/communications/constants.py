@@ -5,6 +5,9 @@ Enumerations and choices for SMS delivery statuses and template categories.
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+EMAIL_LOG_REGISTRY_KEY = "communications.emaillog"
+SMS_LOG_REGISTRY_KEY = "communications.smslog"
+
 
 class SMSLogStatusChoices(models.TextChoices):
     """

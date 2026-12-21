@@ -9,6 +9,10 @@ from core.apps.communications import (
     get_email_template_model,
     get_sms_template_model,
 )
+from core.apps.communications.constants import (
+    EMAIL_LOG_REGISTRY_KEY,
+    SMS_LOG_REGISTRY_KEY,
+)
 from core.services import get_email_service, get_sms_service
 from core.services.email import EmailOutput
 from core.services.sms import SMSOutput
@@ -46,6 +50,7 @@ def send_email(
             context=rendering_context,
         ),
         backend_class=app_settings.EMAIL_BACKEND,
+        log_key=EMAIL_LOG_REGISTRY_KEY,
         default_from_email=app_settings.DEFAULT_FROM_EMAIL,
     )
 
@@ -78,4 +83,6 @@ def send_sms(
             context=rendering_context,
         ),
         backend_class=app_settings.SMS_BACKEND,
+        log_key=SMS_LOG_REGISTRY_KEY,
+        default_from_number=app_settings.DEFAULT_FROM_NUMBER,
     )

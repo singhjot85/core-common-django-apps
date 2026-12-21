@@ -5,11 +5,13 @@ Data contracts for Email delivery service.
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.services.base import BaseServiceContract
+
 
 @dataclass
-class EmailInput:
+class EmailInput(BaseServiceContract):
     """
-    Input contract for dispatching an email message.
+    Describe an email recipient, rendered content, sender, and delivery metadata.
     """
 
     to: str
@@ -24,14 +26,14 @@ class EmailInput:
 
 
 @dataclass
-class EmailOutput:
+class EmailOutput(BaseServiceContract):
     """
-    Standardized output contract returned by email dispatch operations.
+    Describe whether email dispatch succeeded and its tracking and error details.
     """
 
     success: bool
     tracking_id: str
-    backend: str
+    # backend: str
     status: str = "failed"
     message: str = ""
     traceback: str = ""

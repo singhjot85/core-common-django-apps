@@ -2,9 +2,11 @@
 Shared service base and log model registry.
 """
 
-import inspect
+import dataclasses
 import logging
 import typing
+from datetime import date, datetime
+from enum import Enum
 
 from django.apps import apps as django_apps
 from django.conf import settings
@@ -13,6 +15,37 @@ if typing.TYPE_CHECKING:
     from core.apps.integrations.models_abstract import AbstractIntegration
 
 LOGGER = logging.getLogger(__name__)
+
+
+@dataclasses.dataclass
+class BaseServiceContract:
+    """Provide JSON friendly serialization for service dataclass contracts."""
+
+    def to_dict(self) -> dict[str, typing.Any]:
+        """
+        Serialize to a JSON-friendly dict.
+
+        Hooks: define `_normalize_<field_name>(self, value)` to override
+        serialization for a specific field.
+        """
+
+        def normalize(value: typing.Any) -> typing.Any:
+            if isinstance(value, Enum):
+                return value.value
+            if isinstance(value, (datetime, date)):
+                return value.isoformat()
+            if isinstance(value, dict):
+                return {k: normalize(v) for k, v in value.items()}
+            if isinstance(value, (list, tuple, set)):
+                return [normalize(x) for x in value]
+            return value
+
+        response: dict[str, typing.Any] = {}
+        for k, v in dataclasses.asdict(self).items():
+            hook = getattr(self, f"_normalize_{k}", None)
+            response[k] = hook(v) if hook is not None else normalize(v)
+
+        return response
 
 
 class BaseService:
@@ -24,16 +57,28 @@ class BaseService:
     """
 
     if typing.TYPE_CHECKING:
+        service_label: str
         _integration: typing.Optional["AbstractIntegration"]
-        MOCK_SERVICE_CLASS: type["BaseService"]
 
-    INPUT_CONTRACT: type[typing.Any] | None = None
-    OUTPUT_CONTRACT: type[typing.Any] | None = None
+        MOCK_SERVICE_CLASS: type["BaseService"]
+        INPUT_CONTRACT: BaseServiceContract
+        OUTPUT_CONTRACT: BaseServiceContract
 
     @classmethod
     def _get_integration_instance(cls, interface_type) -> "AbstractIntegration":
         """
-        Get an integration instance from given arguments.
+        Resolve a supplied provider key to an active tenant integration.
+
+        Args:
+            interface_type (str | None): Provider key string, or ``None``.
+                Only string keys are resolved; ``None`` means no integration.
+
+        Returns:
+            AbstractIntegration | None: Matching active tenant integration, or
+                ``None`` when no string key was supplied.
+
+        Raises:
+            Integration.DoesNotExist: No active integration matches the key.
         """
         integration = None
         if isinstance(interface_type, str):
@@ -51,11 +96,10 @@ class BaseService:
         cls, integration: "AbstractIntegration"
     ) -> type["BaseService"]:
         """
-        Resolve the service class to be returned. If intergation.mock is True
-        Return the configured mock service class.
+        Select the mock service class when the integration requests mock mode.
 
         Args:
-            intergation (AbstractIntegration): Integration instance for this service.
+            integration (AbstractIntegration): Provider integration for this call.
 
         Returns:
             type[BaseService]: A mock or live service class based on integration type.
@@ -123,43 +167,44 @@ class BaseService:
         **kwargs,
     ) -> None:
         """
-        Accept constructor options after ``__new__`` has initialized service state.
+        Accept service options after ``__new__`` chooses the concrete service class.
 
         Args:
-            integration (typing.Any, optional): Explicit provider key or ``Integration`` instance.
+            integration (typing.Any, optional): Provider key or integration instance.
             **kwargs (typing.Any): Extra keyword arguments consumed by ``__new__``.
         """
 
-    def build_backend(
-        self,
-        backend_class: typing.Any,
-        credentials: dict[str, typing.Any] | None = None,
-    ) -> typing.Any:
-        """
-        Instantiate a transport or gateway backend with accepted credential keys.
+    # TODO: There should be a better way to implement this
+    # def build_backend(
+    #     self,
+    #     backend_class: typing.Any,
+    #     credentials: dict[str, typing.Any] | None = None,
+    # ) -> typing.Any:
+    #     """
+    #     Instantiate a transport or gateway backend with accepted credential keys.
 
-        Inspects ``backend_class.__init__`` and forwards either all credentials (when
-        ``**kwargs`` is accepted) or only matching parameter names.
+    #     Inspects ``backend_class.__init__`` and forwards either all credentials (when
+    #     ``**kwargs`` is accepted) or only matching parameter names.
 
-        Args:
-            backend_class (typing.Any): Backend class to instantiate, or an already
-                instantiated backend object.
-            credentials (dict[str, typing.Any], optional): Extra credential overrides.
+    #     Args:
+    #         backend_class (typing.Any): Backend class to instantiate, or an already
+    #             instantiated backend object.
+    #         credentials (dict[str, typing.Any], optional): Extra credential overrides.
 
-        Returns:
-            typing.Any: Instantiated backend object ready for dispatch.
-        """
-        if not callable(backend_class):
-            return backend_class
-        creds = dict(self.credentials or {})
-        if credentials:
-            creds.update(credentials)
-        if not creds:
-            return backend_class()
+    #     Returns:
+    #         typing.Any: Instantiated backend object ready for dispatch.
+    #     """
+    #     if not callable(backend_class):
+    #         return backend_class
+    #     creds = dict(self.credentials or {})
+    #     if credentials:
+    #         creds.update(credentials)
+    #     if not creds:
+    #         return backend_class()
 
-        sig = inspect.signature(backend_class.__init__)
-        params = sig.parameters
-        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
-            return backend_class(**creds)
-        filtered = {k: v for k, v in creds.items() if k in params}
-        return backend_class(**filtered)
+    #     sig = inspect.signature(backend_class.__init__)
+    #     params = sig.parameters
+    #     if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+    #         return backend_class(**creds)
+    #     filtered = {k: v for k, v in creds.items() if k in params}
+    #     return backend_class(**filtered)
