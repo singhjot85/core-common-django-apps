@@ -5,9 +5,11 @@ Data contracts for SMS delivery service.
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.services.base import BaseServiceContract
+
 
 @dataclass
-class SMSInput:
+class SMSInput(BaseServiceContract):
     """
     Input contract for dispatching an SMS message.
     """
@@ -21,14 +23,13 @@ class SMSInput:
 
 
 @dataclass
-class SMSOutput:
+class SMSOutput(BaseServiceContract):
     """
     Standardized output contract returned by SMS dispatch operations.
     """
 
     success: bool
     tracking_id: str
-    backend: str
     status: str = "failed"
     message: str = ""
     traceback: str = ""

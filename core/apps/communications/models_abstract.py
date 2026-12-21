@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.apps.communications import get_email_template_model
+from core.apps.communications import get_email_template_model, get_sms_template_model
 from core.apps.communications.constants import (
     EMAIL_LOG_REGISTRY_KEY,
     SMS_LOG_REGISTRY_KEY,
@@ -284,3 +284,29 @@ class AbstractSMSLog(BaseLogModel, ServiceLogModelMixin):
             str: Formatted string of recipient, status display, and primary key.
         """
         return f"SMS to {self.recipient} [{self.get_status_display()}] ({self.pk})"
+
+    @classmethod
+    def record_service_log(cls, input_data: dict, output: dict, **log_fields):
+        """Create an SMS log from the service request and delivery result.
+
+        Args:
+            input_data (dict): Serialized SMS request fields.
+            output (dict): Serialized SMS result fields.
+            **log_fields (Any): Additional selected log fields.
+
+        Returns:
+            AbstractSMSLog: The created SMS log row.
+        """
+        SMSTemplate = get_sms_template_model()
+        template_key = input_data.get("template_key")
+
+        return cls.objects.create(
+            reference_id=input_data.get("tracking_id") or output.get("tracking_id"),
+            message=output.get("message"),
+            traceback=output.get("traceback"),
+            status=output.get("status", SMSLogStatusChoices.FAILED.value),
+            recipient=input_data.get("to"),
+            template=(
+                SMSTemplate.get_template_object(template_key) if template_key else None
+            ),
+        )
