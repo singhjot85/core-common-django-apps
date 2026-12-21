@@ -61,7 +61,6 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 - **`SIGNUP_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for new user registration (default: `"core.apps.users.api.serializers.PasswordSignupSerializer"`).
 - **`USER_DETAILS_SERIALIZER`** (`SettingsType.IMPORT`): Serializer used for user profile retrieval and updates (default: `"core.apps.users.api.serializers.UserDetailsSerializer"`, which omits `id` and exposes `customer` via `CUSTOMER_ADAPTER`).
 - **`CUSTOMER_ADAPTER`** (`SettingsType.IMPORT`): Adapter class bridging user signup and profile serialization with CRM `Customer` records (default: `"core.apps.crm.adapters.UserCustomerAdapter"`). Set to `None` to disable CRM customer coupling; `UserCustomerAdapter` automatically no-ops and returns `{}` in the `public` schema.
-- **`SMS_BACKEND`** (`SettingsType.IMPORT`): Adapter class responsible for SMS dispatch (default: `"core.services.sms.backends.console.ConsoleSMSBackend"`).
 - **`USERNAME_GENERATOR`** (`SettingsType.IMPORT`): Strategy callable for generating unique usernames when omitted during signup (default: `"core.utils.generators.username.generate_unique_username"` backed by `core.utils.generators.UsernameGenerator`).
 - **`AUTH_LOGIN_VALIDATOR`** (`SettingsType.IMPORT`, default `None`): Optional `callable(request, user)` invoked in `_build_auth_response()` before session login and JWT issuance; raising an `APIException` (e.g. `PermissionDenied`) blocks login.
 - **`AUTH_REDIRECT_RESOLVER`** (`SettingsType.IMPORT`, default `"core.utils.views.template.get_auth_redirect_url"`): Callable `(request, *, user=None, same_hosts_only=True) -> str` used by `_build_auth_response()` and `BaseAuthTemplateView.dispatch()` to resolve post-auth redirect destinations.
@@ -85,7 +84,7 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 - **OTP & Lockout Services (`core.services.otp`, `core.services.otp_lockout`)**:
   - `OTPService`: Unified channel-switching OTP service delegating `"email"` to `get_email_service()` and `"phone"` / `"sms"` to `get_sms_service()`, with HMAC-SHA256 cache storage and attempt throttling.
   - `OTPLockoutService`: Cache-backed attempt tracking, lockout flags, and one-time unlock tokens configured via caller-supplied `LockoutTargetSpec` in `core/apps/users/utils.py`.
-  - `UsersOTPServiceLogAdapter` & `UsersOTPLockoutLogAdapter` (`core/apps/users/adapters.py`): Concrete log adapters queueing `create_otp_log_task` and `send_account_unlock_email_task`.
+  - OTP send and verification events use the generic service log task with the registered `users.otplog` model. The SMS and email services select their configured backends.
 - **Social Services (`services/social/`)**:
   - `BaseSocialAuthService`: Abstract template method base class orchestrating IDP token verification, claims normalization, `SocialAccount` association, and auto-provisioning with unusable passwords.
   - `GoogleAuthService`: Google OAuth2 / OIDC token verification via standard library `http.client`.

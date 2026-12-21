@@ -19,7 +19,7 @@ class CommunicationsConfig(AppConfig):
             get_email_log_model,
             get_sms_log_model,
         )
-        from core.services.base import service_log_registry  # noqa: PLC0415
+        from core.services.registry import service_log_registry  # noqa: PLC0415
 
         service_log_registry.register(
             get_email_log_model(), key="communications.emaillog"

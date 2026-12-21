@@ -9,7 +9,6 @@ Supports validation, classification, and structured extraction for:
 - Vehicle Insurance (`insurance`)
 """
 
-from .adapters import LoggingOCRServiceLogAdapter, OCRServiceLogAdapter
 from .classifier import classify
 from .contracts import (
     AadhaarData,
@@ -79,12 +78,10 @@ __all__ = [
     "DrivingLicenseData",
     "InsuranceData",
     "InvalidDocumentError",
-    "LoggingOCRServiceLogAdapter",
     "OCRExtractionError",
     "OCRInput",
     "OCRResult",
     "OCRService",
-    "OCRServiceLogAdapter",
     "PARSER_REGISTRY",
     "PUCCertificateData",
     "RegistrationCertificateData",

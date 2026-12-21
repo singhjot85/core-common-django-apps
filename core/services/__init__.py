@@ -2,17 +2,21 @@
 Standalone, domain-agnostic services and getter factories for the core framework.
 """
 
-from core.services.base import BaseService, BaseServiceLogAdapter
+from core.services.base import BaseService
 from core.services.email import get_email_service
+from core.services.logging import ServiceLogModelMixin, queue_service_log
 from core.services.ocr import get_ocr_service
 from core.services.otp import get_otp_service
 from core.services.otp_lockout import get_otp_lockout_service
 from core.services.payments import get_payment_service
+from core.services.registry import service_log_registry
 from core.services.sms import get_sms_service
 
 __all__ = [
     "BaseService",
-    "BaseServiceLogAdapter",
+    "ServiceLogModelMixin",
+    "queue_service_log",
+    "service_log_registry",
     "get_email_service",
     "get_ocr_service",
     "get_otp_lockout_service",

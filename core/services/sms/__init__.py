@@ -1,26 +1,23 @@
 """
-Domain-agnostic SMS delivery service, contracts, adapters, and backends.
+Domain-agnostic SMS delivery service, contracts, and backends.
 """
 
 from typing import Any
 
-from .adapters import LoggingSMSServiceLogAdapter, SMSServiceLogAdapter
 from .contracts import SMSInput, SMSOutput
 from .service import BaseSMSService, MockSMSService, SMSService
 
 
 def get_sms_service(*args: Any, **kwargs: Any) -> BaseSMSService:
-    """Resolve and return a live or mock SMS service based on tenant ``Integration``."""
+    """Return an SMS service, using a provider only when one is supplied."""
     return SMSService(*args, **kwargs)
 
 
 __all__ = [
     "BaseSMSService",
-    "LoggingSMSServiceLogAdapter",
     "MockSMSService",
     "SMSInput",
     "SMSOutput",
     "SMSService",
-    "SMSServiceLogAdapter",
     "get_sms_service",
 ]

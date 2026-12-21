@@ -2,9 +2,9 @@
 Shared service base and log model registry.
 """
 
-import typing
 import inspect
 import logging
+import typing
 
 from django.apps import apps as django_apps
 from django.conf import settings

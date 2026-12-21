@@ -8,6 +8,7 @@ from core.apps.communications.constants import (
     SMSLogStatusChoices,
     SMSTemplateInterfaceTypeChoices,
 )
+from core.services.logging import ServiceLogModelMixin
 from core.utils.models import BaseLogModel, BaseTemplateModel
 
 
@@ -74,7 +75,7 @@ class AbstractEmailTemplate(BaseTemplateModel):
         return subject, html, plain_text
 
 
-class AbstractEmailLog(BaseLogModel):
+class AbstractEmailLog(BaseLogModel, ServiceLogModelMixin):
     """
     Log of email dispatches tracking delivery status, recipient, and backend used.
 
@@ -169,7 +170,7 @@ class AbstractSMSTemplate(BaseTemplateModel):
         return f"{self.interface_type} v{self.version}"
 
 
-class AbstractSMSLog(BaseLogModel):
+class AbstractSMSLog(BaseLogModel, ServiceLogModelMixin):
     """
     Log of SMS dispatches tracking delivery status, recipient phone, and backend used.
 

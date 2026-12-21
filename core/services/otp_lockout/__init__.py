@@ -4,7 +4,6 @@ Domain-agnostic OTP and authentication attempt lockout service.
 
 from typing import Any
 
-from .adapters import LoggingOTPLockoutServiceLogAdapter, OTPLockoutServiceLogAdapter
 from .contracts import (
     LockoutAttemptInput,
     LockoutAttemptOutput,
@@ -24,9 +23,7 @@ __all__ = [
     "LockoutAttemptInput",
     "LockoutAttemptOutput",
     "LockoutTargetSpec",
-    "LoggingOTPLockoutServiceLogAdapter",
     "OTPLockoutService",
-    "OTPLockoutServiceLogAdapter",
     "UnlockInput",
     "UnlockOutput",
     "get_otp_lockout_service",

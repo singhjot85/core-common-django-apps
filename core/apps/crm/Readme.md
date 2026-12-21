@@ -115,4 +115,3 @@ Document scanning runs as a periodic Celery Beat batch task (`process_unverified
 ## Adapters (`core/apps/crm/adapters/`)
 
 - **`UserCustomerAdapter`** (`user_creation_adapter.py`): Default `CUSTOMER_ADAPTER` used by `core.apps.users` and `SetLanguageView`. Creates/fetches `Customer` profiles (via `UserCustomerAdapterSerializer` in `serializers.py`) and upserts `CustomerPreference` values via `set_preference(user, code, value)` in tenant schemas, safely no-oping in the `public` schema where `crm` is not installed.
-- **`CRMOCRServiceLogAdapter`** (`ocr_log_adapter.py`): Logs OCR extraction events for CRM document verification.

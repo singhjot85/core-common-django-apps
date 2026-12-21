@@ -23,7 +23,7 @@ class CredentialsManagerFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = CredentialsManager
 
-    name = CredentialsNameChoices.CUSTOM
+    name = CredentialsNameChoices.SENDGRID
     details = factory.LazyFunction(dict)
 
 
