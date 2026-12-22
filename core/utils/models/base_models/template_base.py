@@ -222,6 +222,21 @@ class BaseTemplateModel(BaseSemanticVersionModel, ModelFieldCachingMixin):
         return result
 
     @classmethod
+    def get_template_object(cls, interface_type: str) -> "BaseTemplateModel | None":
+        """
+        Return the latest active template object for ``interface_type``, or ``None``.
+        """
+        template_obj = (
+            cls.objects.latest_qs(
+                ("interface_type",), interface_type=interface_type, is_active=True
+            )
+            .distinct("interface_type")
+            .first()
+        )
+
+        return template_obj
+
+    @classmethod
     def get_template(cls, interface_type: str) -> dict:
         """
         Fetch the active serialized template dictionary for an interface type.
@@ -239,13 +254,7 @@ class BaseTemplateModel(BaseSemanticVersionModel, ModelFieldCachingMixin):
         if serialized_template := cache.get(cache_key, None):
             return serialized_template
 
-        template_obj = (
-            cls.objects.latest_qs(
-                ("interface_type",), interface_type=interface_type, is_active=True
-            )
-            .distinct("interface_type")
-            .first()
-        )
+        template_obj = cls.get_template_object(interface_type)
 
         serialized_template = (
             cls.serialize_for_cache(template_obj) if template_obj else {}

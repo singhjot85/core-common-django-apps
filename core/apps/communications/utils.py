@@ -19,7 +19,7 @@ from core.services.sms import SMSOutput
 
 
 def send_email(
-    to: str, template_name: str, rendering_context: dict[str, Any]
+    to: str, template_name: str, rendering_context: dict[str, Any], **kwargs
 ) -> EmailOutput:
     """
     Render a tenant email template and send it using communications defaults.
@@ -36,9 +36,11 @@ def send_email(
         EmailOutput: The service's delivery result.
     """
     EmailTemplate = get_email_template_model()
+    context = {**rendering_context, **kwargs}
     subject, html_body, plain_body = EmailTemplate.render_email_template(
-        template_name, rendering_context
+        template_name, context
     )
+
     service = get_email_service(integration=app_settings.EMAIL_INTEGRATION)
     return service.send(
         service.INPUT_CONTRACT(
@@ -47,7 +49,7 @@ def send_email(
             plain_body=plain_body,
             html_body=html_body,
             template_key=template_name,
-            context=rendering_context,
+            context=context,
         ),
         backend_class=app_settings.EMAIL_BACKEND,
         log_key=EMAIL_LOG_REGISTRY_KEY,
@@ -56,7 +58,7 @@ def send_email(
 
 
 def send_sms(
-    to: str, template_name: str, rendering_context: dict[str, Any]
+    to: str, template_name: str, rendering_context: dict[str, Any], **kwargs
 ) -> SMSOutput:
     """
     Render a tenant SMS template and send it using communications defaults.
@@ -73,14 +75,16 @@ def send_sms(
         SMSOutput: The service's delivery result.
     """
     SMSTemplate = get_sms_template_model()
-    message = SMSTemplate.render_sms_template(template_name, rendering_context)
+    context = {**rendering_context, **kwargs}
+    message = SMSTemplate.render_sms_template(template_name, context)
+
     service = get_sms_service(integration=app_settings.SMS_INTEGRATION)
     return service.send(
         service.INPUT_CONTRACT(
             to=to,
             message=message,
             template_key=template_name,
-            context=rendering_context,
+            context=context,
         ),
         backend_class=app_settings.SMS_BACKEND,
         log_key=SMS_LOG_REGISTRY_KEY,
