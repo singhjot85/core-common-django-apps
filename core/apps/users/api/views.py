@@ -179,7 +179,7 @@ class PasswordAuthViewSet(viewsets.GenericViewSet):
                 _("Password-based authentication is currently disabled.")
             )
 
-        username = request.data.get("username", "").strip()
+        username = str(request.data.get("username") or "").strip()
 
         if is_user_locked(username):
             return Response(
@@ -331,7 +331,7 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
         if not app_settings.ENABLE_OTP_LOGIN:
             raise PermissionDenied(_("OTP authentication is currently disabled."))
 
-        email = request.data.get("email", "").strip().lower()
+        email = str(request.data.get("email") or "").strip().lower()
         if is_user_locked(email):
             return Response(
                 {
@@ -346,7 +346,6 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
 
         user = serializer.validated_data["user"]
-        clear_user_attempts(email)
         return _build_auth_response(request, user, status_code=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="signup")
@@ -373,9 +372,6 @@ class EmailOTPAuthViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        email = serializer.validated_data.get("email")
-        if email:
-            clear_user_attempts(email)
         return _build_auth_response(request, user, status_code=status.HTTP_201_CREATED)
 
 
@@ -478,8 +474,6 @@ class SMSOTPAuthViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
 
         user = serializer.validated_data["user"]
-        validated_phone = serializer.validated_data.get("phone_number")
-        clear_user_attempts(validated_phone)
         return _build_auth_response(request, user, status_code=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="signup")
@@ -506,16 +500,6 @@ class SMSOTPAuthViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-
-        validated_phone = serializer.validated_data.get("phone_number")
-        if validated_phone:
-            clear_target = (
-                validated_phone.as_e164
-                if hasattr(validated_phone, "as_e164")
-                else str(validated_phone)
-            )
-            clear_user_attempts(clear_target)
-
         return _build_auth_response(request, user, status_code=status.HTTP_201_CREATED)
 
 

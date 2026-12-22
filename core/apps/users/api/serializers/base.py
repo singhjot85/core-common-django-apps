@@ -18,15 +18,16 @@ from rest_framework import serializers
 
 from core.apps.scheduling.utils import TaskConfig, queue_task
 from core.apps.users import app_settings, get_user_model
-from core.apps.users.adapters import UsersOTPServiceLogAdapter
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
 from core.apps.users.tasks import send_otp_task
 from core.apps.users.utils import (
+    LOCKOUT_NAMESPACE,
     OTP_NAMESPACE,
+    deliver_account_unlock_email,
     is_user_locked,
-    record_user_failed_attempt,
+    lock_user_account,
 )
-from core.services import get_otp_service
+from core.services.otp import OTPVerifyInput, get_verify_otp_service
 
 User = get_user_model()
 LOGGER = logging.getLogger(__name__)
@@ -309,25 +310,34 @@ class BaseOTPVerificationSerializer(serializers.Serializer):
         if is_user_locked(identifier):
             raise serializers.ValidationError(self._ACCOUNT_LOCKED_MSG)
 
-        otp_service = get_otp_service()
-        verify_out = otp_service.verify_otp(
-            otp_service.VERIFY_INPUT_CONTRACT(
+        verify_out = get_verify_otp_service().verify(
+            OTPVerifyInput(
                 identifier=identifier,
                 code=code,
                 namespace=OTP_NAMESPACE,
                 expiry_seconds=app_settings.OTP_EXPIRY_SECONDS,
                 max_attempts=app_settings.OTP_MAX_ATTEMPTS,
+                lockout_namespace=LOCKOUT_NAMESPACE,
+                lockout_timeout=app_settings.LOCKOUT_TOKEN_TIMEOUT,
             ),
-            log_adapter=UsersOTPServiceLogAdapter(),
+            log_key="users.otplog",
+            lockout_log_key="users.otplog",
+            on_lock=lock_user_account,
+            deliver=True,
+            delivery_callable=deliver_account_unlock_email,
+            delivery_kwargs={
+                "template_key": app_settings.ACCOUNT_UNLOCK_EMAIL_TEMPLATE_KEY,
+            },
         )
         is_valid, otp_msg = verify_out.valid, verify_out.message
 
         usr_msg = ""
         if not is_valid:
-            LOGGER.warning(f"OTP verification failed for {identifier}: {otp_msg}")
-            remaining, is_locked = record_user_failed_attempt(identifier)
-            usr_msg = self._INCORRECT_OTP_MSG.format(attempts=remaining)
-            if is_locked:
+            LOGGER.warning("OTP verification failed for %s: %s", identifier, otp_msg)
+            usr_msg = self._INCORRECT_OTP_MSG.format(
+                attempts=verify_out.remaining_attempts
+            )
+            if verify_out.is_locked:
                 usr_msg = self._ACCOUNT_LOCKED_MSG
 
         return is_valid, usr_msg

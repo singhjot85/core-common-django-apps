@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, and communications template fixtures/seeders complete; `users` call-site migration queued next.
+**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, communications template fixtures/seeders, and `users` call-site migration complete; cleanup and tests remain.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -77,17 +77,19 @@ Services strip sensitive fields before calling `queue_service_log()`:
    - Added `OTP_SEND` (`otp_send`) and `ACCOUNT_UNLOCK` (`account_unlock`) to `SMSTemplateInterfaceTypeChoices` (alongside `otp`).
    - Added `EmailTemplateFixtureSeeder` and `SMSTemplateFixtureSeeder` (`is_fixture=True`, `GetorCreateObject`, `TENANT_TYPE_ORGANIZATION`) in `core/apps/communications/fixtures/seeder.py`, loading separate formatted `.txt`/`.html` template files via `get_template()` / `get_html_template()`.
    - Added production JSON metadata and separate `.txt`/`.html` body files under `fixtures/email_template/` and `fixtures/sms_template/`.
-3. **Phase C — `core/apps/users/` call-site migration:**
-   - Replace manual lockout orchestration with:
-     `if not is_locked(): verify_otp_service().verify(...)`
-     so callers never invoke lockout manually on failed OTP verification.
-   - Supply `on_lock` / `on_unlock` callbacks in `core/apps/users/utils.py` to mutate `User.is_active` and clear alternate identifier keys.
-   - Update `core/apps/users/tasks.py` (`send_otp_task`, `send_account_unlock_email_task`) to pass `"phone"` (not `"sms"`) and delegate delivery through `BaseOTPService.deliver()` with `template_key`.
-4. **Phase D — Cleanup & exports:**
-   - Replace broken `get_otp_service` export in `core/services/__init__.py`.
+3. **Phase C — `core/apps/users/` call-site migration** *(done)*:
+   - `BaseOTPVerificationSerializer` checks `if is_user_locked(identifier):` and calls `get_verify_otp_service().verify(...)` directly with automatic lockout, `on_lock=lock_user_account`, `deliver=True`, `delivery_callable=deliver_account_unlock_email`, and `template_key="account_unlock"`.
+   - `core/apps/users/utils.py` owns `lock_user_account()` / `unlock_user_account_record()` DB callbacks, `deliver_otp()` / `deliver_account_unlock_email()` delivery hooks, and `get_lockout_otp_service()` helpers (replacing `core.services.otp_lockout` and `LockoutTargetSpec`).
+   - `core/apps/users/tasks.py` calls `get_send_otp_service().send(...)` with `deliver_otp` + `otp_send` template keys, and `send_account_unlock_email_task` renders via `communications.utils.send_email(..., template_key, {"unlock_url": ...})`.
+   - `core/services/__init__.py` exports `get_send_otp_service`, `get_verify_otp_service`, and `get_lockout_otp_service` (replacing the removed `get_otp_service`).
+4. **Phase D — Dedicated `auth_lockout` service & session revocation:**
+   - Split password-login lockout out of `LockoutOTPService` into a dedicated `auth_lockout` service so password failures no longer write to `users.otplog`.
+   - Ensure lockout services (both OTP and auth lockout) revoke any active ongoing session / JWT tokens for the locked user via caller hook or signal.
+   - Replace the `# TODO:` in `core/apps/users/utils.py::record_user_failed_attempt()`.
+5. **Phase E — Cleanup & exports:**
    - Retire `core/services/otp_lockout/` and `core/services/otp/old-service.py` after callers move.
-5. **Phase E — Tests:**
-   - Intentionally deferred until Phases A–D complete. Update unit and `users` workflow tests for split services, mini-serializer contract validation, server-side `reference_id` linking, append-only `OTPLog`, `on_lock`/`on_unlock` callbacks, and automatic lockout on verify.
+6. **Phase F — Tests:**
+   - Intentionally deferred until Phases D–E complete. Update unit and `users` workflow tests for split services, mini-serializer contract validation, server-side `reference_id` linking, append-only `OTPLog`, `on_lock`/`on_unlock` callbacks, session revocation, and automatic lockout on verify.
 
 ---
 
