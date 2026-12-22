@@ -81,10 +81,10 @@ All behaviors, base model bindings, and operational toggles are governed by `Use
 
 ## 4. Service Architecture & Template Patterns
 
-- **OTP & Lockout Services (`core.services.otp`, `core.services.otp_lockout`)**:
-  - `OTPService`: Unified channel-switching OTP service delegating `"email"` to `get_email_service()` and `"phone"` / `"sms"` to `get_sms_service()`, with HMAC-SHA256 cache storage and attempt throttling.
-  - `OTPLockoutService`: Cache-backed attempt tracking, lockout flags, and one-time unlock tokens configured via caller-supplied `LockoutTargetSpec` in `core/apps/users/utils.py`.
-  - OTP send and verification events use the generic service log task with the registered `users.otplog` model. The SMS and email services select their configured backends.
+- **OTP & Auth Lockout Services (`core.services.otp`, `core.services.auth_lockout`)**:
+  - `SendOTPService`, `VerifyOTPService`, `LockoutOTPService`: Split OTP lifecycle services using mini-serializer `BaseServiceContract` inputs/outputs, server-side `reference_id` cache linking for append-only `users.otplog` rows, and caller-supplied `on_lock`/`on_unlock` callbacks plus `delivery_callable`.
+  - `AuthLockoutService`: Dedicated non-OTP authentication lockout service for password login; both lockout paths invoke `lock_user_account()` which deactivates the user and revokes active Django sessions and SimpleJWT refresh tokens.
+  - Template keys (`OTP_EMAIL_SEND_TEMPLATE_KEY`, `OTP_SMS_SEND_TEMPLATE_KEY`, `ACCOUNT_UNLOCK_EMAIL_TEMPLATE_KEY`) are configured in `UsersSettings`.
 - **Social Services (`services/social/`)**:
   - `BaseSocialAuthService`: Abstract template method base class orchestrating IDP token verification, claims normalization, `SocialAccount` association, and auto-provisioning with unusable passwords.
   - `GoogleAuthService`: Google OAuth2 / OIDC token verification via standard library `http.client`.

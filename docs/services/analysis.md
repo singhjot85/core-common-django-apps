@@ -86,10 +86,15 @@ Services strip sensitive fields before calling `queue_service_log()`:
    - Added `core/services/auth_lockout/` (`AuthLockoutService`, `BaseServiceContract` inputs/outputs, `pre_auth_*`/`post_auth_*` signals, `get_auth_lockout_service()`).
    - Added `revoke_user_sessions(user)` in `core/apps/users/utils.py` (deletes active Django `Session` rows and blacklists `OutstandingToken` JWT refresh tokens) and invoked it inside `lock_user_account()`, so both OTP and password lockouts revoke active sessions.
    - Switched `record_user_failed_attempt()`, `is_user_locked()`, `clear_user_attempts()`, and `unlock_user_account()` to `get_auth_lockout_service()` with `log_key=None` (removes `# TODO:` and keeps password failures out of `users.otplog`).
-5. **Phase E — Cleanup & exports:**
-   - Retire `core/services/otp_lockout/` and `core/services/otp/old-service.py` after callers move.
-6. **Phase F — Tests:**
-   - Intentionally deferred until Phases D–E complete. Update unit and `users` workflow tests for split services, mini-serializer contract validation, server-side `reference_id` linking, append-only `OTPLog`, `on_lock`/`on_unlock` callbacks, session revocation, and automatic lockout on verify.
+5. **Phase E — Cleanup & exports** *(done)*:
+   - Retired `core/services/otp_lockout/`, `core/services/otp/old-service.py`, and `core/services/tests/`.
+   - Removed `get_otp_lockout_service` export from `core/services/__init__.py` and updated `core/services/Readme.md` and `core/apps/users/Readme.md`.
+6. **Phase F — Refactor OCR service:**
+   - Replace broken `validate_log_key` / raw-dict `queue_service_log()` usage in `core/services/ocr/service.py` with `BaseServiceContract` + `service=self.service_label`.
+   - Move hardcoded OCR parameters (`dpi`, `lang`, `min_chars`, etc.) into a database-backed `Configuration` fixture under `core/apps/crm/fixtures/configuration/`.
+   - Pass that configuration from CRM callers when calling `OCRService.process()`.
+7. **Phase G — Tests:**
+   - Intentionally deferred until Phase F completes. Update unit and workflow tests for split services, `auth_lockout`, session revocation, and refactored OCR.
 
 ---
 

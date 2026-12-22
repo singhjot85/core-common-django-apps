@@ -12,7 +12,6 @@ from core.services.otp import (
     get_send_otp_service,
     get_verify_otp_service,
 )
-from core.services.otp_lockout import get_otp_lockout_service
 from core.services.payments import get_payment_service
 from core.services.registry import service_log_registry
 from core.services.sms import get_sms_service
@@ -26,7 +25,6 @@ __all__ = [
     "get_email_service",
     "get_lockout_otp_service",
     "get_ocr_service",
-    "get_otp_lockout_service",
     "get_payment_service",
     "get_send_otp_service",
     "get_sms_service",
