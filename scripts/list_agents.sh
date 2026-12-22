@@ -36,7 +36,9 @@ for cat_path in "$SUBMODULE_AGENTS_DIR"/*; do
             [ "${item#.}" != "$item" ] && continue
 
             dest="$PARENT_AGENTS_DIR/$category/$item"
-            if [ -L "$dest" ]; then
+            if [ -e "$item_path/.no-link" ]; then
+                status="🚫 CORE-ONLY (.no-link)"
+            elif [ -L "$dest" ]; then
                 target="$(readlink "$dest" || true)"
                 status="🔗 LINKED -> $target"
             elif [ -d "$dest" ]; then
