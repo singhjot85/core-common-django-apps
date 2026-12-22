@@ -1,9 +1,11 @@
 ---
 name: backend-bugfix
-description: Use when existing behavior is wrong and the fix stays inside current models, tasks and interfaces (includes typos and small config fixes). Escalates to feature-lifecycle when the fix is bigger.
+description: Use when existing behavior is wrong and the fix stays inside current models, tasks and interfaces (includes typos and small config fixes). Escalates to backend-feature-lifecycle when the fix is bigger.
 ---
 
 # Bug-fix flow
+
+Bug fixes are **tier S** unless they trip an M signal (see `backend-feature-lifecycle`, Step 0). Escalate and say why.
 
 ## Escalate to `backend-feature-lifecycle` (stop, say why, wait) if any is true
 - Needs a new or changed model, migration, task, cron, or setting.
@@ -20,9 +22,9 @@ If you cannot reproduce the bug or find the root cause after a reasonable attemp
 1. **Reproduce:** write a failing regression test first (real instances via factories; mock only external I/O). It must fail for the stated reason.
 2. **Locate:** `graphify query`/`explain` (fallback: module `Readme.md`), then read only the lines it points to. Grep every caller of the function you will touch.
 3. **Backup:** if verifying the fix requires running migrations or data commands on a DB you care about, `make db-dump` first.
-4. **Fix the root cause once**, in shared code. No drive-by refactors, no scope beyond the bug. Fail fast, query discipline and `queue_task` rules still apply.
+4. **Fix the root cause once**, in shared code. Load `backend-code-style` before editing Python code. No drive-by refactors, no scope beyond the bug. Fail fast, query discipline and `queue_task` rules still apply.
 5. **Verify:** the new test passes; run `make t TEST_DIR=<touched app tests>`.
-6. **Close out:** `poetry run pre-commit run --all-files`, then `graphify update .`. Update the app `Readme.md` only if documented behavior changed.
+6. **Close out:** run the Closing check from `backend-feature-lifecycle` (`scripts/quality_gate.sh`, `poetry run pre-commit run --all-files`, `graphify update .`). Update the app `Readme.md` only if documented behavior changed.
 
 Stale migration or test DB at any point: stop and report (AGENTS.md rule 10). Never fix or recreate it.
 

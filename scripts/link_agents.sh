@@ -81,6 +81,11 @@ for cat_path in "$SUBMODULE_AGENTS_DIR"/*; do
             item="$(basename "$item_path")"
             [ "${item#.}" != "$item" ] && continue
 
+            if [ -e "$item_path/.no-link" ]; then
+                echo "  ⏭️  $category/$item (skipped: .no-link)"
+                continue
+            fi
+
             if [ -n "$ITEM_FILTER" ] && [ "$item" != "$ITEM_FILTER" ]; then
                 continue
             fi

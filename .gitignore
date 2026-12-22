@@ -183,3 +183,4 @@ sample_project/compose/local/database/pg_backup/*
 staticfiles/
 media/
 public_branding/
+reports/

@@ -15,18 +15,24 @@ Every feature, subsystem, or architectural initiative has its own dedicated dire
 docs/
 ├── Readme.md                          # Root index & agent operating guidelines (this file)
 ├── <feature_slug>/                    # Dedicated per-feature directory
-│   ├── analysis.md                    # Phase 1 analysis, scope, tradeoffs, queries, and decisions
+│   ├── analysis.md                    # Planning rationale, decisions, and concerns (kept after merge)
+│   ├── handoff.md                     # Tier M/L role handoff, Change list, DoD evidence, and Retro (kept after merge)
 │   └── <topic_or_roadmap>.md          # Technical specifications, state machines, and migration plans
 ```
 
 ### File Conventions for Agents
 
 1. **`analysis.md`**:
-   - Created during **Phase 1 (Analysis)** of any multi-file feature or refactor.
-   - Answers: input source, output contract, caching needs, async/Celery requirements, database queries, and failure handling.
+   - Created during Tier M/L planning (after decisions are settled with the user).
+   - Answers: goal, settled decisions (`D1..Dn`), tenancy, data/migrations, async/retries, failure policy, permissions, logging/PII, compatibility.
    - Edited in place — never appended with redundant conversational logs.
-2. **Per-feature Specialized Specs**:
+2. **`handoff.md`**:
+   - Created during Tier M/L planning from `backend-feature-lifecycle/templates/handoff-{M,L}.md`.
+   - Shared memory for relay roles; committed with the plan and kept after merge (only `Retro` changes post-merge).
+   - Tier S tasks do not create `analysis.md` or `handoff.md`.
+3. **Per-feature Specialized Specs**:
    - Deep architectural roadmaps, regex dictionaries, or migration playbooks belong in named markdown files within the feature folder.
+   - Historical `docs/<feature>/analysis.md` records from earlier tasks remain untouched.
 
 ---
 
