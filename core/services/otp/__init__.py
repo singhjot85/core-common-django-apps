@@ -1,23 +1,50 @@
 """
-Domain-agnostic unified OTP generation, delivery routing, and verification.
+Domain-agnostic OTP sub-services: send, verify (pending), and lockout.
 """
 
 from typing import Any
 
-from .contracts import OTPSendInput, OTPSendOutput, OTPVerifyInput, OTPVerifyOutput
-from .service import OTPService
+from .contracts import (
+    LockoutAttemptInput,
+    LockoutAttemptOutput,
+    OTPChannelTypes,
+    OTPVerifyInput,
+    OTPVerifyOutput,
+    SendOTPInput,
+    SendOTPOutput,
+    UnlockInput,
+    UnlockOutput,
+)
+from .service import BaseOTPService, LockoutOTPService, SendOTPService
 
 
-def get_otp_service(*args: Any, **kwargs: Any) -> OTPService:
-    """Resolve and return an ``OTPService`` instance."""
-    return OTPService(*args, **kwargs)
+def get_send_otp_service(*args: Any, **kwargs: Any) -> SendOTPService:
+    """
+    Resolve and return a ``SendOTPService`` instance.
+    """
+    return SendOTPService(*args, **kwargs)
+
+
+def get_lockout_otp_service(*args: Any, **kwargs: Any) -> LockoutOTPService:
+    """
+    Resolve and return a ``LockoutOTPService`` instance.
+    """
+    return LockoutOTPService(*args, **kwargs)
 
 
 __all__ = [
-    "OTPSendInput",
-    "OTPSendOutput",
-    "OTPService",
+    "BaseOTPService",
+    "LockoutAttemptInput",
+    "LockoutAttemptOutput",
+    "LockoutOTPService",
+    "OTPChannelTypes",
     "OTPVerifyInput",
     "OTPVerifyOutput",
-    "get_otp_service",
+    "SendOTPInput",
+    "SendOTPOutput",
+    "SendOTPService",
+    "UnlockInput",
+    "UnlockOutput",
+    "get_lockout_otp_service",
+    "get_send_otp_service",
 ]

@@ -21,6 +21,23 @@ LOGGER = logging.getLogger(__name__)
 class BaseServiceContract:
     """Provide JSON friendly serialization for service dataclass contracts."""
 
+    def clean(self) -> None:
+        """Override in subclasses. Default: no-op."""
+
+    def __post_init__(self):
+        """ """
+        self.clean()
+
+    def __setattr__(self, name, value):
+        """
+        Apply a matching ``_clean_<name>`` hook before assigning an attribute.
+        """
+        hook = getattr(self, f"_clean_{name}", None)
+        if callable(hook):
+            value = hook(value)
+
+        super().__setattr__(name, value)
+
     def to_dict(self) -> dict[str, typing.Any]:
         """
         Serialize to a JSON-friendly dict.

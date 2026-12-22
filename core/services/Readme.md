@@ -4,42 +4,41 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 
 ## Purpose & Boundaries
 
-- **What services do:** Encapsulate operational workflows (OCR extraction, Email/SMS/Payment dispatch, OTP generation/verification, OTP/auth attempt lockout) behind typed `@dataclass` Input/Output contracts and optional `<ServiceName>ServiceLogAdapter` persistence hooks.
-- **Zero app coupling:** Modules inside `core/services/` never import from `core.apps.*`. App-specific database models (`OTPLog`, `EmailLog`, `SMSLog`, `PaymentLog`, `CustomerIdentification`, `User`), templates, and concrete log persistence are injected by callers or implemented in app-side adapters.
+- **What services do:** Encapsulate operational workflows (OCR extraction, Email/SMS/Payment dispatch, OTP generation/verification, OTP/auth attempt lockout) behind typed `@dataclass` Input/Output contracts.
+- **Log persistence:** Services pass selected fields and a registry key to `queue_service_log()`. One Celery task writes ordinary logs through `ServiceLogModelMixin`; OTP verification overrides the model hook to update a prior send record. Callers do not construct log adapters.
 - **Central service getters (`core.services`):** Callers obtain services through `get_<service_name>_service()` helpers defined in [`core/services/__init__.py`](./__init__.py) (for example `get_email_service()`, `get_sms_service()`, `get_payment_service()`, `get_ocr_service()`).
-- **Avoid `SINGLETON_IMPORT` for services:** Do **not** declare services inside app `app_settings.py` using `SettingsType.SINGLETON_IMPORT`. Services resolve per-tenant `Integration` records, `mock` routing, and provider credentials dynamically via `BaseService.__new__`; caching a service singleton globally in `app_settings` would bypass per-tenant `Integration` and credential state.
+- **Avoid `SINGLETON_IMPORT` for services:** Do **not** cache service instances in app settings. An explicitly selected provider, its credentials, and mock routing can differ for each call and tenant.
 
 ## Resolution, Mock Routing & Credentials (`BaseService`)
 
-1. **`SERVICE_KEY` & `__new__` routing:** Each service defines a unique `SERVICE_KEY` matching `Integration.integration_key` when backed by an `Integration` record (e.g. `"email"`, `"sms"`, `"payment"`, `"ocr"`). When instantiated directly or via `get_<name>_service()`, `BaseService.__new__` attempts `Integration.objects.get(integration_key=cls.SERVICE_KEY)`.
-   - When found (or explicitly passed via `integration=`), `integration.mock` controls whether the live service or its `Mock<Name>Service` subclass is returned (unless overridden by `mock=` in constructor kwargs), and `self.credentials` is derived automatically from `integration.credentials`.
-   - If the `Integration` record does not exist (or the DB is unavailable), it falls back to `mock=kwargs.get("mock", True)` and returns `Mock<Name>Service` when a mock class is registered.
+1. **Explicit provider selection:** A service has no fixed provider key. `BaseService` saves the supplied `integration` argument on `_integration`. A string key such as `twilio.sms` resolves to an active provider record in the current tenant schema; callers may also pass a model instance. Without an integration argument, no provider record is queried.
+   - The selected record's `mock` flag controls live or mock routing unless `mock=` overrides it. Linked credentials populate `self.credentials`. A missing or inactive explicitly selected provider raises an error.
+   - With no provider selected, email, SMS, and payment services use their configured backend. An explicit `mock=True` selects a mock service when one is available.
 2. **Mock services always use mock backends:** Concrete `Mock*Service` implementations always delegate to local mock/console backends (such as `CoreConsoleEmailBackend`, `ConsoleSMSBackend`, `ConsolePaymentBackend`) and never perform external network I/O or consume live credentials.
-3. **Dataclass schemas (`contracts.py`) & service attributes:** Every service publishes its explicit `@dataclass` Input and Output schemas inside `contracts.py` and binds `INPUT_CONTRACT`, `OUTPUT_CONTRACT`, and `LOG_ADAPTER` on the service class so callers only need to import `get_<service_name>_service()` (and can swap contracts/adapters when overriding a service).
-4. **Log adapter template (`adapters.py`):** Every service declares a `<ServiceName>ServiceLogAdapter` abstract base class (and a default no-op adapter when optional). Domain apps implement concrete subclasses to persist logs (e.g. via `queue_task()`) without coupling service logic to DB log models.
-5. **Provider backends (`backends/`):** When a service delegates transport or provider calls across swappable drivers (Email, SMS, Payments), those backends live alongside the service under `core/services/<service_name>/backends/`.
+3. **Dataclass schemas (`contracts.py`) & service attributes:** Every service publishes explicit input and output contracts. Callers obtain the service through `get_<service_name>_service()`.
+4. **Generic logging (`logging.py`, `tasks.py`):** `queue_service_log()` publishes after commit with schema-aware task routing. Registered models create ordinary rows through `ServiceLogModelMixin`; models can override the hook for updates.
+5. **Provider backends (`backends/`):** Email and SMS services read defaults from `CommunicationsSettings`; payments read `IntegrationsPaymentsSettings`. A call may supply `backend_class` to override the live backend. Mock services always use their mock backend.
 6. **Tests:** Unit and contract tests live inside `core/services/<service_name>/tests/`; end-to-end app workflows live inside `core/tests/<app>/`.
 
 ## How to Add a New Service
 
 1. Create `core/services/<service_name>/` with:
-   - `__init__.py` exporting the public service, mock class (if applicable), contracts, and adapter template.
+   - `__init__.py` exporting the public service, mock class (if applicable), and contracts.
    - `contracts.py` defining `@dataclass` Input and Output schemas.
-   - `adapters.py` defining `<ServiceName>ServiceLogAdapter(BaseServiceLogAdapter)` (and a default no-op adapter if helpful).
-   - `backends/` (optional) housing the abstract backend interface and concrete provider drivers when the service supports multiple transport backends.
-   - `service.py` implementing subclasses of `BaseService` with a unique `SERVICE_KEY` (and `MOCK_SERVICE_CLASS` when external I/O exists) using zero `core.apps.*` imports.
-   - `tests/` (with `__init__.py` and `test_<service_name>.py`) testing happy paths, mock routing, credentials extraction, validation errors, and adapter hooks.
+   - `backends/` (optional) housing backend interfaces and local console or mock implementations. Provider-specific drivers belong in `core.apps.integrations.providers`.
+   - `service.py` implementing subclasses of `BaseService` with `MOCK_SERVICE_CLASS` when external I/O exists.
+   - `tests/` (with `__init__.py` and `test_<service_name>.py`) testing happy paths, mock routing, credentials extraction, validation errors, and queued logs.
 2. Export `get_<service_name>_service()` in [`core/services/__init__.py`](./__init__.py) and add a row to **Available Services** below.
-3. Call `get_<service_name>_service()` from consuming apps (instead of `app_settings` `SINGLETON_IMPORT`) and implement concrete `<ServiceName>ServiceLogAdapter` subclasses inside the consuming app.
+3. Call `get_<service_name>_service()` from consuming apps. For persistent logs, register a domain log model with the service log registry and pass only its selected fields to the generic task.
 
 ## Available Services
 
-| Service | Getter | Service Key | Contracts | Log Adapter Template |
-| :--- | :--- | :--- | :--- | :--- |
-| **Base** | — | — | Shared `BaseService` (`__new__` routing & creds) | `BaseServiceLogAdapter` |
-| **OCR** | `get_ocr_service()` | `ocr` | `OCRInput`, `OCRResult`, `DocumentData` | `OCRServiceLogAdapter` |
-| **Email** | `get_email_service()` | `email` | `EmailInput`, `EmailOutput` | `EmailServiceLogAdapter` |
-| **SMS** | `get_sms_service()` | `sms` | `SMSInput`, `SMSOutput` | `SMSServiceLogAdapter` |
-| **Payments** | `get_payment_service()` | `payment` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | `PaymentServiceLogAdapter` |
-| **OTP** | `get_otp_service()` | `otp` | `OTPSendInput`, `OTPSendOutput`, `OTPVerifyInput`, `OTPVerifyOutput` | `OTPServiceLogAdapter` |
-| **OTP Lockout** | `get_otp_lockout_service()` | `otp_lockout` | `LockoutTargetSpec`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | `OTPLockoutServiceLogAdapter` |
+| Service | Getter | Contracts | Default log key |
+| :--- | :--- | :--- | :--- |
+| **Base** | — | Shared `BaseService` (`__new__` routing & credentials) | — |
+| **OCR** | `get_ocr_service()` | `OCRInput`, `OCRResult`, `DocumentData` | None |
+| **Email** | `get_email_service()` | `EmailInput`, `EmailOutput` | `communications.emaillog` |
+| **SMS** | `get_sms_service()` | `SMSInput`, `SMSOutput` | `communications.smslog` |
+| **Payments** | `get_payment_service()` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | None; can opt into `payments.paymentlog` when installed |
+| **OTP** | `core.services.otp`: `get_send_otp_service()`, `get_lockout_otp_service()` (`verify_otp` pending) | `SendOTPInput`, `SendOTPOutput`, `OTPVerifyInput`, `OTPVerifyOutput`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None; users task supplies `users.otplog` (append-only via `reference_id`) |
+| **OTP Lockout (legacy)** | `get_otp_lockout_service()` | `LockoutTargetSpec`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None (kept until callers migrate to `core.services.otp`) |
