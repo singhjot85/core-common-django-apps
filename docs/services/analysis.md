@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout` (with session/JWT revocation), communications template fixtures/seeders, and `users` call-site migration complete; legacy cleanup and tests remain.
+**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout`, OCR, communications template fixtures/seeders, CRM OCR config fixture, `users` call-site migration, and legacy cleanup complete; tests remain.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -89,10 +89,10 @@ Services strip sensitive fields before calling `queue_service_log()`:
 5. **Phase E — Cleanup & exports** *(done)*:
    - Retired `core/services/otp_lockout/`, `core/services/otp/old-service.py`, and `core/services/tests/`.
    - Removed `get_otp_lockout_service` export from `core/services/__init__.py` and updated `core/services/Readme.md` and `core/apps/users/Readme.md`.
-6. **Phase F — Refactor OCR service:**
-   - Replace broken `validate_log_key` / raw-dict `queue_service_log()` usage in `core/services/ocr/service.py` with `BaseServiceContract` + `service=self.service_label`.
-   - Move hardcoded OCR parameters (`dpi`, `lang`, `min_chars`, etc.) into a database-backed `Configuration` fixture under `core/apps/crm/fixtures/configuration/`.
-   - Pass that configuration from CRM callers when calling `OCRService.process()`.
+6. **Phase F — Refactor OCR service** *(done)*:
+   - Replaced broken `validate_log_key` / raw-dict `queue_service_log()` usage in `core/services/ocr/service.py` with `BaseServiceContract` + `service=self.service_label` + redacted output (`pdf_bytes` omitted via `_normalize_pdf_bytes`, `data` stripped before queuing).
+   - Added `OCR_CONFIGURATION` (`ocr_configuration`) in `core/apps/crm/interface_types.py`, production fixture `core/apps/crm/fixtures/configuration/ocr_configuration.json`, and `OCR_*` `Configuration` descriptors in `core/apps/crm/app_settings.py`.
+   - Updated `core/apps/crm/tasks.py` to pass all DB-backed OCR parameters (`dpi`, `lang`, `min_chars`, `mask_pii`, `max_size`, `max_pages`) into `OCRInput`, and forwarded `max_size`/`max_pages` to `validate_pdf()`.
 7. **Phase G — Tests:**
    - Intentionally deferred until Phase F completes. Update unit and workflow tests for split services, `auth_lockout`, session revocation, and refactored OCR.
 

@@ -52,8 +52,14 @@ def process_identification_record(identification) -> bool:
             ocr_service.INPUT_CONTRACT(
                 pdf_bytes=pdf_bytes,
                 doc_type=identification.type,
-                min_chars=int(app_settings.OCR_NATIVE_TEXT_MIN_CHARS),
+                dpi=int(app_settings.OCR_DPI),
+                lang=str(app_settings.OCR_LANG),
+                min_chars=int(app_settings.OCR_MIN_CHARS),
+                mask_pii=bool(app_settings.OCR_MASK_PII),
+                max_size=int(app_settings.OCR_MAX_DOCUMENT_SIZE),
+                max_pages=int(app_settings.OCR_MAX_PAGE_COUNT),
             ),
+            identification_id=str(identification.pk),
         )
 
         if result.error_code or not result.data:

@@ -12,3 +12,4 @@ class CRMInterfaceTypeChoices(TextChoices):
     """
 
     CRM_CONFIGURATION = "crm_configuration", _("CRM Configuration")
+    OCR_CONFIGURATION = "ocr_configuration", _("OCR Configuration")
