@@ -47,6 +47,10 @@ core/
 │   ├── Readme.md                  # This specification and developer guide
 │   └── core/
 │       ├── components/
+│       │   ├── auth/
+│       │   │   ├── footer.jinja
+│       │   │   ├── form.jinja
+│       │   │   └── navbar.jinja
 │       │   ├── micros/
 │       │   │   ├── button.jinja
 │       │   │   ├── checkbox.jinja
@@ -68,6 +72,12 @@ core/
         ├── template.py            # CoreTemplateContextMixin, CoreTemplateView, SetLanguageView
         └── labels.py              # Centralized i18n translations & language-aware LabelDict proxy
 ```
+
+### Label Resolution & Context (`labels.py` & `template.py`)
+- **Resolution priority:** (1) explicit `labels={...}` context override, (2) DB `Configuration` (`<module>_template_label`) when `settings.USE_DB_TEMPLATE_LABELS` is enabled, (3) required JSON file from `settings.TEMPLATE_LABELS_FILES[interface_type]` (e.g. `core/apps/users/fixtures/configuration/users_template_label.json` using the `"details"` key), (4) humanized title-case fallback.
+- **View wiring:** Views inheriting `CoreTemplateContextMixin` set `template_label_interface_type` and `include_labels = True` to inject `labels` (`LabelDict`) and `current_lang` / `supported_languages`. Templates can also call `resolve_labels(interface_type, labels)`.
+- **Passing labels/URLs to JS:** Never embed inline JS or `<script>` data islands. Pass resolved labels and `url()` strings to page controllers via `data-*` attributes on DOM elements.
+- **Base extension blocks (`auth_view.jinja`):** `meta`, `title`, `favicon`, `fonts`, `styles`, `extra_head`, `auth_desktop`, `auth_mobile`, `authentication_card` (`authentication_navbar`, `authentication_form`, `authentication_footer`), `scripts`, `extra_scripts`.
 
 ---
 
@@ -184,27 +194,9 @@ Consuming projects (such as `sample_project` or customer microservices) can cons
    {% endblock %}
    ```
 
-### Rule 6: Client-Side Interactivity Standard (`core.js` API)
-- JavaScript in `core/static/core/js/core.js` provides centralized, lightweight vanilla JS primitives:
-  - **Sidebar Management**:
-    - `Core.sidebar.toggle()`: Toggles desktop sidebar collapse (persisting preference to `localStorage`).
-    - `Core.sidebar.collapse()` / `Core.sidebar.expand()`: Explicit desktop sidebar state setters.
-    - `Core.sidebar.toggleMobile()` / `Core.sidebar.openMobile()` / `Core.sidebar.closeMobile()`: Controls mobile drawer visibility (`.open` class).
-  - **Theme Management**:
-    - `Core.theme.get()`: Returns active theme (`'dark'` or `'light'`).
-    - `Core.theme.set('dark' | 'light' | 'auto')`: Sets active theme and persists to `localStorage`.
-    - `Core.theme.toggle()`: Toggles between light and dark themes.
-  - **Modal Management**:
-    - `Core.modal.open(modalId)`: Opens modal and disables background body scrolling.
-    - `Core.modal.close(modalId)`: Closes modal and restores scrolling.
-  - **Alert Management**:
-    - `Core.alert.dismiss(element)`: Removes parent alert banner.
-  - **Auth & Forms Management**:
-    - `Core.auth.switchTab(tabKey)`: Switches between Sign In and Create Account views.
-    - `Core.auth.switchMethod(methodKey)`: Switches between Password and OTP authentication sub-methods.
-    - `Core.auth.togglePassword(btn)`: Toggles password field masking between `password` and `text`.
-  - **REST API Client**:
-    - `Core.api.get(url)`, `Core.api.post(url, data)`, `Core.api.patch(url, data)`, `Core.api.delete(url)`: Standard fetch wrapper auto-injecting CSRF token headers and parsing JSON payloads.
+### Rule 6: Client-Side Interactivity Standard
+- Page controllers (e.g. `core/static/core/js/views/auth_view.js`) use declarative `data-*` attributes and `DOMContentLoaded` listeners rather than inline JS.
+- When `core/static/core/js/core.js` or shared `services/` helpers are present, reuse them for fetch/CSRF/error handling instead of duplicating `fetch()` wrappers.
 
 ### Rule 7: Zero Inline JavaScript Anti-Pattern
 - **CRITICAL ANTI-PATTERN — Inline JavaScript & Ad-Hoc DOM Queries**:
