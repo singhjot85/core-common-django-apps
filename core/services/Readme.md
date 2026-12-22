@@ -14,10 +14,10 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 1. **Explicit provider selection:** A service has no fixed provider key. `BaseService` saves the supplied `integration` argument on `_integration`. A string key such as `twilio.sms` resolves to an active provider record in the current tenant schema; callers may also pass a model instance. Without an integration argument, no provider record is queried.
    - The selected record's `mock` flag controls live or mock routing unless `mock=` overrides it. Linked credentials populate `self.credentials`. A missing or inactive explicitly selected provider raises an error.
    - With no provider selected, email, SMS, and payment services use their configured backend. An explicit `mock=True` selects a mock service when one is available.
-2. **Mock services always use mock backends:** Concrete `Mock*Service` implementations always delegate to local mock/console backends (such as `CoreConsoleEmailBackend`, `ConsoleSMSBackend`, `ConsolePaymentBackend`) and never perform external network I/O or consume live credentials.
+2. **Backend selection:** Services always use the backend passed by the caller or configured in app settings. Mock services do not override the selected backend with a hardcoded class.
 3. **Dataclass schemas (`contracts.py`) & service attributes:** Every service publishes explicit input and output contracts. Callers obtain the service through `get_<service_name>_service()`.
 4. **Generic logging (`logging.py`, `tasks.py`):** `queue_service_log()` publishes after commit with schema-aware task routing. Registered models create ordinary rows through `ServiceLogModelMixin`; models can override the hook for updates.
-5. **Provider backends (`backends/`):** Email and SMS services read defaults from `CommunicationsSettings`; payments read `IntegrationsPaymentsSettings`. A call may supply `backend_class` to override the live backend. Mock services always use their mock backend.
+5. **Provider backends (`backends/`):** Email and SMS services read defaults from `CommunicationsSettings`; payments read `IntegrationsPaymentsSettings`. A call may supply `backend_class` to override the configured backend.
 6. **Tests:** Unit and contract tests live inside `core/services/<service_name>/tests/`; end-to-end app workflows live inside `core/tests/<app>/`.
 
 ## How to Add a New Service
@@ -39,6 +39,6 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 | **OCR** | `get_ocr_service()` | `OCRInput`, `OCRResult`, `DocumentData` | None |
 | **Email** | `get_email_service()` | `EmailInput`, `EmailOutput` | `communications.emaillog` |
 | **SMS** | `get_sms_service()` | `SMSInput`, `SMSOutput` | `communications.smslog` |
-| **Payments** | `get_payment_service()` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | None; can opt into `payments.paymentlog` when installed |
+| **Payments** | `core.services.payments`: `get_payment_charge_service()`, `get_payment_refund_service()` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | None; can opt into `payments.paymentlog` when installed |
 | **Auth Lockout** | `get_auth_lockout_service()` | `AuthLockoutAttemptInput`, `AuthLockoutAttemptOutput`, `AuthUnlockInput`, `AuthUnlockOutput` | None (used by password/non-OTP auth flows) |
 | **OTP** | `core.services.otp`: `get_send_otp_service()`, `get_verify_otp_service()`, `get_lockout_otp_service()` | `SendOTPInput`, `SendOTPOutput`, `OTPVerifyInput`, `OTPVerifyOutput`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None; users task supplies `users.otplog` (append-only via `reference_id`) |

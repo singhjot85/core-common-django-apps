@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout`, OCR, communications template fixtures/seeders, CRM OCR config fixture, `users` call-site migration, and legacy cleanup complete; tests remain.
+**Status:** In progress — all core services (email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout`, OCR, payments), fixtures/seeders, `users` call-site migration, and legacy cleanup are complete; only tests remain.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -63,8 +63,8 @@ Services strip sensitive fields before calling `queue_service_log()`:
 | **OTP Send** | `core/services/otp/service/send_otp.py` | Refactored | Generates/caches code + `reference_id`, emits `pre_otp_send`/`post_otp_send`, optionally calls injected `delivery_callable` via `deliver()`, queues redacted append-only log |
 | **OTP Lockout** | `core/services/otp/service/lockout_otp.py` | Refactored | Zero model mutations; uses `on_lock`/`on_unlock` callbacks + signals, links `reference_id` from cache, delegates unlock notification to `BaseOTPService.deliver()`, queues redacted append-only log. Legacy `core/services/otp_lockout/` kept until callers migrate |
 | **OTP Verify** | `core/services/otp/service/verify_otp.py` | Refactored | Verifies HMAC digest, clears OTP + `ref` on match, auto-delegates failures to `LockoutOTPService.record_failed_attempt()` (including `on_lock` and `deliver`), emits `pre_otp_verify`/`post_otp_verify`, queues redacted append-only log |
-| **OCR** | `core/services/ocr/` | Modified in branch | Uses `BaseService` |
-| **Payments** | `core/services/payments/` | Modified in branch | Uses `BaseService` |
+| **OCR** | `core/services/ocr/` | Refactored | `BaseServiceContract` inputs/outputs, redacted logs, DB-backed `ocr_configuration` from CRM |
+| **Payments** | `core/services/payments/service/` | Refactored | Split into `BasePaymentService`, `PaymentChargeService`, and `PaymentRefundService` (with mock subclasses); zero `core.apps.*` imports, `BaseServiceContract` with JSON-safe `Decimal` serialization, caller-supplied `backend_class`, redacted `source` in logs |
 
 ---
 
