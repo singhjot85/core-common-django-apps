@@ -9,16 +9,22 @@ import typing
 from hashlib import sha256
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
+from django.utils import timezone
 from phonenumber_field.phonenumber import to_python
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 
 from core.apps.communications.utils import send_email, send_sms
 from core.apps.scheduling.utils import queue_task
 from core.apps.users import app_settings, get_user_model
 from core.apps.users.constants import OTPChannelChoices
-from core.services.otp import (
-    LockoutAttemptInput,
-    UnlockInput,
-    get_lockout_otp_service,
+from core.services.auth_lockout import (
+    AuthLockoutAttemptInput,
+    AuthUnlockInput,
+    get_auth_lockout_service,
 )
 
 OTP_NAMESPACE = "users_otp"
@@ -38,6 +44,28 @@ def _find_user_by_identifier(identifier: str):
     return None
 
 
+def revoke_user_sessions(user) -> None:
+    """
+    Revoke all active Django sessions and SimpleJWT refresh tokens for ``user``.
+
+    Side effects:
+    - Deletes non-expired ``Session`` records whose ``_auth_user_id`` matches ``user.pk``.
+    - Blacklists all ``OutstandingToken`` rows belonging to ``user``.
+    """
+    target_uid = str(user.pk)
+    active_sessions = Session.objects.filter(expire_date__gte=timezone.now())
+    session_keys_to_delete = [
+        session.session_key
+        for session in active_sessions.iterator()
+        if session.get_decoded().get("_auth_user_id") == target_uid
+    ]
+    if session_keys_to_delete:
+        Session.objects.filter(session_key__in=session_keys_to_delete).delete()
+
+    for token in OutstandingToken.objects.filter(user=user).iterator():
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
 def lock_user_account(
     identifier: str,
     unlock_token: str,
@@ -45,18 +73,20 @@ def lock_user_account(
     **kwargs: typing.Any,
 ) -> dict[str, typing.Any]:
     """
-    Deactivate the matching user account when ``LockoutOTPService`` triggers.
+    Deactivate the matching user account and revoke all active sessions/tokens.
 
     Returns user metadata merged into ``delivery_data`` for the unlock email.
 
     Side effects:
     - Sets ``user.is_active = False`` in the database when a matching user exists.
+    - Deletes active Django sessions and blacklists outstanding JWT refresh tokens.
     """
     user = _find_user_by_identifier(identifier)
     if user is None:
         return {}
     user.is_active = False
     user.save(update_fields=["is_active"])
+    revoke_user_sessions(user)
     return {
         "user_id": str(user.pk),
         "recipient_email": user.email,
@@ -82,7 +112,7 @@ def unlock_user_account_record(
     user.is_active = True
     user.save(update_fields=["is_active"])
 
-    lockout_service = get_lockout_otp_service()
+    lockout_service = get_auth_lockout_service()
     for field_name in ("username", "email", "phone_number"):
         raw_val = getattr(user, field_name, None)
         if raw_val:
@@ -182,25 +212,25 @@ def is_user_locked(identifier: typing.Any) -> bool:
     """
     Check whether an authentication identifier is currently locked out.
     """
-    return get_lockout_otp_service().is_locked(identifier, namespace=LOCKOUT_NAMESPACE)
+    return get_auth_lockout_service().is_locked(identifier, namespace=LOCKOUT_NAMESPACE)
 
 
 def record_user_failed_attempt(identifier: typing.Any) -> tuple[int, bool]:
     """
     Record a failed password-login attempt and trigger user lockout if exhausted.
+
+    Uses ``AuthLockoutService`` rather than ``LockoutOTPService`` so password
+    failures stay isolated from ``users.otplog``.
     """
-    # TODO: Move password-login lockout to a dedicated auth_lockout service
-    # that also revokes any active user sessions on lockout (see docs/services/analysis.md).
-    output = get_lockout_otp_service().record_failed_attempt(
-        LockoutAttemptInput(
+    output = get_auth_lockout_service().record_failed_attempt(
+        AuthLockoutAttemptInput(
             identifier=str(identifier or ""),
             namespace=LOCKOUT_NAMESPACE,
             max_attempts=app_settings.OTP_MAX_ATTEMPTS,
             attempt_timeout=app_settings.OTP_EXPIRY_SECONDS,
             lockout_timeout=app_settings.LOCKOUT_TOKEN_TIMEOUT,
-            otp_namespace=OTP_NAMESPACE,
         ),
-        log_key="users.otplog",
+        log_key=None,
         on_lock=lock_user_account,
         deliver=True,
         delivery_callable=deliver_account_unlock_email,
@@ -215,19 +245,19 @@ def clear_user_attempts(identifier: typing.Any) -> None:
     """
     Clear failed attempt counters and lockout cache state for an identifier.
     """
-    get_lockout_otp_service().clear_attempts(identifier, namespace=LOCKOUT_NAMESPACE)
+    get_auth_lockout_service().clear_attempts(identifier, namespace=LOCKOUT_NAMESPACE)
 
 
 def unlock_user_account(token: str) -> tuple[bool, str]:
     """
     Verify a one-time unlock token and reactivate the locked user account.
     """
-    output = get_lockout_otp_service().verify_and_unlock(
-        UnlockInput(
+    output = get_auth_lockout_service().verify_and_unlock(
+        AuthUnlockInput(
             token=token,
             namespace=LOCKOUT_NAMESPACE,
         ),
-        log_key="users.otplog",
+        log_key=None,
         on_unlock=unlock_user_account_record,
     )
     return output.success, output.message

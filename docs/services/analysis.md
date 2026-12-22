@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, communications template fixtures/seeders, and `users` call-site migration complete; cleanup and tests remain.
+**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout` (with session/JWT revocation), communications template fixtures/seeders, and `users` call-site migration complete; legacy cleanup and tests remain.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -82,10 +82,10 @@ Services strip sensitive fields before calling `queue_service_log()`:
    - `core/apps/users/utils.py` owns `lock_user_account()` / `unlock_user_account_record()` DB callbacks, `deliver_otp()` / `deliver_account_unlock_email()` delivery hooks, and `get_lockout_otp_service()` helpers (replacing `core.services.otp_lockout` and `LockoutTargetSpec`).
    - `core/apps/users/tasks.py` calls `get_send_otp_service().send(...)` with `deliver_otp` + `otp_send` template keys, and `send_account_unlock_email_task` renders via `communications.utils.send_email(..., template_key, {"unlock_url": ...})`.
    - `core/services/__init__.py` exports `get_send_otp_service`, `get_verify_otp_service`, and `get_lockout_otp_service` (replacing the removed `get_otp_service`).
-4. **Phase D — Dedicated `auth_lockout` service & session revocation:**
-   - Split password-login lockout out of `LockoutOTPService` into a dedicated `auth_lockout` service so password failures no longer write to `users.otplog`.
-   - Ensure lockout services (both OTP and auth lockout) revoke any active ongoing session / JWT tokens for the locked user via caller hook or signal.
-   - Replace the `# TODO:` in `core/apps/users/utils.py::record_user_failed_attempt()`.
+4. **Phase D — Dedicated `auth_lockout` service & session revocation** *(done)*:
+   - Added `core/services/auth_lockout/` (`AuthLockoutService`, `BaseServiceContract` inputs/outputs, `pre_auth_*`/`post_auth_*` signals, `get_auth_lockout_service()`).
+   - Added `revoke_user_sessions(user)` in `core/apps/users/utils.py` (deletes active Django `Session` rows and blacklists `OutstandingToken` JWT refresh tokens) and invoked it inside `lock_user_account()`, so both OTP and password lockouts revoke active sessions.
+   - Switched `record_user_failed_attempt()`, `is_user_locked()`, `clear_user_attempts()`, and `unlock_user_account()` to `get_auth_lockout_service()` with `log_key=None` (removes `# TODO:` and keeps password failures out of `users.otplog`).
 5. **Phase E — Cleanup & exports:**
    - Retire `core/services/otp_lockout/` and `core/services/otp/old-service.py` after callers move.
 6. **Phase F — Tests:**
