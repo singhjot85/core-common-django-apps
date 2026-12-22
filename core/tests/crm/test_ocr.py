@@ -13,7 +13,6 @@ from core.apps.crm import (
     get_customer_identification_model,
     get_customer_model,
 )
-from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices, IdentityTypeChoices
 from core.apps.crm.factories import CustomerFactory, CustomerIdentificationFactory
 from core.apps.crm.interface_types import CRMInterfaceTypeChoices
@@ -23,19 +22,17 @@ from core.apps.crm.tasks import (
 )
 from core.libraries.swappable_settings.factories import ConfigurationFactory
 from core.services import get_ocr_service
-from core.services.ocr import OCRInput, OCRResult, OCRService
+from core.services.ocr import OCRResult, OCRService
 
 Customer = get_customer_model()
 CustomerIdentification = get_customer_identification_model()
 
 
-class TestCRMOCRSettingsAndAdapters:
-    """Verify CRM app_settings OCR configuration and concrete log adapter."""
+class TestCRMOCRSettings:
+    """Verify CRM app_settings DB-backed OCR configuration."""
 
     def test_crm_app_settings_and_db_config(self):
         """CRM settings expose configurable thresholds and get_ocr_service() returns OCRService."""
-        from unittest.mock import patch  # noqa: PLC0415
-
         from core.libraries.swappable_settings import (  # noqa: PLC0415
             get_configuration_model,
         )
@@ -47,27 +44,32 @@ class TestCRMOCRSettingsAndAdapters:
             patch.object(
                 ConfigurationModel,
                 "get_configuration",
-                return_value={
-                    "max_document_upload_size": 10 * 1024 * 1024,
-                    "ocr_native_text_min_chars": 50,
-                },
+                side_effect=lambda interface_type: (
+                    {
+                        "max_document_upload_size": 10 * 1024 * 1024,
+                        "ocr_native_text_min_chars": 50,
+                    }
+                    if interface_type == CRMInterfaceTypeChoices.CRM_CONFIGURATION.value
+                    else {
+                        "ocr_dpi": 250,
+                        "ocr_lang": "eng",
+                        "ocr_min_chars": 40,
+                        "ocr_mask_pii": True,
+                        "ocr_max_document_size": 5 * 1024 * 1024,
+                        "ocr_max_page_count": 4,
+                    }
+                ),
             ),
             patch.object(ConfigurationModel, "validate_configuration"),
         ):
             assert app_settings.MAX_DOCUMENT_UPLOAD_SIZE == 10 * 1024 * 1024
             assert app_settings.OCR_NATIVE_TEXT_MIN_CHARS == 50
-
-    def test_crm_ocr_log_adapter_records_without_error(self, caplog):
-        """CRMOCRServiceLogAdapter emits operational info/warning logs cleanly."""
-        adapter = CRMOCRServiceLogAdapter()
-        req = OCRInput(pdf_bytes=b"%PDF-1.4", doc_type="aadhaar")
-        ok_res = OCRResult(status="ok", document_type="aadhaar", confidence=0.8)
-        err_res = OCRResult(
-            status="error", document_type="aadhaar", error_code="no_text"
-        )
-
-        adapter.record(req, ok_res, identification_id="id-1")
-        adapter.record(req, err_res, identification_id="id-2")
+            assert app_settings.OCR_DPI == 250
+            assert app_settings.OCR_LANG == "eng"
+            assert app_settings.OCR_MIN_CHARS == 40
+            assert app_settings.OCR_MASK_PII is True
+            assert app_settings.OCR_MAX_DOCUMENT_SIZE == 5 * 1024 * 1024
+            assert app_settings.OCR_MAX_PAGE_COUNT == 4
 
 
 @pytest.mark.django_db
@@ -76,7 +78,7 @@ class TestOCRTasksAndBeatCron:
 
     @pytest.fixture(autouse=True)
     def setup_crm_configuration(self):
-        """Ensure crm_configuration exists in the test DB for OCR settings lookup."""
+        """Ensure crm_configuration and ocr_configuration exist in the test DB."""
         ConfigurationFactory(
             interface_type=CRMInterfaceTypeChoices.CRM_CONFIGURATION.value,
             details={
@@ -84,9 +86,20 @@ class TestOCRTasksAndBeatCron:
                 "ocr_native_text_min_chars": 50,
             },
         )
+        ConfigurationFactory(
+            interface_type=CRMInterfaceTypeChoices.OCR_CONFIGURATION.value,
+            details={
+                "ocr_dpi": 200,
+                "ocr_lang": "eng+hin",
+                "ocr_min_chars": 30,
+                "ocr_mask_pii": True,
+                "ocr_max_document_size": 8 * 1024 * 1024,
+                "ocr_max_page_count": 5,
+            },
+        )
 
-    def test_process_identification_record_success(self):
-        """Verified OCR extraction updates identification status, date, and extracted details."""
+    def test_process_identification_record_success_forwards_db_ocr_config(self):
+        """Verified OCR extraction updates identification status and passes DB OCR settings."""
         customer = CustomerFactory(first_name="Jane", last_name="Doe")
         dummy_pdf = SimpleUploadedFile(
             "aadhaar.pdf", b"%PDF-1.4 mock content", content_type="application/pdf"
@@ -103,24 +116,37 @@ class TestOCRTasksAndBeatCron:
                 document_type="aadhaar",
                 confidence=0.9,
                 data={
-                    "aadhaar_number": "999912345678",
+                    "aadhaar_number": "XXXXXXXX5678",
                     "name": "Jane Doe",
                     "dob": "1990-08-15",
                 },
             )
+            fake_process = MagicMock(return_value=mock_result)
+            fake_service = MagicMock(
+                INPUT_CONTRACT=OCRService.INPUT_CONTRACT,
+                process=fake_process,
+            )
 
             with patch(
                 "core.apps.crm.tasks.get_ocr_service",
-                return_value=MagicMock(process=MagicMock(return_value=mock_result)),
+                return_value=fake_service,
             ):
                 success = process_identification_record(identification)
 
             assert success is True
+            ocr_input = fake_process.call_args.args[0]
+            assert ocr_input.dpi == 200
+            assert ocr_input.lang == "eng+hin"
+            assert ocr_input.min_chars == 30
+            assert ocr_input.mask_pii is True
+            assert ocr_input.max_size == 8 * 1024 * 1024
+            assert ocr_input.max_pages == 5
+
             identification.refresh_from_db()
             assert identification.status == IdentityStatusChoices.VERIFIED.value
             assert identification.is_verified is True
             assert identification.verified_on == timezone.now().date()
-            assert identification.details["aadhaar_number"] == "999912345678"
+            assert identification.details["aadhaar_number"] == "XXXXXXXX5678"
             assert identification.details["name"] == "Jane Doe"
         finally:
             if identification.document:
@@ -145,9 +171,13 @@ class TestOCRTasksAndBeatCron:
                 error_code="no_text",
                 data={},
             )
+            fake_service = MagicMock(
+                INPUT_CONTRACT=OCRService.INPUT_CONTRACT,
+                process=MagicMock(return_value=mock_error),
+            )
             with patch(
                 "core.apps.crm.tasks.get_ocr_service",
-                return_value=MagicMock(process=MagicMock(return_value=mock_error)),
+                return_value=fake_service,
             ):
                 success = process_identification_record(identification)
 
@@ -163,7 +193,7 @@ class TestOCRTasksAndBeatCron:
                 identification.document.delete(save=False)
 
     def test_process_unverified_identifications_batch(self):
-        """Periodic batch task verifies pending CustomerIdentification records via OCR_SERVICE."""
+        """Periodic batch task verifies pending CustomerIdentification records via OCRService."""
         customer = CustomerFactory(first_name="Batch", last_name="User")
         dummy_pdf1 = SimpleUploadedFile(
             "doc1.pdf", b"%PDF-1.4 doc1", content_type="application/pdf"
@@ -191,10 +221,14 @@ class TestOCRTasksAndBeatCron:
                 confidence=0.85,
                 data={"license_number": "DL-1234"},
             )
+            fake_service = MagicMock(
+                INPUT_CONTRACT=OCRService.INPUT_CONTRACT,
+                process=MagicMock(return_value=mock_ok),
+            )
 
             with patch(
                 "core.apps.crm.tasks.get_ocr_service",
-                return_value=MagicMock(process=MagicMock(return_value=mock_ok)),
+                return_value=fake_service,
             ):
                 stats = process_unverified_identifications(batch_size=10)
 

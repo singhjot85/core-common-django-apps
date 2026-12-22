@@ -19,7 +19,7 @@ from core.apps.users.api.serializers import (
 )
 from core.apps.users.constants import OTPChannelChoices, OTPPurposeChoices
 from core.apps.users.factories import UserFactory
-from core.services.otp import OTPService, OTPVerifyOutput
+from core.services.otp import OTPVerifyOutput, VerifyOTPService
 
 User = get_user_model()
 Customer = get_customer_model()
@@ -151,7 +151,7 @@ class TestPhoneOTPSerializers:
         _, kwargs = mock_queue_task.call_args
         assert kwargs["identifier"] == "+12025550123"
 
-    @patch.object(OTPService, "verify_otp")
+    @patch.object(VerifyOTPService, "verify")
     def test_phone_otp_signup_serializer_verifies_e164(self, mock_verify_otp):
         mock_verify_otp.return_value = OTPVerifyOutput(
             valid=True,
@@ -172,7 +172,7 @@ class TestPhoneOTPSerializers:
             assert verify_input.code == "123456"
             assert serializer.validated_data["is_phone_verified"] is True
 
-    @patch.object(OTPService, "verify_otp")
+    @patch.object(VerifyOTPService, "verify")
     def test_phone_otp_login_serializer_verifies_e164(self, mock_verify_otp):
         mock_verify_otp.return_value = OTPVerifyOutput(
             valid=True,
@@ -371,12 +371,12 @@ class TestSignupCustomerAutoCreation:
 
         assert not Customer.objects.filter(user=user).exists()
 
-    @patch("core.apps.users.api.serializers.base.get_otp_service")
+    @patch("core.apps.users.api.serializers.base.get_verify_otp_service")
     def test_email_otp_signup_auto_creates_customer_with_verified_email(
-        self, mock_get_otp_service
+        self, mock_get_verify_service
     ):
         """EmailOTPSignupSerializer marks customer primary email as verified."""
-        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+        mock_get_verify_service.return_value.verify.return_value = OTPVerifyOutput(
             valid=True,
             identifier="wu@example.com",
             message="OTP verified successfully",
@@ -399,12 +399,12 @@ class TestSignupCustomerAutoCreation:
         assert primary_email is not None
         assert primary_email.is_verified is True
 
-    @patch("core.apps.users.api.serializers.base.get_otp_service")
+    @patch("core.apps.users.api.serializers.base.get_verify_otp_service")
     def test_phone_otp_signup_auto_creates_customer_with_verified_phone(
-        self, mock_get_otp_service
+        self, mock_get_verify_service
     ):
         """PhoneOTPSignupSerializer marks customer primary phone as verified."""
-        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+        mock_get_verify_service.return_value.verify.return_value = OTPVerifyOutput(
             valid=True,
             identifier="+12025550177",
             message="OTP verified successfully",

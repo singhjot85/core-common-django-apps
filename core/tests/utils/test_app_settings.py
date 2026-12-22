@@ -12,7 +12,7 @@ from core.libraries.swappable_settings import (
     Settings,
     SettingsType,
 )
-from core.services.base import BaseService, BaseServiceLogAdapter
+from core.services.base import BaseService, BaseServiceContract
 
 
 class _DummyService:
@@ -129,27 +129,33 @@ class TestAppSettingsTypes:
 
 
 class TestCoreServicesBaseExports:
-    """Sanity checks for BaseService and BaseServiceLogAdapter."""
+    """Sanity checks for BaseService and BaseServiceContract."""
 
-    def test_base_log_adapter_cannot_be_instantiated_directly(self):
-        """
-        BaseServiceLogAdapter requires concrete ``record`` implementation.
-        """
-        with pytest.raises(TypeError):
-            BaseServiceLogAdapter()
+    def test_base_service_contract_runs_clean_and_normalizes(self):
+        """BaseServiceContract invokes field _clean_ hooks and normalizes to JSON-safe dict."""
+        import dataclasses  # noqa: PLC0415
+        from enum import Enum  # noqa: PLC0415
 
-    def test_base_service_cannot_be_instantiated_directly_or_accepts_adapter(self):
-        """
-        Concrete BaseService subclass stores injected log_adapter.
-        """
+        class _Color(Enum):
+            RED = "red"
 
-        class _ConcreteAdapter(BaseServiceLogAdapter):
-            def record(self, *args, **kwargs):
-                return "recorded"
+        @dataclasses.dataclass
+        class _Contract(BaseServiceContract):
+            name: str
+            color: _Color = _Color.RED
+
+            def _clean_name(self, value: str) -> str:
+                return value.strip()
+
+        contract = _Contract(name="  alice  ")
+        assert contract.name == "alice"
+        assert contract.to_dict() == {"name": "alice", "color": "red"}
+
+    def test_base_service_accepts_no_integration(self):
+        """Concrete BaseService subclass sets _integration to None when omitted."""
 
         class _ConcreteService(BaseService):
             pass
 
-        adapter = _ConcreteAdapter()
-        service = _ConcreteService(log_adapter=adapter)
-        assert service.log_adapter is adapter
+        service = _ConcreteService()
+        assert service._integration is None

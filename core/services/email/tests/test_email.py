@@ -1,6 +1,4 @@
-"""
-Unit tests for domain-agnostic core.services.email service, contracts, adapters, and backends.
-"""
+"""Unit tests for core.services.email service, contracts, and backends."""
 
 import sys
 from types import SimpleNamespace
@@ -9,225 +7,102 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
-from django.core.mail.backends.locmem import EmailBackend as LocMemEmailBackend
 
+from core.apps.communications import get_email_log_model
+from core.apps.communications.constants import EMAIL_LOG_REGISTRY_KEY
+from core.apps.integrations.constants import IntegrationKeyChoices
+from core.apps.integrations.factories import IntegrationFactory
+from core.apps.integrations.providers.email.sendgrid import SendGridEmailBackend
 from core.services import get_email_service
-from core.services.email import (
-    EmailInput,
-    EmailOutput,
-    EmailService,
-    EmailServiceLogAdapter,
-    LoggingEmailServiceLogAdapter,
-    MockEmailService,
-)
-from core.services.email.backends import CoreConsoleEmailBackend, SendGridEmailBackend
+from core.services.email import EmailInput, EmailOutput, EmailService, MockEmailService
+from core.services.email.backends import CoreConsoleEmailBackend
 
-
-class RecordingEmailLogAdapter(EmailServiceLogAdapter):
-    """Test adapter recording every email dispatch invocation in memory."""
-
-    def __init__(self) -> None:
-        self.events: list[tuple[EmailInput, EmailOutput, dict]] = []
-
-    def _record(
-        self,
-        input_data: EmailInput,
-        output_data: EmailOutput,
-        **kwargs,
-    ) -> str:
-        self.events.append((input_data, output_data, kwargs))
-        return output_data.tracking_id
+EmailLog = get_email_log_model()
 
 
 class FailingEmailBackend:
     """Fake email backend raising an exception during send_messages."""
 
+    def __init__(self, fail_silently: bool = False, **kwargs) -> None:
+        self.fail_silently = fail_silently
+
     def send_messages(self, email_messages):
         raise RuntimeError("SMTP server unavailable")
 
 
+@pytest.mark.django_db
 class TestEmailService:
-    """Verify EmailService, MockEmailService, log adapters, and email backends."""
+    """Verify EmailService, MockEmailService, log queuing, and backends."""
 
-    def test_send_with_locmem_backend_and_log_adapter(self, mailoutbox):
-        """Live EmailService(mock=False) sends via backend_class and invokes log adapter."""
-        # Arrange
-        adapter = RecordingEmailLogAdapter()
-        service = EmailService(mock=False)
+    def test_send_with_locmem_backend_queues_log(self, mailoutbox, run_on_commit):
+        """EmailService sends via backend_class and persists EmailLog on commit."""
+        service = get_email_service()
         assert isinstance(service, EmailService)
 
-        # Act
-        output = service.send(
-            EmailInput(
-                to="user@example.com",
-                subject="Welcome",
-                plain_body="Plain body",
-                html_body="<p>HTML body</p>",
-                from_email="noreply@acme.com",
-                tracking_id="trk-123",
-            ),
-            backend_class=LocMemEmailBackend,
-            log_adapter=adapter,
-            template_id="tpl-1",
-        )
+        with run_on_commit() as callbacks:
+            output = service.send(
+                EmailInput(
+                    to="user@example.com",
+                    subject="Welcome",
+                    plain_body="Plain body",
+                    html_body="<p>HTML body</p>",
+                    tracking_id="trk-123",
+                ),
+                backend_class="django.core.mail.backends.locmem.EmailBackend",
+                log_key=EMAIL_LOG_REGISTRY_KEY,
+                default_from_email="noreply@acme.com",
+            )
 
-        # Assert
         assert isinstance(output, EmailOutput)
         assert output.success is True
         assert output.status == "succeded"
         assert output.tracking_id == "trk-123"
-        assert output.backend == "EmailBackend"
         assert len(mailoutbox) == 1
         assert mailoutbox[0].to == ["user@example.com"]
-        assert mailoutbox[0].subject == "Welcome"
-        assert len(adapter.events) == 1
-        recorded_input, recorded_output, recorded_kwargs = adapter.events[0]
-        assert recorded_input.from_email == "noreply@acme.com"
-        assert recorded_output == output
-        assert recorded_kwargs == {"template_id": "tpl-1"}
+        assert mailoutbox[0].from_email == "noreply@acme.com"
+        assert mailoutbox[0].alternatives == [("<p>HTML body</p>", "text/html")]
+        assert len(callbacks) == 1
+        assert EmailLog.objects.filter(reference_id="trk-123").exists()
 
-    def test_send_renders_template_via_callback(self, mailoutbox):
-        """Template renderer callback populates subject, plain body, and HTML body."""
-        # Arrange
-        service = EmailService(mock=False)
-
-        def renderer(key, ctx):
-            return (
-                f"Hello {ctx['name']} ({key})",
-                f"Code: {ctx['code']}",
-                f"<b>{ctx['code']}</b>",
-            )
-
-        # Act
-        output = service.send(
-            EmailInput(
-                to="alice@example.com",
-                template_key="auth",
-                context={"name": "Alice", "code": "999111"},
-            ),
-            backend_class=LocMemEmailBackend,
-            default_from_email="default@acme.com",
-            template_renderer=renderer,
+    def test_integration_mock_flag_routes_to_mock_service(self):
+        """Passing a mock=True integration key resolves MockEmailService."""
+        IntegrationFactory(
+            integration_key=IntegrationKeyChoices.SENDGRID_EMAIL,
+            mock=True,
+            is_active=True,
         )
-
-        # Assert
-        assert output.success is True
-        assert len(mailoutbox) == 1
-        assert mailoutbox[0].subject == "Hello Alice (auth)"
-        assert mailoutbox[0].body == "Code: 999111"
-        assert mailoutbox[0].from_email == "default@acme.com"
-        assert mailoutbox[0].alternatives == [("<b>999111</b>", "text/html")]
-
-    def test_default_without_integration_routes_to_mock_and_console_backend(
-        self, mailoutbox, capsys
-    ):
-        """Without an Integration record, get_email_service() returns MockEmailService using console backend."""
-        # Arrange
-        adapter = RecordingEmailLogAdapter()
-        service = get_email_service(log_adapter=adapter)
+        service = get_email_service(integration=IntegrationKeyChoices.SENDGRID_EMAIL)
         assert isinstance(service, MockEmailService)
 
-        # Act
-        output = service.send(
-            EmailInput(
-                to="mock@example.com",
-                subject="Mock Console Subject",
-                plain_body="Mock Console Body",
-            ),
-            backend_class=LocMemEmailBackend,
-        )
+    def test_send_exception_is_isolated_and_logged(self, run_on_commit):
+        """Backend failure returns failed EmailOutput and logs error trace."""
+        service = EmailService()
+        with run_on_commit():
+            output = service.send(
+                EmailInput(to="fail@example.com", subject="Fail", plain_body="Oops"),
+                backend_class=f"{__name__}.FailingEmailBackend",
+                log_key=EMAIL_LOG_REGISTRY_KEY,
+            )
 
-        # Assert
-        assert output.success is True
-        assert output.backend == "CoreConsoleEmailBackend"
-        assert len(mailoutbox) == 0
-        assert len(adapter.events) == 1
-        captured = capsys.readouterr()
-        assert "Mock Console Subject" in captured.out
-
-    def test_mock_email_service_and_logging_adapter(self, caplog):
-        """MockEmailService always succeeds using console backend and logging adapter."""
-        # Arrange
-        service = MockEmailService()
-
-        # Act
-        output = service.send(
-            EmailInput(to="dev@example.com", subject="Sim", plain_body="Hello")
-        )
-
-        # Assert
-        assert output.success is True
-        assert output.status == "succeded"
-        assert output.backend == "CoreConsoleEmailBackend"
-        LoggingEmailServiceLogAdapter().record(EmailInput(to="a@b.com"), output)
-
-    def test_send_exception_is_isolated_and_recorded(self):
-        """Backend failure returns failed EmailOutput and records traceback in adapter."""
-        # Arrange
-        adapter = RecordingEmailLogAdapter()
-        service = EmailService(mock=False, log_adapter=adapter)
-
-        # Act
-        output = service.send(
-            EmailInput(to="fail@example.com", subject="Fail", plain_body="Oops"),
-            backend_class=FailingEmailBackend,
-        )
-
-        # Assert
         assert output.success is False
         assert output.status == "failed"
         assert "SMTP server unavailable" in output.message
         assert "RuntimeError" in output.traceback
-        assert len(adapter.events) == 1
+        log = EmailLog.objects.get(reference_id=output.tracking_id)
+        assert log.status == "failed"
 
-    def test_send_injects_integration_credentials_into_sendgrid(self):
-        """Integration credentials populate SendGrid api_key automatically during build_backend."""
-        # Arrange
-        fake_integration = SimpleNamespace(
-            mock=False,
-            credentials=SimpleNamespace(
-                details={
-                    "api_key": "SG.from-integration",  # pragma: allowlist secret
-                    "from_email": "creds@example.com",
-                },
-            ),
-        )
-        mock_client = MagicMock()
-        mock_client.send.return_value = SimpleNamespace(status_code=202)
-        fake_mail_mod = SimpleNamespace(
-            Mail=MagicMock(side_effect=lambda **kwargs: SimpleNamespace(**kwargs))
-        )
-        fake_sendgrid_mod = SimpleNamespace(helpers=SimpleNamespace(mail=fake_mail_mod))
-
-        service = get_email_service(integration=fake_integration)
-        assert isinstance(service, EmailService)
-
-        with (
-            patch.dict(
-                sys.modules,
-                {
-                    "sendgrid": fake_sendgrid_mod,
-                    "sendgrid.helpers": fake_sendgrid_mod.helpers,
-                    "sendgrid.helpers.mail": fake_mail_mod,
-                },
-            ),
-            patch(
-                "core.services.email.backends.sendgrid.SendGridAPIClient",
-                return_value=mock_client,
-            ) as sg_cls,
-        ):
-            output = service.send(
-                EmailInput(to="user@example.com", subject="Creds", plain_body="Hi"),
-                backend_class=SendGridEmailBackend,
+    def test_send_unknown_log_key_raises(self):
+        """An unregistered non-null log_key fails fast with ImproperlyConfigured."""
+        service = EmailService()
+        with pytest.raises(ImproperlyConfigured, match="Unknown service log key"):
+            service.send(
+                EmailInput(to="a@b.com", subject="Hi", plain_body="Body"),
+                backend_class="django.core.mail.backends.locmem.EmailBackend",
+                log_key="does.not.exist",
             )
-
-        assert output.success is True
-        sg_cls.assert_called_once_with("SG.from-integration")
-        assert fake_mail_mod.Mail.call_args.kwargs["from_email"] == "creds@example.com"
 
     def test_console_email_backend_dispatches(self, capsys):
         """CoreConsoleEmailBackend emits message to stdout and returns count."""
-        # Arrange
         backend = CoreConsoleEmailBackend()
         msg = EmailMultiAlternatives(
             subject="Console Test",
@@ -235,23 +110,14 @@ class TestEmailService:
             from_email="noreply@example.com",
             to=["user@example.com"],
         )
+        assert backend.send_messages([msg]) == 1
+        assert "Console Test" in capsys.readouterr().out
 
-        # Act
-        sent = backend.send_messages([msg])
-
-        # Assert
-        assert sent == 1
-        captured = capsys.readouterr()
-        assert "Console Test" in captured.out
-
-    def test_sendgrid_backend_requires_api_key(self):
-        """SendGridEmailBackend raises ImproperlyConfigured when api_key is missing."""
+    def test_sendgrid_backend_requires_api_key_and_dispatches(self):
+        """SendGridEmailBackend validates api_key and sends via SendGridAPIClient."""
         with pytest.raises(ImproperlyConfigured, match="API Key not configured"):
             SendGridEmailBackend()
 
-    def test_sendgrid_backend_dispatches_via_client(self):
-        """SendGridEmailBackend sends converted Mail objects through SendGridAPIClient."""
-        # Arrange
         mock_client = MagicMock()
         mock_client.send.return_value = SimpleNamespace(status_code=202)
         fake_mail_cls = MagicMock(
@@ -279,16 +145,13 @@ class TestEmailService:
                 },
             ),
             patch(
-                "core.services.email.backends.sendgrid.SendGridAPIClient",
+                "core.apps.integrations.providers.email.sendgrid.SendGridAPIClient",
                 return_value=mock_client,
             ),
         ):
-            secret_key = "SG.test-key"  # pragma: allowlist secret
-            backend = SendGridEmailBackend(api_key=secret_key)
-            # Act
-            sent = backend.send_messages([msg])
-
-        # Assert
-        assert sent == 1
-        fake_mail_cls.assert_called_once()
-        mock_client.send.assert_called_once()
+            backend = SendGridEmailBackend(
+                api_key="SG.test-key"  # pragma: allowlist secret
+            )
+            assert backend.send_messages([msg]) == 1
+            fake_mail_cls.assert_called_once()
+            mock_client.send.assert_called_once()

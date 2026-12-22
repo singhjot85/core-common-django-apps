@@ -1,178 +1,306 @@
-"""
-Unit tests for the unified core.services.otp service, contracts, and adapters.
-"""
+"""Unit tests for split OTP services: BaseOTPService, SendOTPService, VerifyOTPService, LockoutOTPService."""
 
+import pytest
 from django.core.cache import cache
-from django.core.mail.backends.locmem import EmailBackend as LocMemEmailBackend
 
+from core.apps.users import get_otp_log_model
 from core.services.otp import (
-    LoggingOTPServiceLogAdapter,
-    OTPSendInput,
-    OTPService,
-    OTPServiceLogAdapter,
+    BaseOTPService,
+    LockoutAttemptInput,
+    OTPChannelTypes,
     OTPVerifyInput,
+    SendOTPInput,
+    UnlockInput,
+    get_lockout_otp_service,
+    get_send_otp_service,
+    get_verify_otp_service,
 )
-from core.services.sms.backends import BaseSMSBackend
+from core.services.otp.signals import (
+    post_otp_deliver,
+    post_otp_lockout,
+    post_otp_send,
+    post_otp_unlock,
+    post_otp_verify,
+    pre_otp_deliver,
+    pre_otp_lockout,
+    pre_otp_send,
+    pre_otp_unlock,
+    pre_otp_verify,
+)
+
+OTPLog = get_otp_log_model()
 
 
-class RecordingOTPLogAdapter(OTPServiceLogAdapter):
-    """In-memory adapter capturing OTP lifecycle events."""
-
-    def __init__(self) -> None:
-        self.events: list[tuple[str, object, object, dict]] = []
-
-    def _record(self, event: str, input_data, output_data, **kwargs) -> str:
-        self.events.append((event, input_data, output_data, kwargs))
-        return event
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    cache.clear()
+    yield
+    cache.clear()
 
 
-class RecordingSMSBackend(BaseSMSBackend):
-    """Fake SMS backend capturing dispatched OTP messages."""
+class TestOTPContracts:
+    """Verify normalization and strict channel validation on OTP contracts."""
 
-    messages: list[tuple[str, str]] = []
+    def test_send_input_rejects_sms_alias(self):
+        """Only exact enum values 'phone' and 'email' are accepted."""
+        with pytest.raises(ValueError, match="sms"):
+            SendOTPInput(identifier="+12025550123", channel="sms")
 
-    def send_sms(self, to: str, message: str, **kwargs) -> bool:
-        self.__class__.messages.append((to, message))
-        return True
+    def test_send_input_normalizes_email_and_phone(self):
+        """Email is lowercased and phone is formatted to E.164."""
+        email_in = SendOTPInput(identifier="  Alice@Example.COM ", channel="email")
+        assert email_in.identifier == "alice@example.com"
+        assert email_in.channel is OTPChannelTypes.EMAIL
 
+        phone_in = SendOTPInput(identifier="+1 202 555 0123", channel="phone")
+        assert phone_in.identifier == "+12025550123"
+        assert phone_in.channel is OTPChannelTypes.PHONE
 
-class TestUnifiedOTPService:
-    """Verify channel switching, hashing, cache throttling, and log adapters."""
-
-    def test_send_and_verify_email_otp(self, mailoutbox):
-        """OTPService routes channel='email' through EmailService and verifies via HMAC."""
-        # Arrange
-        cache.clear()
-        adapter = RecordingOTPLogAdapter()
-        service = OTPService(log_adapter=adapter)
-
-        # Act
-        send_out = service.send_otp(
-            OTPSendInput(
-                identifier="Alice@Example.com",
-                channel="email",
-                purpose="login",
-                namespace="test_otp",
-                length=6,
-                expiry_seconds=300,
-            ),
-            existence_checker=lambda ident, ch: ident == "alice@example.com",
-            email_backend_class=LocMemEmailBackend,
-            email_mock=False,
+    def test_cache_key_format(self):
+        """BaseOTPService.cache_key builds schema:namespace[_suffix]:identifier keys."""
+        key = BaseOTPService.cache_key(
+            "alice@example.com", namespace="users_otp", suffix="ref"
         )
+        assert key.endswith(":users_otp_ref:alice@example.com")
 
-        # Assert dispatch
-        assert send_out.success is True
-        assert send_out.status == "sent"
-        assert len(mailoutbox) == 1
-        body = mailoutbox[0].body
-        code = "".join(ch for ch in body.split("expires")[0] if ch.isdigit())
-        assert len(code) == 6
-        assert adapter.events[0][0] == "otp_sent"
 
-        # Act: wrong code first, then valid code
-        bad_verify = service.verify_otp(
-            OTPVerifyInput(
-                identifier="alice@example.com",
-                code="000000",
-                namespace="test_otp",
-            )
-        )
-        assert bad_verify.valid is False
+@pytest.mark.django_db
+class TestSplitOTPServicesFlow:
+    """Verify send -> verify -> auto-lockout -> unlock lifecycle with append-only logs."""
 
-        ok_verify = service.verify_otp(
-            OTPVerifyInput(
-                identifier="alice@example.com",
-                code=code,
-                namespace="test_otp",
-            )
-        )
-        assert ok_verify.valid is True
-        assert adapter.events[-1][0] == "otp_verified"
+    def test_send_deliver_verify_and_redact_code_in_logs(self, run_on_commit):
+        """SendOTPService delivers code, stores reference_id, and strips code from queued logs."""
+        delivered: list[dict] = []
+        signals_seen: list[str] = []
 
-        # Replay fails cleanly
-        replay = service.verify_otp(
-            OTPVerifyInput(
-                identifier="alice@example.com",
-                code=code,
-                namespace="test_otp",
-            )
-        )
-        assert replay.valid is False
-        assert "expired" in replay.message.lower()
+        def _on_pre_send(**kwargs):
+            signals_seen.append("pre_send")
 
-    def test_send_sms_otp_and_attempt_throttling(self):
-        """OTPService routes channel='phone' through SMSService and locks after max_attempts."""
-        # Arrange
-        cache.clear()
-        RecordingSMSBackend.messages = []
-        service = OTPService()
+        def _on_post_send(**kwargs):
+            signals_seen.append("post_send")
 
-        # Act
-        send_out = service.send_otp(
-            OTPSendInput(
-                identifier="+15551234567",
-                channel="phone",
-                purpose="signup",
-                namespace="test_sms_otp",
-                max_attempts=2,
-            ),
-            sms_backend_class=RecordingSMSBackend,
-            sms_mock=False,
-        )
+        def _on_pre_deliver(**kwargs):
+            signals_seen.append("pre_deliver")
 
-        # Assert
-        assert send_out.success is True
-        assert len(RecordingSMSBackend.messages) == 1
-        sent_to, sent_body = RecordingSMSBackend.messages[0]
-        assert sent_to == "+15551234567"
-        code = "".join(ch for ch in sent_body.split("expires")[0] if ch.isdigit())
+        def _on_post_deliver(**kwargs):
+            signals_seen.append("post_deliver")
 
-        # Exhaust attempts
-        for _ in range(2):
-            res = service.verify_otp(
+        def _on_pre_verify(**kwargs):
+            signals_seen.append("pre_verify")
+
+        def _on_post_verify(**kwargs):
+            signals_seen.append("post_verify")
+
+        pre_otp_send.connect(_on_pre_send)
+        post_otp_send.connect(_on_post_send)
+        pre_otp_deliver.connect(_on_pre_deliver)
+        post_otp_deliver.connect(_on_post_deliver)
+        pre_otp_verify.connect(_on_pre_verify)
+        post_otp_verify.connect(_on_post_verify)
+        try:
+            with run_on_commit():
+                send_out = get_send_otp_service().send(
+                    SendOTPInput(
+                        identifier="Alice@Example.com",
+                        channel="email",
+                        namespace="otp_test",
+                        length=6,
+                    ),
+                    log_key="users.otplog",
+                    deliver=True,
+                    delivery_callable=lambda **kw: delivered.append(kw),
+                    delivery_kwargs={"template_key": "otp_send"},
+                )
+
+            assert send_out.success is True
+            assert len(send_out.code) == 6
+            assert len(delivered) == 1
+            assert delivered[0]["code"] == send_out.code
+            assert delivered[0]["template_key"] == "otp_send"
+
+            with run_on_commit():
+                verify_out = get_verify_otp_service().verify(
+                    OTPVerifyInput(
+                        identifier="alice@example.com",
+                        code=send_out.code,
+                        namespace="otp_test",
+                        lockout_namespace="otp_lock_test",
+                    ),
+                    log_key="users.otplog",
+                )
+
+            assert verify_out.valid is True
+            assert verify_out.reference_id == send_out.reference_id
+            assert signals_seen == [
+                "pre_send",
+                "post_send",
+                "pre_deliver",
+                "post_deliver",
+                "pre_verify",
+                "post_verify",
+            ]
+
+            # Replay fails as expired
+            replay = get_verify_otp_service().verify(
                 OTPVerifyInput(
-                    identifier="+15551234567",
-                    code="999999",
-                    namespace="test_sms_otp",
+                    identifier="alice@example.com",
+                    code=send_out.code,
+                    namespace="otp_test",
+                    lockout_namespace="otp_lock_test",
+                )
+            )
+            assert replay.valid is False
+            assert replay.status == "expired"
+
+            logs = list(
+                OTPLog.objects.filter(reference_id=send_out.reference_id).order_by(
+                    "created"
+                )
+            )
+            assert [log.status for log in logs] == ["sent", "verified"]
+        finally:
+            pre_otp_send.disconnect(_on_pre_send)
+            post_otp_send.disconnect(_on_post_send)
+            pre_otp_deliver.disconnect(_on_pre_deliver)
+            post_otp_deliver.disconnect(_on_post_deliver)
+            pre_otp_verify.disconnect(_on_pre_verify)
+            post_otp_verify.disconnect(_on_post_verify)
+
+    def test_verify_auto_triggers_lockout_callback_delivery_and_unlock(self):
+        """Repeated failed verifications automatically lock, call on_lock/deliver, and allow unlock."""
+        lock_calls: list[dict] = []
+        unlock_calls: list[dict] = []
+        deliver_calls: list[dict] = []
+        signals_seen: list[str] = []
+
+        def _pre_lock(**kwargs):
+            signals_seen.append("pre_lock")
+
+        def _post_lock(**kwargs):
+            signals_seen.append("post_lock")
+
+        def _pre_unlock(**kwargs):
+            signals_seen.append("pre_unlock")
+
+        def _post_unlock(**kwargs):
+            signals_seen.append("post_unlock")
+
+        pre_otp_lockout.connect(_pre_lock)
+        post_otp_lockout.connect(_post_lock)
+        pre_otp_unlock.connect(_pre_unlock)
+        post_otp_unlock.connect(_post_unlock)
+        try:
+            send_out = get_send_otp_service().send(
+                SendOTPInput(
+                    identifier="+12025550123",
+                    channel="phone",
+                    namespace="otp_lock_ns",
                     max_attempts=2,
                 )
             )
-            assert res.valid is False
 
-        throttled = service.verify_otp(
-            OTPVerifyInput(
-                identifier="+15551234567",
-                code=code,
-                namespace="test_sms_otp",
-                max_attempts=2,
+            first = get_verify_otp_service().verify(
+                OTPVerifyInput(
+                    identifier="+12025550123",
+                    code="000000",
+                    namespace="otp_lock_ns",
+                    max_attempts=2,
+                    lockout_namespace="auth_lock_ns",
+                ),
+                on_lock=lambda **kw: lock_calls.append(kw) or {"extra": "yes"},
+                deliver=True,
+                delivery_callable=lambda **kw: deliver_calls.append(kw),
+            )
+            assert first.valid is False
+            assert first.remaining_attempts == 1
+            assert first.is_locked is False
+            assert lock_calls == []
+
+            second = get_verify_otp_service().verify(
+                OTPVerifyInput(
+                    identifier="+12025550123",
+                    code="111111",
+                    namespace="otp_lock_ns",
+                    max_attempts=2,
+                    lockout_namespace="auth_lock_ns",
+                ),
+                on_lock=lambda **kw: lock_calls.append(kw)
+                or {"recipient_email": "u@e.com"},
+                deliver=True,
+                delivery_callable=lambda **kw: deliver_calls.append(kw),
+            )
+            assert second.valid is False
+            assert second.remaining_attempts == 0
+            assert second.is_locked is True
+            assert len(lock_calls) == 1
+            assert lock_calls[0]["reference_id"] == send_out.reference_id
+            assert len(deliver_calls) == 1
+            assert deliver_calls[0]["recipient_email"] == "u@e.com"
+            assert get_lockout_otp_service().is_locked(
+                "+12025550123", namespace="auth_lock_ns"
+            )
+
+            token = lock_calls[0]["unlock_token"]
+            unlock_out = get_lockout_otp_service().verify_and_unlock(
+                UnlockInput(token=token, namespace="auth_lock_ns"),
+                on_unlock=lambda **kw: unlock_calls.append(kw),
+            )
+            assert unlock_out.success is True
+            assert unlock_out.reference_id == send_out.reference_id
+            assert len(unlock_calls) == 1
+            assert not get_lockout_otp_service().is_locked(
+                "+12025550123", namespace="auth_lock_ns"
+            )
+            assert signals_seen == [
+                "pre_lock",
+                "post_lock",
+                "pre_unlock",
+                "post_unlock",
+            ]
+        finally:
+            pre_otp_lockout.disconnect(_pre_lock)
+            post_otp_lockout.disconnect(_post_lock)
+            pre_otp_unlock.disconnect(_pre_unlock)
+            post_otp_unlock.disconnect(_post_unlock)
+
+    def test_invalid_contract_raises_runtime_error(self):
+        """Passing a non-contract object fails fast with RuntimeError."""
+        with pytest.raises(RuntimeError, match="Invalid service contract"):
+            get_send_otp_service().send({})
+        with pytest.raises(RuntimeError, match="Invalid service contract"):
+            get_verify_otp_service().verify({})
+        with pytest.raises(RuntimeError, match="Invalid service contract"):
+            get_lockout_otp_service().record_failed_attempt({})
+        with pytest.raises(RuntimeError, match="Invalid service contract"):
+            get_lockout_otp_service().verify_and_unlock({})
+
+    def test_unlock_missing_or_unknown_token_fails_cleanly(self):
+        """Empty or unknown unlock tokens return success=False without raising."""
+        svc = get_lockout_otp_service()
+        assert svc.verify_and_unlock(UnlockInput(token="")).success is False
+        assert svc.verify_and_unlock(UnlockInput(token="unknown-tok")).success is False
+
+    def test_lockout_redacts_sensitive_fields_in_log_calls(self, monkeypatch):
+        """LockoutOTPService strips identifier, token, and unlock_token before queue_service_log."""
+        captured: list[tuple] = []
+        monkeypatch.setattr(
+            "core.services.otp.service.lockout_otp.queue_service_log",
+            lambda **kw: captured.append(kw),
+        )
+        svc = get_lockout_otp_service()
+        lock_out = svc.lock_target(
+            LockoutAttemptInput(
+                identifier="secret@example.com",
+                namespace="redact_ns",
+                otp_namespace=None,
             )
         )
-        assert throttled.valid is False
-        assert "Too many failed attempts" in throttled.message
+        assert lock_out.unlock_token
+        assert captured[-1]["input_data"].identifier == ""
+        assert captured[-1]["output"].unlock_token is None
 
-    def test_unsupported_channel_and_missing_user_fail_gracefully(self):
-        """Unsupported channel or failed existence_checker records otp_failed."""
-        # Arrange
-        adapter = RecordingOTPLogAdapter()
-        service = OTPService(log_adapter=adapter)
-
-        # Act
-        bad_ch = service.send_otp(
-            OTPSendInput(identifier="a@b.com", channel="carrier_pigeon")
+        svc.verify_and_unlock(
+            UnlockInput(token=lock_out.unlock_token, namespace="redact_ns")
         )
-        missing_user = service.send_otp(
-            OTPSendInput(identifier="nobody@b.com", channel="email", purpose="login"),
-            existence_checker=lambda _ident, _ch: False,
-        )
-
-        # Assert
-        assert bad_ch.success is False
-        assert bad_ch.status == "failed"
-        assert "Unsupported OTP delivery channel" in bad_ch.message
-        assert missing_user.success is False
-        assert "No user found" in missing_user.message
-        assert [ev[0] for ev in adapter.events] == ["otp_failed", "otp_failed"]
-        LoggingOTPServiceLogAdapter().record(
-            "otp_sent", OTPSendInput("a@b.com", "email"), bad_ch
-        )
+        assert captured[-1]["input_data"].token == ""
+        assert captured[-1]["output"].identifier == ""

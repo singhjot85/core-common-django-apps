@@ -6,9 +6,6 @@ from celery.app.trace import build_tracer
 from django.conf import settings
 
 from core.apps.crm.tasks import process_unverified_identifications
-from core.apps.integrations.email.tasks import log_email_dispatch
-from core.apps.integrations.payments.tasks import log_payment_dispatch
-from core.apps.integrations.sms.tasks import log_sms_dispatch
 from core.apps.scheduling.celery import celery_app
 from core.apps.scheduling.celery.tenant_aware import (
     restore_schema_context,
@@ -16,10 +13,10 @@ from core.apps.scheduling.celery.tenant_aware import (
 )
 from core.apps.tenants.tasks import provision_tenant_schema
 from core.apps.users.tasks import (
-    create_otp_log_task,
     send_account_unlock_email_task,
     send_otp_task,
 )
+from core.services.tasks import record_service_log_task
 
 
 @shared_task(bind=True, ignore_result=True)
@@ -99,10 +96,7 @@ class TestTenantAwareCeleryTasks:
         assert queue_names == {"default", "scheduled", "light", "heavy"}
         assert settings.CELERY_TASK_DEFAULT_QUEUE == "default"
         assert process_unverified_identifications.queue == "scheduled"
-        assert log_email_dispatch.queue == "light"
-        assert log_sms_dispatch.queue == "light"
-        assert log_payment_dispatch.queue == "light"
-        assert create_otp_log_task.queue == "light"
+        assert record_service_log_task.queue == "light"
         assert send_otp_task.queue == "heavy"
         assert send_account_unlock_email_task.queue == "heavy"
         assert provision_tenant_schema.queue == "heavy"

@@ -1,5 +1,12 @@
+"""Tests for Integrations models, credentials, and communications compatibility facades."""
+
 import pytest
 
+from core.apps.communications.constants import (
+    EmailTemplateInterfaceTypeChoices,
+    SMSTemplateInterfaceTypeChoices,
+)
+from core.apps.communications.factories import EmailTemplateFactory, SMSTemplateFactory
 from core.apps.integrations import get_credentials_manager_model
 from core.apps.integrations.constants import (
     CredentialsNameChoices,
@@ -16,7 +23,10 @@ CredentialsManager = get_credentials_manager_model()
 
 @pytest.mark.django_db
 class TestIntegrationsModels:
+    """Verify CredentialsManager, Integration, and legacy facade re-exports."""
+
     def test_credentials_manager_lifecycle(self):
+        """CredentialsManager stores provider details and builds schema-aware file paths."""
         creds = CredentialsManagerFactory(
             name=CredentialsNameChoices.TWILIO,
             details={
@@ -32,12 +42,13 @@ class TestIntegrationsModels:
         assert "credentials/twilio_cert.pem" in path
 
     def test_integration_lifecycle(self):
+        """Integration links provider capability keys to tenant credentials."""
         creds = CredentialsManagerFactory(
             name=CredentialsNameChoices.SENDGRID,
             details={"api_key": "SG.mock_key"},  # pragma: allowlist secret
         )
         integration = IntegrationFactory(
-            integration_key=IntegrationKeyChoices.EMAIL,
+            integration_key=IntegrationKeyChoices.SENDGRID_EMAIL,
             label="Corporate SendGrid",
             credentials=creds,
             mock=True,
@@ -51,30 +62,34 @@ class TestIntegrationsModels:
             == f"Corporate SendGrid ({integration.get_integration_key_display()})"
         )
 
-    def test_send_email_and_sms_facades(self):
-        # With mock=True on integration
-        email_integration = IntegrationFactory(
-            integration_key=IntegrationKeyChoices.EMAIL,
-            label="Mock Email",
-            mock=True,
+    def test_send_email_and_sms_facades(self, settings, mailoutbox):
+        """Compatibility re-exports delegate to communications template helpers."""
+        comms = dict(getattr(settings, "CORE_COMMUNICATIONS_SETTINGS", {}))
+        comms["EMAIL_BACKEND"] = "django.core.mail.backends.locmem.EmailBackend"
+        settings.CORE_COMMUNICATIONS_SETTINGS = comms
+
+        EmailTemplateFactory(
+            interface_type=EmailTemplateInterfaceTypeChoices.GENERAL,
+            subject="Hello {{ name }}",
+            template="Test message for {{ name }}",
+            html_template="<p>Test message for {{ name }}</p>",
         )
-        sms_integration = IntegrationFactory(
-            integration_key=IntegrationKeyChoices.SMS,
-            label="Mock SMS",
-            mock=True,
+        SMSTemplateFactory(
+            interface_type=SMSTemplateInterfaceTypeChoices.GENERAL,
+            template="Test SMS {{ code }}",
         )
 
         email_result = send_email(
-            to="user@example.com",
-            subject="Hello",
-            plain_body="Test message",
-            integration=email_integration,
+            "user@example.com",
+            EmailTemplateInterfaceTypeChoices.GENERAL,
+            {"name": "Alice"},
         )
-        assert email_result is True
+        assert email_result.success is True
+        assert len(mailoutbox) == 1
 
         sms_result = send_sms(
-            to="+15550001111",
-            message="Test SMS",
-            integration=sms_integration,
+            "+15550001111",
+            SMSTemplateInterfaceTypeChoices.GENERAL,
+            {"code": "123456"},
         )
-        assert sms_result is True
+        assert sms_result.success is True
