@@ -13,8 +13,14 @@ post_otp_send = Signal()
 # Signal fired before invoking the caller-supplied delivery callable.
 pre_otp_deliver = Signal()
 
-# Signal fired after invoking the caller-supplied delivery callable.
+# Signal fired after delivering an OTP via the caller-supplied callable.
 post_otp_deliver = Signal()
+
+# Signal fired before verifying a submitted OTP code against cache.
+pre_otp_verify = Signal()
+
+# Signal fired after verifying a submitted OTP code (success, mismatch, or expiry).
+post_otp_verify = Signal()
 
 # Signal fired before locking a target after failed attempts exceed the threshold.
 pre_otp_lockout = Signal()

@@ -134,6 +134,23 @@ class SendOTPOutput(BaseServiceContract):
 class OTPVerifyInput(BaseServiceContract):
     """
     Input contract for verifying an OTP code against cached state.
+
+    Attributes:
+        identifier (str): Normalized email, username, or phone number.
+        code (str): Submitted OTP passcode (stripped on assignment).
+        namespace (str, optional): Cache key namespace holding the OTP hash.
+            Defaults to ``"otp"``.
+        expiry_seconds (int, optional): Attempt counter TTL in seconds.
+            Defaults to 300.
+        max_attempts (int, optional): Failed attempts allowed before automatic
+            lockout triggers. Defaults to 5.
+        lockout_namespace (str | None, optional): Cache namespace used by
+            ``LockoutOTPService`` to track failed attempts and lockout flags.
+            Defaults to ``"auth"``.
+        lockout_timeout (int, optional): Lockout flag and unlock token TTL in
+            seconds. Defaults to 86400.
+        reference_id (str, optional): Explicit correlation ID. When empty, the
+            service reads the cached ``reference_id`` created during OTP send.
     """
 
     identifier: str
@@ -141,6 +158,8 @@ class OTPVerifyInput(BaseServiceContract):
     namespace: str = "otp"
     expiry_seconds: int = 300
     max_attempts: int = 5
+    lockout_namespace: str | None = "auth"
+    lockout_timeout: int = 86400
     reference_id: str = ""
 
     def _clean_identifier(self, value: Any) -> str:
@@ -165,13 +184,16 @@ class OTPVerifyInput(BaseServiceContract):
 @dataclass
 class OTPVerifyOutput(BaseServiceContract):
     """
-    Output contract returned by OTP verification operations.
+    Output contract returned by ``VerifyOTPService.verify()``.
     """
 
     valid: bool
     identifier: str
     reference_id: str = ""
+    status: str = "failed"
     message: str = ""
+    remaining_attempts: int | None = None
+    is_locked: bool = False
 
 
 @dataclass

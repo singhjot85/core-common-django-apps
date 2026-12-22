@@ -40,5 +40,5 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 | **Email** | `get_email_service()` | `EmailInput`, `EmailOutput` | `communications.emaillog` |
 | **SMS** | `get_sms_service()` | `SMSInput`, `SMSOutput` | `communications.smslog` |
 | **Payments** | `get_payment_service()` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | None; can opt into `payments.paymentlog` when installed |
-| **OTP** | `core.services.otp`: `get_send_otp_service()`, `get_lockout_otp_service()` (`verify_otp` pending) | `SendOTPInput`, `SendOTPOutput`, `OTPVerifyInput`, `OTPVerifyOutput`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None; users task supplies `users.otplog` (append-only via `reference_id`) |
+| **OTP** | `core.services.otp`: `get_send_otp_service()`, `get_verify_otp_service()`, `get_lockout_otp_service()` | `SendOTPInput`, `SendOTPOutput`, `OTPVerifyInput`, `OTPVerifyOutput`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None; users task supplies `users.otplog` (append-only via `reference_id`) |
 | **OTP Lockout (legacy)** | `get_otp_lockout_service()` | `LockoutTargetSpec`, `LockoutAttemptInput`, `LockoutAttemptOutput`, `UnlockInput`, `UnlockOutput` | None (kept until callers migrate to `core.services.otp`) |

@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, and `lockout_otp` refactored; `verify_otp`, communications template fixtures/seeders, and `users` call-site migration queued as later phases.
+**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, and `lockout_otp` refactored; communications template fixtures/seeders and `users` call-site migration queued as later phases.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -62,7 +62,7 @@ Services strip sensitive fields before calling `queue_service_log()`:
 | **OTP (base + signals)** | `core/services/otp/service/base.py`, `signals.py` | Refactored | Single `cache_key()` helper, HMAC hashing, `set_otp_cache`/`get_reference_id`/`clear_otp_cache`, `deliver()` hook with lifecycle signals |
 | **OTP Send** | `core/services/otp/service/send_otp.py` | Refactored | Generates/caches code + `reference_id`, emits `pre_otp_send`/`post_otp_send`, optionally calls injected `delivery_callable` via `deliver()`, queues redacted append-only log |
 | **OTP Lockout** | `core/services/otp/service/lockout_otp.py` | Refactored | Zero model mutations; uses `on_lock`/`on_unlock` callbacks + signals, links `reference_id` from cache, delegates unlock notification to `BaseOTPService.deliver()`, queues redacted append-only log. Legacy `core/services/otp_lockout/` kept until callers migrate |
-| **OTP Verify** | `core/services/otp/service/verify_otp.py` | Pending (next phase) | Empty placeholder; `OTPVerifyInput`/`OTPVerifyOutput` already subclass `BaseServiceContract` with cleaning hooks |
+| **OTP Verify** | `core/services/otp/service/verify_otp.py` | Refactored | Verifies HMAC digest, clears OTP + `ref` on match, auto-delegates failures to `LockoutOTPService.record_failed_attempt()` (including `on_lock` and `deliver`), emits `pre_otp_verify`/`post_otp_verify`, queues redacted append-only log |
 | **OCR** | `core/services/ocr/` | Modified in branch | Uses `BaseService` |
 | **Payments** | `core/services/payments/` | Modified in branch | Uses `BaseService` |
 
@@ -70,10 +70,8 @@ Services strip sensitive fields before calling `queue_service_log()`:
 
 ## 4. Planned Lifecycle Phases (Remaining Work)
 
-1. **Phase A — `verify_otp.py` (`VerifyOTPService`) with automatic lockout:**
-   - Subclass `BaseOTPService`, accept `OTPVerifyInput`, check code against cached HMAC digest, read `reference_id` via `get_reference_id()`.
-   - Automatically call `LockoutOTPService.record_failed_attempt()` / `lock_target()` when failed attempts exceed `max_attempts`, passing `on_lock`, `deliver=True`, `delivery_callable`, and `delivery_kwargs` (including `template_key`).
-   - Add `pre_otp_verify` / `post_otp_verify` signals if needed, redact sensitive fields before logging, and export `get_verify_otp_service()` from `core/services/otp/__init__.py`.
+1. **Phase A — `verify_otp.py` (`VerifyOTPService`)** *(done)*:
+   - Subclasses `BaseOTPService`, reads `reference_id` from cache, auto-triggers `LockoutOTPService.record_failed_attempt()` on mismatch with `on_lock` + `deliver` forwarding, emits `pre_otp_verify`/`post_otp_verify`, redacts `code` before logging, and exports `get_verify_otp_service()`.
 2. **Phase B — Template fixtures & seeders in `core/apps/communications/`:**
    - Load `add-seeder`.
    - Author production fixtures (`is_fixture=True`) and dev seed JSON for OTP and account-unlock email/SMS templates.
