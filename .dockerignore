@@ -11,6 +11,7 @@ media/
 public_branding/
 local_data/
 logs/
+reports/
 graphify-out/
 sample_project/compose/local/database/pg_dump/*
 sample_project/compose/local/database/pg_backup/*

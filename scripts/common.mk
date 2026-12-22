@@ -223,7 +223,7 @@ mme: docker-django-makemigrations-empty
 # --------------------------
 # 	Pytest Targets
 # # --------------------------
-.PHONY: t, td, tf, cov, test
+.PHONY: t, td, tf, cov, cov-xml, diff-cover, quality, test
 
 docker-django-pytest:
 	@echo "⌛ Running tests...\n"
@@ -240,6 +240,18 @@ docker-django-pytest-cov:
 	@echo "⌛ Running tests with coverage...\n"
 	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) --cov=core --cov-report=term-missing ${TEST_DIR}
 cov: docker-django-pytest-cov
+
+docker-django-pytest-cov-xml:
+	@echo "⌛ Running tests with XML coverage...\n"
+	mkdir -p reports
+	${TEMP_DJANGO_CONTAINER} pytest $(if $(TEST_SETTINGS),--ds=$(TEST_SETTINGS)) --cov=core --cov-report=xml:reports/coverage.xml --cov-report=term-missing ${TEST_DIR}
+cov-xml: docker-django-pytest-cov-xml
+
+diff-cover:
+	poetry run diff-cover reports/coverage.xml --compare-branch=origin/main --fail-under=85
+
+quality:
+	scripts/quality_gate.sh
 
 docker-django-pytest-debug:
 	@echo "⌛ Running tests with debugger...\n"

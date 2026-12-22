@@ -1,0 +1,41 @@
+# Changed-files gate for code shape, docstrings and typing (run by scripts/quality_gate.sh).
+# The normal pre-commit ruff config stays as it is; this adds stricter rules for files a task touches.
+# Tested with ruff 0.9.10 (matching .pre-commit-config.yaml).
+extend = "pyproject.toml"
+
+[lint]
+extend-select = [
+    "C901",     # cyclomatic complexity
+    "PLR0911",  # too many return statements
+    "PLR0912",  # too many branches
+    "PLR0913",  # too many arguments
+    "PLR0915",  # too many statements
+    "D100",     # public module needs a docstring
+    "D101",     # public class needs a docstring
+    "D102",     # public method needs a docstring
+    "D103",     # public function needs a docstring
+    "ANN",      # missing annotations, and bare Any
+    "TC",       # imports used only for typing belong under TYPE_CHECKING
+]
+
+[lint.mccabe]
+max-complexity = 8
+
+[lint.pylint]
+max-statements = 20
+max-branches = 8
+max-returns = 4
+max-args = 6
+
+[lint.flake8-type-checking]
+quote-annotations = true  # matches the repo style: quoted annotations, no `from __future__ import annotations`
+
+[lint.per-file-ignores]
+# Repeat pyproject.toml ignores so extending does not drop them.
+"**/settings/*.py" = ["F403", "F405"]
+"**/core/utils/dirtyfields/*.py" = ["B007", "B028"]
+"sample_project/manage.py" = ["PLC0415"]
+# Tests keep docstrings (backend-pytest) but do not need annotations or size limits.
+"**/tests/**" = ["ANN", "PLR0913", "PLR0915", "C901"]
+"**/migrations/**" = ["ANN", "D", "TC", "PLR0915"]
+"**/*migrations/*.py" = ["E501", "ANN", "D", "TC", "PLR0915"]
