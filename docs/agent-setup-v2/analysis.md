@@ -1,12 +1,13 @@
 ---
 slug: agent-setup-v2
 tier: L
-status: planning
+status: approved
 date: 2026-12-22
+approved-by: user
 ---
 # Agent Setup v2 — Analysis & Skill Flow
 
-## 1. Goal
+## Goal
 
 Upgrade the repository's agent workflow, quality gates, and UI template skills so that:
 - Tasks are sized (S / M / L) and M/L tasks run as a sequential, single-writer relay (`orchestrate-subagents`) with `analysis.md`, module `Readme.md`, and `handoff.md` as shared memory.
@@ -17,19 +18,17 @@ Upgrade the repository's agent workflow, quality gates, and UI template skills s
 
 ---
 
-## 2. Settled Decisions
+## Decisions
 
-| ID | Decision |
-| --- | --- |
-| D1 | **`vcs-workflow` push rule:** Default is **do not push unless explicitly asked** in the current request. Permission to commit is never permission to push (no indirect interpretation). |
-| D2 | **Commit unit & role commits (quoted rephrase):** *"One commit per phase; within a Tier M/L relay, a role may create one or more commits matching its phase/working-slice boundaries (never split by file category such as 'all CSS')."* |
-| D3 | **Ruff & legacy backlog:** Add `ruff ==0.9.10` to `[project.optional-dependencies].dev` in `pyproject.toml` (matching `.pre-commit-config.yaml`). Keep strict shape/typing/docstring rules (`C901`, `PLR0911–0915`, `D100–D103`, `ANN`, `TC`) in a separate `ruff.gate.toml` for changed files only (see [ruff-backlog-report.md](./ruff-backlog-report.md): 1,389 repo-wide violations across 252/465 files). |
-| D4 | **`.no-link` marker:** Implement `.no-link` skipping in `scripts/link_agents.sh` and `scripts/list_agents.sh`, and add `.agents/skills/resolve-core-issue/.no-link`. |
-| D5 | **UI skill (`backend-ui-templates`) confirmations:** Resolve all `[CONFIRM]` markers: (a) preserve `common.css` / `mobile.css` (`max-width: 1023px`) / `desktop.css` (`min-width: 1024px`) + Django Admin exception; (b) require all languages configured in `SUPPORTED_LANGUAGES` / the feature label JSON (not hardcoded English+Hindi); (c) `data-*` attributes only for template-to-JS handoff; (d) note Google Fonts in `auth_view.jinja` as a current CDN exception; (e) no headless screenshots, optional render smoke test. |
-| D6 | **Docstring convention:** Align all code-style examples and gate rules (`D100–D103`) with `backend-doc-string` (opening/closing `"""` on their own lines, module docstrings required). |
-| D7 | **Docs cleanup:** Clean up stale claims in `core/templates/Readme.md` (and add the `<20`-line label resolution summary) in a dedicated commit/phase. |
-| D8 | **`diff-cover` & `coverage.xml`:** Add `diff-cover` to dev dependencies and store `coverage.xml` inside a `.gitignored` and `.dockerignored` directory (e.g. `reports/`). |
-| D9 | **`analysis.md` + Readme design:** Keep `docs/<slug>/analysis.md` alongside `handoff.md` and module `Readme.md` (with dedicated FSM, ER, and Flow Diagram sections, omitted when not needed). |
+- D1: **`vcs-workflow` push rule:** Default is **do not push unless explicitly asked** in the current request. Permission to commit is never permission to push (no indirect interpretation).
+- D2: **Commit unit & role commits (quoted rephrase):** *"One commit per phase; within a Tier M/L relay, a role may create one or more commits matching its phase/working-slice boundaries (never split by file category such as 'all CSS')."*
+- D3: **Ruff & legacy backlog:** Add `ruff ==0.9.10` to `[project.optional-dependencies].dev` in `pyproject.toml` (matching `.pre-commit-config.yaml`). Keep strict shape/typing/docstring rules (`C901`, `PLR0911–0915`, `D100–D103`, `ANN`, `TC`) in a separate `ruff.gate.toml` for changed files only (see [ruff-backlog-report.md](./ruff-backlog-report.md): 1,389 repo-wide violations across 252/465 files).
+- D4: **`.no-link` marker:** Implement `.no-link` skipping in `scripts/link_agents.sh` and `scripts/list_agents.sh`, and add `.agents/skills/resolve-core-issue/.no-link`.
+- D5: **UI skill (`backend-ui-templates`) confirmations:** Resolve all `[CONFIRM]` markers: (a) preserve `common.css` / `mobile.css` (`max-width: 1023px`) / `desktop.css` (`min-width: 1024px`) + Django Admin exception; (b) require all languages configured in `SUPPORTED_LANGUAGES` / the feature label JSON (not hardcoded English+Hindi); (c) `data-*` attributes only for template-to-JS handoff; (d) note Google Fonts in `auth_view.jinja` as a current CDN exception; (e) no headless screenshots, optional render smoke test.
+- D6: **Docstring convention:** Align all code-style examples and gate rules (`D100–D103`) with `backend-doc-string` (opening/closing `"""` on their own lines, module docstrings required).
+- D7: **Docs cleanup:** Clean up stale claims in `core/templates/Readme.md` (and add the `<20`-line label resolution summary) in a dedicated commit/phase.
+- D8: **`diff-cover` & `coverage.xml`:** Add `diff-cover` to dev dependencies and store `coverage.xml` inside a `.gitignored` and `.dockerignored` directory (e.g. `reports/`).
+- D9: **`analysis.md` + Readme design:** Keep `docs/<slug>/analysis.md` alongside `handoff.md` and module `Readme.md` (with dedicated FSM, ER, and Flow Diagram sections, omitted when not needed).
 
 ---
 

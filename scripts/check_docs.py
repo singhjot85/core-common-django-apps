@@ -46,11 +46,17 @@ def split_sections(text: str) -> dict[str, list[str]]:
     return sections
 
 
+INLINE_CODE = re.compile(r"`[^`\n]+`")
+
+
 def check_placeholders(text: str) -> list[str]:
     """
     Report any unfilled placeholder tokens remaining in the document.
     """
-    return [f"unfilled placeholder: {m.group(0)}" for m in PLACEHOLDER.finditer(text)]
+    cleaned = INLINE_CODE.sub("", text)
+    return [
+        f"unfilled placeholder: {m.group(0)}" for m in PLACEHOLDER.finditer(cleaned)
+    ]
 
 
 def check_mermaid(text: str) -> list[str]:
