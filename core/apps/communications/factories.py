@@ -25,7 +25,7 @@ class EmailTemplateFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = EmailTemplate
 
-    interface_type = EmailTemplateInterfaceTypeChoices.AUTH
+    interface_type = EmailTemplateInterfaceTypeChoices.OTP_SEND
     subject = "Welcome {{ name }}"
     template = "Hello {{ name }}."
     html_template = "<p>Hello {{ name }}.</p>"
@@ -41,7 +41,6 @@ class EmailLogFactory(factory.django.DjangoModelFactory):
     recipient = factory.Faker("email")
     subject = "Test Notification"
     status = EmailLogStatusChoices.SUCCESS
-    backend = "ConsoleEmailBackend"
     message = "Delivered"
 
 
@@ -64,5 +63,4 @@ class SMSLogFactory(factory.django.DjangoModelFactory):
 
     recipient = "+15551234567"
     status = SMSLogStatusChoices.SUCCESS
-    backend = "ConsoleSMSBackend"
     message = "Delivered"
