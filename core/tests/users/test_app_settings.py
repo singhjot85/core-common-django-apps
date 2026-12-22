@@ -4,7 +4,6 @@ from core.apps.users.api.serializers import (
     UserDetailsSerializer,
 )
 from core.apps.users.app_settings import UsersSettings
-from core.services.sms.backends import ConsoleSMSBackend
 from core.utils.generators.username import generate_unique_username
 from core.utils.views.template import get_auth_redirect_url
 
@@ -21,9 +20,13 @@ class TestUsersAppSettings:
         assert app_settings.USER_DETAILS_SERIALIZER == UserDetailsSerializer
         assert app_settings.SIGNUP_SERIALIZER == PasswordSignupSerializer
 
-    def test_sms_backend_resolution(self):
-        """SMS_BACKEND should resolve to ConsoleSMSBackend by default."""
-        assert app_settings.SMS_BACKEND == ConsoleSMSBackend
+    def test_template_key_defaults(self):
+        """OTP and unlock template keys have production fixture defaults."""
+        assert UsersSettings.OTP_EMAIL_SEND_TEMPLATE_KEY.default == "otp_send"
+        assert UsersSettings.OTP_SMS_SEND_TEMPLATE_KEY.default == "otp_send"
+        assert (
+            UsersSettings.ACCOUNT_UNLOCK_EMAIL_TEMPLATE_KEY.default == "account_unlock"
+        )
 
     def test_username_generator_resolution(self):
         """USERNAME_GENERATOR should resolve to generate_unique_username callable."""

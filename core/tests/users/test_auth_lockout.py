@@ -1,5 +1,5 @@
 """
-Tests for JWT Token Jitter, Auth Cookies, Attempt Tracking, Account Lockout,
+Tests for JWT Token Jitter, Auth Cookies, Auth Lockout, Session Revocation,
 and Zero-Enumeration Authentication Responses.
 """
 
@@ -7,11 +7,18 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.apps.users.api.views import (
     AccountUnlockView,
@@ -23,14 +30,15 @@ from core.apps.users.factories import UserFactory
 from core.apps.users.utils import (
     LOCKOUT_NAMESPACE,
     is_user_locked,
+    lock_user_account,
     record_user_failed_attempt,
     unlock_user_account,
 )
 from core.config.middlewares.jwt_cookie_auth import (
     JWTCookieAuthenticationMiddleware,
 )
+from core.services.auth_lockout import AuthLockoutService
 from core.services.otp import OTPVerifyOutput
-from core.services.otp_lockout import OTPLockoutService
 
 User = get_user_model()
 
@@ -80,7 +88,7 @@ class TestJWTJitterAndCookies:
         assert response.cookies["refresh_token"]["httponly"] is True
 
 
-class TestAuthLockoutService:
+class TestAuthLockoutServiceIntegration:
     def test_record_failed_attempts_decrements_remaining(self):
         identifier = "user@tenant.io"
         remaining, is_locked = record_user_failed_attempt(identifier)
@@ -91,18 +99,52 @@ class TestAuthLockoutService:
         assert remaining == 3
         assert is_locked is False
 
-    @patch("core.apps.users.adapters.queue_task")
+    @pytest.mark.django_db
+    @patch("core.apps.users.utils.queue_task")
     def test_lockout_on_exhausting_attempts(self, mock_queue_task):
         identifier = "target_user"
         for _ in range(4):
             remaining, is_locked = record_user_failed_attempt(identifier)
             assert is_locked is False
 
-        # 5th attempt triggers lockout
         remaining, is_locked = record_user_failed_attempt(identifier)
         assert remaining == 0
         assert is_locked is True
         assert is_user_locked(identifier) is True
+
+    @pytest.mark.django_db
+    def test_lock_user_account_deactivates_and_revokes_sessions_and_tokens(self):
+        """lock_user_account sets is_active=False, deletes Django sessions, and blacklists JWT refresh tokens."""
+        user = UserFactory(
+            username="revoked_user",
+            email="revoked@test.com",
+            password="TestPassword123!",  # pragma: allowlist secret
+            is_active=True,
+        )
+        session = SessionStore()
+        session["_auth_user_id"] = str(user.pk)
+        session.save()
+
+        RefreshToken.for_user(user)
+        assert Session.objects.filter(session_key=session.session_key).exists()
+        assert OutstandingToken.objects.filter(user=user).exists()
+
+        meta = lock_user_account(
+            identifier=user.email,
+            unlock_token="tok-123",
+            reference_id="ref-123",
+        )
+
+        user.refresh_from_db()
+        assert user.is_active is False
+        assert meta == {"user_id": str(user.pk), "recipient_email": user.email}
+        assert not Session.objects.filter(session_key=session.session_key).exists()
+        token_ids = list(
+            OutstandingToken.objects.filter(user=user).values_list("id", flat=True)
+        )
+        assert BlacklistedToken.objects.filter(token_id__in=token_ids).count() == len(
+            token_ids
+        )
 
     @pytest.mark.django_db
     def test_verify_and_unlock_account_reactivates_user(self):
@@ -114,8 +156,10 @@ class TestAuthLockoutService:
         )
         token = "valid-unlock-token-xyz"
         cache.set(
-            OTPLockoutService._unlock_token_key(token, namespace=LOCKOUT_NAMESPACE),
-            str(user.pk),
+            AuthLockoutService.cache_key(
+                token, namespace=LOCKOUT_NAMESPACE, suffix="unlock_token"
+            ),
+            {"identifier": user.email, "reference_id": "ref-unlock-1"},
             timeout=3600,
         )
 
@@ -134,12 +178,10 @@ class TestAuthLockoutService:
 
 @pytest.mark.django_db
 class TestZeroEnumerationAuthentication:
-    def setup_method(self):
-        self.factory = APIRequestFactory()
-
     def test_password_login_invalid_credentials_returns_generic_error(self):
+        factory = APIRequestFactory()
         view = PasswordAuthViewSet.as_view({"post": "login"})
-        request = self.factory.post(
+        request = factory.post(
             "/api/users/v1/auth/password/login/",
             {
                 "username": "non_existing_user",
@@ -156,10 +198,11 @@ class TestZeroEnumerationAuthentication:
         assert response.data["is_locked"] is False
 
     def test_password_login_lockout_after_max_attempts(self):
+        factory = APIRequestFactory()
         view = PasswordAuthViewSet.as_view({"post": "login"})
         username = "attacked_account"
         for _ in range(4):
-            req = self.factory.post(
+            req = factory.post(
                 "/api/users/v1/auth/password/login/",
                 {"username": username, "password": "Bad"},  # pragma: allowlist secret
                 format="json",
@@ -167,8 +210,7 @@ class TestZeroEnumerationAuthentication:
             res = view(req)
             assert res.status_code == status.HTTP_400_BAD_REQUEST
 
-        # 5th attempt locks out
-        req = self.factory.post(
+        req = factory.post(
             "/api/users/v1/auth/password/login/",
             {"username": username, "password": "Bad"},  # pragma: allowlist secret
             format="json",
@@ -179,18 +221,21 @@ class TestZeroEnumerationAuthentication:
         assert res.data["remaining_attempts"] == 0
         assert res.data["is_locked"] is True
 
-    @patch("core.apps.users.api.serializers.base.get_otp_service")
+    @patch("core.apps.users.api.serializers.base.get_verify_otp_service")
     def test_otp_verify_invalid_code_returns_generic_error_and_remaining(
-        self, mock_get_otp_service
+        self, mock_get_verify_service
     ):
-        mock_get_otp_service.return_value.verify_otp.return_value = OTPVerifyOutput(
+        mock_get_verify_service.return_value.verify.return_value = OTPVerifyOutput(
             valid=False,
             identifier="+12025550123",
             message="Code is invalid",
+            remaining_attempts=4,
+            is_locked=False,
         )
 
+        factory = APIRequestFactory()
         view = SMSOTPAuthViewSet.as_view({"post": "login"})
-        request = self.factory.post(
+        request = factory.post(
             "/api/users/v1/auth/otp/sms/login/",
             {
                 "phone_number": "+12025550123",
@@ -201,19 +246,12 @@ class TestZeroEnumerationAuthentication:
         response = view(request)
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "Attempts left: 4" in str(response.data["otp_code"])
-        assert (
-            cache.get(
-                OTPLockoutService._attempts_key(
-                    "+12025550123", namespace=LOCKOUT_NAMESPACE
-                )
-            )
-            == 1
-        )
         assert is_user_locked("+12025550123") is False
 
     def test_account_unlock_api_view_endpoint(self):
+        factory = APIRequestFactory()
         view = AccountUnlockView.as_view()
-        request = self.factory.get("/api/users/v1/auth/unlock/?token=fake-token")
+        request = factory.get("/api/users/v1/auth/unlock/?token=fake-token")
         response = view(request)
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["unlocked"] is False

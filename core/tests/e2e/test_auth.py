@@ -3,6 +3,7 @@
 import pytest
 from django.core.cache import cache
 
+from core.apps.communications.fixtures.seeder import EmailTemplateFixtureSeeder
 from core.apps.users.factories import UserFactory
 from core.tests.e2e import steps
 
@@ -13,6 +14,13 @@ def _clear_lockout_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _seed_auth_email_templates(db, settings):
+    """Ensure production auth email templates and FRONTEND_URL exist for OTP/unlock flows."""
+    EmailTemplateFixtureSeeder().run()
+    settings.FRONTEND_URL = "https://app.example.test"
 
 
 @pytest.mark.e2e

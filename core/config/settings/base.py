@@ -326,6 +326,7 @@ GOOGLE_AUTH_CLIENT_ID = os.getenv("GOOGLE_AUTH_CLIENT_ID", "")
 #  Custom Authentication Settings
 # ---------------------------------
 LOGIN_URL = "/login/"
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 DEFAULT_REDIRECT = os.getenv("DEFAULT_REDIRECT", "")
 LOGIN_REDIRECT_URL = DEFAULT_REDIRECT if DEFAULT_REDIRECT else "/"
 ACCESS_TOKEN_COOKIE_NAME = "access_token"

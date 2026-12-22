@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 
+from core.apps.communications.fixtures.seeder import EmailTemplateFixtureSeeder
 from core.apps.users.factories import UserFactory
 from core.tests.e2e import steps
 
@@ -23,6 +24,7 @@ class TestEmailOTPDispatchFlow:
         """
         Deliver an OTP after commit and keep it unusable in another tenant.
         """
+        EmailTemplateFixtureSeeder().run()
         email = f"scheduled_{uuid4().hex}@example.test"
         UserFactory(email=email)
 
@@ -30,7 +32,8 @@ class TestEmailOTPDispatchFlow:
             steps.send_email_otp(tenant_client, email=email)
             assert mailoutbox == []
 
-        assert len(callbacks) == 1
+        # 1. send_otp_task, 2. email record_service_log_task, 3. OTP record_service_log_task
+        assert len(callbacks) == 3
         assert len(mailoutbox) == 1
         assert mailoutbox[0].to == [email]
         code = steps.extract_otp_from_email(mailoutbox[0])

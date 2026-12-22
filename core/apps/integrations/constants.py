@@ -12,7 +12,7 @@ class IntegrationKeyChoices(models.TextChoices):
     """
 
     TWILIO_SMS = "twilio.sms", _("Twilio - SMS")
-    TWILIO_SMS = "twilio.email", _("Twilio - Email")
+    TWILIO_EMAIL = "twilio.email", _("Twilio - Email")
     SENDGRID_EMAIL = "sendgrid.email", _("SendGrid - Email")
     AWS_SES_EMAIL = "aws_ses.email", _("AWS SES - Email")
     AWS_SNS_SMS = "aws_sns.sms", _("AWS SNS - SMS")
@@ -29,3 +29,4 @@ class CredentialsNameChoices(models.TextChoices):
     AWS_SES = "aws_ses", _("AWS SES")
     AWS_SNS = "aws_sns", _("AWS SNS")
     RAZORPAY = "razorpay", _("Razorpay")
+    CUSTOM = "custom", _("Custom / Generic")

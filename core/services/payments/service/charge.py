@@ -108,6 +108,9 @@ class PaymentChargeService(BasePaymentService):
                 details={"success": False, "error": str(exc)},
             )
         finally:
+            # FIXME: dataclasses.replace triggers PaymentChargeInput._clean_source(),
+            # coercing "" back to "default" instead of logging an empty string.
+            # The secret token is still stripped.
             queue_service_log(
                 service=self.service_label,
                 log_key=log_key,

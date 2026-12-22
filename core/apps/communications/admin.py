@@ -22,8 +22,8 @@ class SMSLogAdmin(CoreAdminBase):
     """
 
     dashboard_shortcut_order = 50
-    list_display = ("id", "recipient", "status", "backend", "created")
-    list_filter = ("status", "backend")
+    list_display = ("id", "recipient", "status", "created")
+    list_filter = ("status",)
     search_fields = ("recipient",)
 
 
@@ -45,8 +45,8 @@ class EmailLogAdmin(CoreAdminBase):
     """
 
     dashboard_shortcut_order = 40
-    list_display = ("id", "recipient", "subject", "status", "backend", "created")
-    list_filter = ("status", "backend")
+    list_display = ("id", "recipient", "subject", "status", "created")
+    list_filter = ("status",)
     search_fields = ("recipient", "subject")
 
 

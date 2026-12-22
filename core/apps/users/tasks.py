@@ -69,7 +69,10 @@ def send_otp_task(
             if purpose == OTPPurposeChoices.LOGIN and not check_user_exists_for_otp(
                 identifier, channel
             ):
-                raise ValueError(f"No user found for identifier: {identifier}")
+                LOGGER.warning(
+                    "Skipping OTP send: no user found for identifier: %s", identifier
+                )
+                return f"Skipped OTP send: no user found for identifier: {identifier}"
 
             send_service = get_send_otp_service()
             output = send_service.send(
