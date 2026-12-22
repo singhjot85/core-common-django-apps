@@ -13,7 +13,6 @@ if typing.TYPE_CHECKING:
         PasswordSignupSerializer,
         UserDetailsSerializer,
     )
-    from core.services.sms.backends.console import ConsoleSMSBackend
 
 
 class UsersSettings(BaseSettings):
@@ -42,11 +41,6 @@ class UsersSettings(BaseSettings):
     )
 
     # Services & Strategies
-    SMS_BACKEND: type["ConsoleSMSBackend"] = Settings(
-        default="core.services.sms.backends.console.ConsoleSMSBackend",
-        data_type=SettingsType.IMPORT.value,
-        help_text="SMS delivery adapter backend for OTP dispatch.",
-    )
     USERNAME_GENERATOR = Settings(
         default="core.utils.generators.username.generate_unique_username",
         data_type=SettingsType.IMPORT.value,
@@ -115,4 +109,19 @@ class UsersSettings(BaseSettings):
         default=True,
         data_type=bool,
         help_text="Enforce that post-authentication redirects only target in-app endpoints.",
+    )
+    OTP_EMAIL_SEND_TEMPLATE_KEY = Settings(
+        default="otp_send",
+        data_type=str,
+        help_text="Communications email template interface_type used when sending OTP codes.",
+    )
+    OTP_SMS_SEND_TEMPLATE_KEY = Settings(
+        default="otp_send",
+        data_type=str,
+        help_text="Communications SMS template interface_type used when sending OTP codes.",
+    )
+    ACCOUNT_UNLOCK_EMAIL_TEMPLATE_KEY = Settings(
+        default="account_unlock",
+        data_type=str,
+        help_text="Communications email template interface_type used for account unlock links.",
     )

@@ -8,10 +8,11 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.apps.integrations.payments.constants import PaymentLogStatusChoices
+from core.services.logging import ServiceLogModelMixin
 from core.utils.models import BaseLogModel
 
 
-class AbstractPaymentLog(BaseLogModel):
+class AbstractPaymentLog(BaseLogModel, ServiceLogModelMixin):
     """
     Log of payment operations (charges, refunds, authorizations).
 
@@ -29,6 +30,7 @@ class AbstractPaymentLog(BaseLogModel):
     """
 
     STATUS = PaymentLogStatusChoices.choices
+    REGISTRY_KEY = "payments.paymentlog"
 
     transaction_id = models.CharField(
         max_length=128,

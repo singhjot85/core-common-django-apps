@@ -1,26 +1,64 @@
 """
-Domain-agnostic unified OTP generation, delivery routing, verification, and log adapters.
+Domain-agnostic OTP sub-services: send, verify, and lockout.
 """
 
 from typing import Any
 
-from .adapters import LoggingOTPServiceLogAdapter, OTPServiceLogAdapter
-from .contracts import OTPSendInput, OTPSendOutput, OTPVerifyInput, OTPVerifyOutput
-from .service import OTPService
+from .contracts import (
+    LockoutAttemptInput,
+    LockoutAttemptOutput,
+    OTPChannelTypes,
+    OTPVerifyInput,
+    OTPVerifyOutput,
+    SendOTPInput,
+    SendOTPOutput,
+    UnlockInput,
+    UnlockOutput,
+)
+from .service import (
+    BaseOTPService,
+    LockoutOTPService,
+    SendOTPService,
+    VerifyOTPService,
+)
 
 
-def get_otp_service(*args: Any, **kwargs: Any) -> OTPService:
-    """Resolve and return an ``OTPService`` instance."""
-    return OTPService(*args, **kwargs)
+def get_send_otp_service(*args: Any, **kwargs: Any) -> SendOTPService:
+    """
+    Resolve and return a ``SendOTPService`` instance.
+    """
+    return SendOTPService(*args, **kwargs)
+
+
+def get_verify_otp_service(*args: Any, **kwargs: Any) -> VerifyOTPService:
+    """
+    Resolve and return a ``VerifyOTPService`` instance.
+    """
+    return VerifyOTPService(*args, **kwargs)
+
+
+def get_lockout_otp_service(*args: Any, **kwargs: Any) -> LockoutOTPService:
+    """
+    Resolve and return a ``LockoutOTPService`` instance.
+    """
+    return LockoutOTPService(*args, **kwargs)
 
 
 __all__ = [
-    "LoggingOTPServiceLogAdapter",
-    "OTPSendInput",
-    "OTPSendOutput",
-    "OTPService",
-    "OTPServiceLogAdapter",
+    "BaseOTPService",
+    "LockoutAttemptInput",
+    "LockoutAttemptOutput",
+    "LockoutOTPService",
+    "OTPChannelTypes",
     "OTPVerifyInput",
     "OTPVerifyOutput",
-    "get_otp_service",
+    "SendOTPInput",
+    "SendOTPOutput",
+    "SendOTPService",
+    "UnlockInput",
+    "UnlockOutput",
+    "VerifyOTPService",
+    "get_lockout_otp_service",
+    "get_send_otp_service",
+    "get_verify_otp_service",
 ]

@@ -5,10 +5,17 @@ Data contracts for Document OCR extraction.
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from core.services.base import BaseServiceContract
+
 
 @dataclass
-class OCRInput:
-    """Input contract for document OCR processing."""
+class OCRInput(BaseServiceContract):
+    """
+    Input contract for document OCR processing.
+
+    Callers should populate engine parameters (``dpi``, ``lang``, ``min_chars``,
+    ``mask_pii``, ``max_size``, ``max_pages``) from database-backed configuration.
+    """
 
     pdf_bytes: bytes
     doc_type: str | None = None
@@ -16,6 +23,30 @@ class OCRInput:
     dpi: int = 300
     lang: str = "eng+hin"
     min_chars: int = 50
+    max_size: int = 10 * 1024 * 1024
+    max_pages: int = 10
+    reference_id: str = ""
+
+    def _clean_doc_type(self, value: str | None) -> str | None:
+        """
+        Strip whitespace and lowercase ``doc_type`` when provided.
+        """
+        if value is None:
+            return None
+        cleaned = str(value).strip().lower()
+        return cleaned or None
+
+    def _clean_lang(self, value: str) -> str:
+        """
+        Strip whitespace from ``lang``.
+        """
+        return (str(value) if value is not None else "").strip()
+
+    def _normalize_pdf_bytes(self, value: Any) -> None:
+        """
+        Omit raw binary PDF bytes when serializing contracts for service logs.
+        """
+        return None
 
 
 @dataclass
@@ -103,18 +134,21 @@ class InsuranceData(DocumentData):
 
 
 @dataclass
-class OCRResult:
-    """Standardized response output for OCR processing pipeline."""
+class OCRResult(BaseServiceContract):
+    """
+    Standardized response output for the OCR processing pipeline.
+    """
 
     document_type: str = "unknown"
     confidence: float = 0.0
     data: dict[str, Any] = field(default_factory=dict)
     error_code: str | None = None
     status: str = "ok"
+    reference_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """
-        Convert OCRResult to a clean dictionary.
+        Convert OCRResult to a JSON-friendly dictionary.
 
         Returns:
             dict[str, Any]: Formatted result dictionary.
@@ -124,6 +158,7 @@ class OCRResult:
             "document_type": self.document_type,
             "confidence": self.confidence,
             "data": self.data,
+            "reference_id": self.reference_id,
         }
         if self.error_code:
             result["error_code"] = self.error_code

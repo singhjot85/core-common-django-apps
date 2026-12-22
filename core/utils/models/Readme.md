@@ -6,6 +6,12 @@ Location: [`core/utils/models/`](./__init__.py)
 
 The `models` subpackage provides standard abstract base models, soft-deletion mechanics with user tracking, semantic versioning models, and safe query retrieval helpers.
 
+`BaseTemplateModel` stores versioned template source in a tenant-scoped cache.
+Concrete models declare `TEMPLATE_FIELDS` as field-to-extension pairs and use
+`render_field(interface_type, context, field="template")` to load through their
+own sandboxed Jinja environment. The loader restricts includes and inheritance
+to the same model and tenant schema. HTML fields autoescape; text fields do not.
+
 ## Key Base Models ([`model_bases.py`](./model_bases.py))
 
 * **[`BaseModel`](./model_bases.py#L89-L120)**: Primary abstract class for database entities.

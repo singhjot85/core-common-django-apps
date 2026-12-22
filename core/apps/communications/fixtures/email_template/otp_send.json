@@ -1,0 +1,7 @@
+{
+    "interface_type": "otp_send",
+    "is_active": true,
+    "subject": "Your verification code",
+    "template": "email_template/templates/otp_send.txt",
+    "html_template": "email_template/templates/otp_send.html"
+}

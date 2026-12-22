@@ -1,0 +1,6 @@
+Your account has been temporarily locked after multiple failed verification attempts.
+
+Use the link below to unlock your account:
+{{ unlock_url }}
+
+If you did not request this, you can safely ignore this email.

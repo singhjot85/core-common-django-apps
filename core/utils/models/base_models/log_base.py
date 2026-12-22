@@ -46,7 +46,7 @@ class BaseLogModel(UUIDModel, TimeStampedModel, StatusModel):
         max_length=255,
         null=True,
         blank=True,
-        verbose_name=_("Message"),
+        verbose_name=_("Log Reference Id"),
     )
     message = models.CharField(
         max_length=255,

@@ -10,7 +10,6 @@ from django.conf import settings
 from django.utils import timezone
 
 from core.apps.crm import app_settings, get_customer_identification_model
-from core.apps.crm.adapters import CRMOCRServiceLogAdapter
 from core.apps.crm.constants import IdentityStatusChoices
 from core.services import get_ocr_service
 from core.services.ocr import InvalidDocumentError, OCRExtractionError
@@ -53,15 +52,31 @@ def process_identification_record(identification) -> bool:
             ocr_service.INPUT_CONTRACT(
                 pdf_bytes=pdf_bytes,
                 doc_type=identification.type,
-                min_chars=int(app_settings.OCR_NATIVE_TEXT_MIN_CHARS),
+                dpi=int(app_settings.OCR_DPI),
+                lang=str(app_settings.OCR_LANG),
+                min_chars=int(app_settings.OCR_MIN_CHARS),
+                mask_pii=bool(app_settings.OCR_MASK_PII),
+                max_size=int(app_settings.OCR_MAX_DOCUMENT_SIZE),
+                max_pages=int(app_settings.OCR_MAX_PAGE_COUNT),
             ),
-            log_adapter=CRMOCRServiceLogAdapter(),
-            identification_id=identification.pk,
+            identification_id=str(identification.pk),
         )
 
         if result.error_code or not result.data:
             details = {"error": result.error_code or "no_data_extracted"}
+            LOGGER.warning(
+                "OCR failed identification=%s type=%s error_code=%s",
+                identification.pk,
+                result.document_type,
+                result.error_code,
+            )
         else:
+            LOGGER.info(
+                "OCR processed identification=%s type=%s confidence=%s",
+                identification.pk,
+                result.document_type,
+                result.confidence,
+            )
             status_value = IdentityStatusChoices.VERIFIED.value
             is_verified = True
             verified_on = timezone.now().date()

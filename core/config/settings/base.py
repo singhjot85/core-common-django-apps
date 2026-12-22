@@ -29,10 +29,6 @@ APP_DIR = os.path.join(BASE_DIR, APP_NAME)  # Path to /backend/apps
 DEV_SETUP_DIR = None
 CORE_BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Path to core-submodule/
 CORE_APP_DIR = os.path.join(CORE_BASE_DIR, APP_NAME)  # Path to core-submodule/apps
-SANDBOX_TEMPLATES_DIRS = [
-    os.path.join(CORE_BASE_DIR, "templates"),
-    os.path.join(BASE_DIR, "templates"),
-]
 
 SENSITIVE_PHRASES = os.getenv("SENSITIVE_PHRASES", [])
 APPLICATION_TIMEZONE = os.getenv("TIME_ZONE", "UTC")
@@ -175,6 +171,7 @@ CELERY_RESULT_BACKEND = RESULT_BACKEND
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
+CELERY_IMPORTS = ("core.services.tasks",)
 
 CELERY_MAX_RETRIES = DEFAULT_TASK_RETRY_COUNT
 CELERY_DEFAULT_RETRY_DELAY = DEFAULT_TASK_RETRY_DELAY

@@ -1,0 +1,5 @@
+{
+    "interface_type": "otp",
+    "is_active": true,
+    "template": "sms_template/templates/otp.txt"
+}

@@ -22,6 +22,7 @@ from core.apps.users.constants import (
     SocialProviderChoices,
 )
 from core.apps.users.managers import UserManager
+from core.services.logging import ServiceLogModelMixin
 from core.utils.models import BaseLogModel, BaseModel
 
 LOGGER = logging.getLogger(__name__)
@@ -203,7 +204,7 @@ class AbstractSocialAccount(BaseModel):
         return f"{self.get_provider_display()} ({self.uid}) - {self.user}"
 
 
-class AbstractOTPLog(BaseLogModel):
+class AbstractOTPLog(BaseLogModel, ServiceLogModelMixin):
     """
     Audit log for one-time password (OTP) dispatch and verification events.
 
@@ -215,6 +216,7 @@ class AbstractOTPLog(BaseLogModel):
     """
 
     STATUS = OTPDeliveryStatusChoices.choices
+    REGISTRY_KEY = "users.otplog"
 
     recipient = models.CharField(
         max_length=255,
@@ -239,3 +241,33 @@ class AbstractOTPLog(BaseLogModel):
 
     def __str__(self):
         return f"OTP to {self.recipient} [{self.channel}] - {self.status}"
+
+    @classmethod
+    def record_service_log(cls, input_data: dict, output: dict, **log_fields):
+        """
+        Append one OTP lifecycle event row in the current tenant schema.
+
+        Events from the same OTP flow (send, verify, lockout, unlock) share the
+        same ``reference_id`` inherited from ``BaseLogModel`` so related rows
+        can be queried or joined without mutating previous audit records.
+
+        Args:
+            input_data (dict): Event input fields (``identifier``, ``channel``,
+                ``purpose``, ``reference_id`` when present).
+            output (dict): Event output fields (``status``/``event``,
+                ``message``, ``reference_id``).
+            **log_fields (Any): Reserved for additional domain log fields.
+
+        Returns:
+            AbstractOTPLog: Newly created append-only OTP audit record.
+        """
+        reference_id = output.get("reference_id") or input_data.get("reference_id")
+        status = output.get("status") or output.get("event") or ""
+        return cls.objects.create(
+            reference_id=reference_id,
+            recipient=input_data.get("identifier") or "",
+            channel=input_data.get("channel") or "",
+            purpose=input_data.get("purpose") or OTPPurposeChoices.LOGIN,
+            status=status,
+            message=output.get("message") or "",
+        )

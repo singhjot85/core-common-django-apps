@@ -93,18 +93,17 @@ The platform maintains a strict separation between **trusted application UI temp
 - **Bindings & Context**: Full request context, CSRF token helpers (`csrf_input`, `csrf_token`), static/url resolution (`url`, `static`), messages framework, and format filters (`format_date`, `format_currency`).
 
 ### 2. Dynamic Database Templates & Sandboxing (`core.utils.jinja2`)
-- **Loader (`SafeDatabaseLoader`)**:
-  - Dynamically resolves templates from database models inheriting `BaseTemplateModel`.
-  - Supports colon identifiers (`app:model:interface`) and virtual URIs (`db://app/model/interface`).
-  - Implements multi-tenant Redis caching via `connection.schema_name`.
-  - Gracefully falls back to filesystem templates when no database override exists.
-- **Sandbox (`jinja2_sandboxed_environment`)**:
+- **Loader (`ModelTemplateLoader`)**:
+  - Resolves fields from one concrete `BaseTemplateModel` subclass.
+  - Uses `schema::interface_type::field.extension` names and rejects another schema or an undeclared field.
+  - Resolves `{% include %}` and `{% extends %}` references as `interface_type::field.extension` within the same model and schema.
+  - Reloads compiled templates when their cached source changes.
+- **Sandbox (`environment_for_model`)**:
   - Built on `jinja2.sandbox.ImmutableSandboxedEnvironment` to prevent Server-Side Template Injection (SSTI).
   - Enforces `StrictUndefined` so missing placeholders raise errors immediately.
-  - Exposes only sanitized filters (`CORE_SAFE_FILTERS`).
-- **Render Helpers**:
-  - `render("template_name", context)`: Safely renders a database or sandboxed file template. Context must only be plain primitives or dictionaries, never live ORM model instances.
-  - `render_block("template_name", "block_name", context)`: Renders an individual named block (e.g., `{% block subject %}` in an email).
+  - Caches one environment and loader per model and exposes only sandbox filters and the static URL helper.
+- **Render helper**:
+  - `TemplateModel.render_field(interface_type, context, field="template")` loads the named database field. Pass plain primitives or dictionaries in context, not live ORM instances.
 
 ### Standard Bindings in Application UI Templates
 Every Jinja2 UI template automatically has access to:

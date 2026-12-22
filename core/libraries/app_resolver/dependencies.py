@@ -18,7 +18,6 @@ CORE_APP_DEPENDENCIES: Dict[str, List[str]] = {
     ],
     "core.apps.billing": ["core.apps.users"],
     "core.apps.integrations": ["core.libraries.swappable_settings"],
-    "core.apps.integrations.email": ["core.apps.integrations"],
-    "core.apps.integrations.sms": ["core.apps.integrations"],
+    "core.apps.communications": ["core.libraries.swappable_settings"],
     "core.apps.integrations.payments": ["core.apps.integrations"],
 }

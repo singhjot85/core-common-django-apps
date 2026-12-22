@@ -2,13 +2,12 @@
 Jinja2 global function registrations.
 """
 
-from core.utils.jinja2.filters import CORE_FILTERS
+from core.utils.jinja2.filters import CORE_FILTERS, CORE_SANDBOX_FILTERS
+from core.utils.jinja2.globals.urls import CORE_URL_SANDBOX, CORE_URLS
 
-from .urls import CORE_URL_GLOBALS
-
-CORE_GLOBALS = {
-    **CORE_URL_GLOBALS,
-    **CORE_FILTERS,
-}
-
-__all__ = ["CORE_GLOBALS", "CORE_URL_GLOBALS"]
+__all__ = [
+    "CORE_FILTERS",
+    "CORE_SANDBOX_FILTERS",
+    "CORE_URLS",
+    "CORE_URL_SANDBOX",
+]

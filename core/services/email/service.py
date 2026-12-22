@@ -1,255 +1,197 @@
 """
-Email delivery services supporting live backends, mock simulation, and log adapters.
+Email delivery services supporting live backends and mock simulation.
 """
 
 import abc
 import logging
 import traceback
 import uuid
-from typing import Any, Callable
 
-from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, get_connection
 
 from core.services.base import BaseService
-from core.services.email.adapters import (
-    EmailServiceLogAdapter,
-    LoggingEmailServiceLogAdapter,
-)
-from core.services.email.backends.console import CoreConsoleEmailBackend
 from core.services.email.contracts import EmailInput, EmailOutput
+from core.services.logging import queue_service_log
 
 LOGGER = logging.getLogger(__name__)
-
-TemplateRenderer = Callable[[str, dict[str, Any]], tuple[str, str, str | None]]
 
 
 class BaseEmailService(BaseService, abc.ABC):
     """
     Orchestrate email input resolution, template rendering, backend construction,
-    exception isolation, and audit log adapter notifications.
+    exception isolation, and optional domain log dispatch.
     """
 
-    SERVICE_KEY = "email"  # pragma: allowlist secret
-    INPUT_CONTRACT = EmailInput
-    OUTPUT_CONTRACT = EmailOutput
-    LOG_ADAPTER = LoggingEmailServiceLogAdapter
-
-    def __init__(
-        self,
-        log_adapter: EmailServiceLogAdapter | None = None,
-        **kwargs: Any,
-    ) -> None:
-        """
-        Initialize the email service with an optional default log adapter.
-
-        Args:
-            log_adapter (EmailServiceLogAdapter, optional): Default log adapter.
-                Defaults to ``LOG_ADAPTER``.
-            **kwargs (Any): Optional ``BaseService`` context arguments.
-        """
-        super().__init__(log_adapter=log_adapter, **kwargs)
-
-    def _resolve_input(
-        self,
-        input_data: EmailInput,
-        *,
-        default_from_email: str | None = None,
-        template_renderer: TemplateRenderer | None = None,
-    ) -> EmailInput:
-        """
-        Render templates when requested and populate sender and tracking defaults.
-        """
-        subject = input_data.subject
-        plain_body = input_data.plain_body
-        html_body = input_data.html_body
-
-        if input_data.template_key and template_renderer is not None:
-            subject, plain_body, html_body = template_renderer(
-                input_data.template_key, input_data.context
-            )
-
-        resolved_from_email = (
-            input_data.from_email
-            or self.credentials.get("from_email")
-            or default_from_email
-        )
-        return self.INPUT_CONTRACT(
-            to=input_data.to,
-            subject=subject or "",
-            plain_body=plain_body or "",
-            html_body=html_body,
-            from_email=resolved_from_email,
-            template_key=input_data.template_key,
-            context=input_data.context,
-            tracking_id=input_data.tracking_id or str(uuid.uuid4()),
-            extra=input_data.extra,
-        )
+    service_label = "CoreEmailService"
+    INPUT_CONTRACT: EmailInput = EmailInput
+    OUTPUT_CONTRACT: EmailOutput = EmailOutput
 
     def send(
         self,
         input_data: EmailInput,
         *,
-        backend_class: Any = None,
+        backend_class: str = None,
+        log_key: str | None = None,
         default_from_email: str | None = None,
-        template_renderer: TemplateRenderer | None = None,
-        log_adapter: EmailServiceLogAdapter | None = None,
-        **adapter_kwargs: Any,
     ) -> EmailOutput:
         """
-        Execute email dispatch and record the outcome via the active log adapter.
+        Send one email and queue its result for domain logging when configured.
+
+        Creates one tracking ID per attempt and uses it for the message header,
+        returned result, and log idempotency key. Delivery exceptions are
+        returned as failed ``EmailOutput`` values rather than raised.
 
         Side effects:
-        - Sends email via the resolved transport connection (or console mock backend).
-        - Invokes ``record_email_success`` or ``record_email_failure`` on ``log_adapter``.
+        - Sends email through the selected Django backend.
+        - Queues the service log task when ``log_key`` is supplied. Queue
+          publication failures are logged and suppressed; invalid log
+          configuration can raise.
 
         Args:
             input_data (EmailInput): Structured email delivery payload.
-            backend_class (Any, optional): Django email backend class or instance override.
-            default_from_email (str, optional): Fallback sender address.
-            template_renderer (TemplateRenderer, optional): Callable resolving
-                ``(template_key, context)`` into ``(subject, plain_body, html_body)``.
-            log_adapter (EmailServiceLogAdapter, optional): Per-call adapter override.
-            **adapter_kwargs (Any): Extra metadata forwarded to the log adapter.
+            backend_class (str, optional): Django email backend import path.
+                Defaults to Django's configured backend when omitted.
+            log_key (str, optional): Registered destination log model key.
+            default_from_email (str, optional): Sender used when the input has
+                no ``from_email`` value.
 
         Returns:
             EmailOutput: Standardized delivery outcome dataclass.
-        """
-        resolved_input = self._resolve_input(
-            input_data,
-            default_from_email=default_from_email,
-            template_renderer=template_renderer,
-        )
-        connection = self._get_connection(backend_class)
-        backend_name = connection.__class__.__name__
-        LOGGER.info(
-            "Dispatching email to=%s backend=%s tracking_id=%s",
-            resolved_input.to,
-            backend_name,
-            resolved_input.tracking_id,
-        )
 
-        adapter = log_adapter or self.log_adapter
+        Raises:
+            ImproperlyConfigured: The supplied log key is not registered.
+        """
+        if not input_data.from_email and default_from_email:
+            input_data.from_email = default_from_email
+
+        response = None
+        tracking_id = input_data.tracking_id or str(uuid.uuid4())
+        input_data.tracking_id = tracking_id
         try:
-            success = self._send(
-                resolved_input,
-                connection=connection,
-                default_from_email=default_from_email,
+            message = self.message_from_contract(
+                input_data, tracking_id, connection=backend_class
             )
-            output = self.OUTPUT_CONTRACT(
-                success=success,
-                tracking_id=resolved_input.tracking_id or "",
-                backend=backend_name,
+            response = self.send_message(message, tracking_id)
+        except Exception as excp:
+            response = self.failure_contract(
+                message=str(excp),
+                tracking_id=tracking_id,
+                error_trace=traceback.format_exc(),
             )
-            if success:
-                adapter.record_email_success(resolved_input, output, **adapter_kwargs)
-            else:
-                adapter.record_email_failure(resolved_input, output, **adapter_kwargs)
-            return output
-        except Exception as exc:
-            LOGGER.exception("Failed to send email to %s: %s", resolved_input.to, exc)
-            output = self.OUTPUT_CONTRACT(
-                success=False,
-                tracking_id=resolved_input.tracking_id or "",
-                backend=backend_name,
-                message=str(exc),
-                traceback=traceback.format_exc(),
+        finally:
+            response.tracking_id = tracking_id
+            queue_service_log(
+                service=self.service_label,
+                log_key=log_key,
+                input_data=input_data,
+                output=response,
+                idempotency_key=tracking_id,
             )
-            adapter.record_email_failure(resolved_input, output, **adapter_kwargs)
-            return output
 
-    def _build_email_message(
-        self,
-        input_data: EmailInput,
-        *,
-        connection: Any,
-        default_from_email: str | None = None,
-    ) -> EmailMultiAlternatives:
+        return response
+
+    def message_from_contract(
+        self, input_data: EmailInput, tracking_id: str, connection: str = None
+    ):
         """
-        Construct an ``EmailMultiAlternatives`` instance from an ``EmailInput`` contract.
+        Build a Django email message with the attempt's tracking ID as its header.
+
+        Args:
+            input_data (EmailInput): Recipient, sender, subject, body, and headers.
+            tracking_id (str): ID assigned to this send attempt.
+            connection (str, optional): Django backend import path.
+
+        Returns:
+            EmailMultiAlternatives: Ready to send email message.
         """
-        from_email = (
-            input_data.from_email
-            or default_from_email
-            or getattr(settings, "DEFAULT_FROM_EMAIL", "")
-        )
-        email = EmailMultiAlternatives(
+        if connection:
+            connection = get_connection(backend=connection, fail_silently=False)
+
+        message = EmailMultiAlternatives(
             subject=input_data.subject,
             body=input_data.plain_body,
-            from_email=from_email,
+            from_email=input_data.from_email,
             to=[input_data.to],
             connection=connection,
-            headers={"message-id": input_data.tracking_id},
+            headers={"message-id": tracking_id},
             **input_data.extra,
         )
+
         if input_data.html_body:
-            email.attach_alternative(input_data.html_body, "text/html")
-        return email
+            message.attach_alternative(input_data.html_body, "text/html")
 
-    @abc.abstractmethod
-    def _get_connection(self, backend_class: Any = None) -> Any:
-        """
-        Build the active email transport connection instance.
-        """
-        raise NotImplementedError
+        return message
 
-    def _send(
-        self,
-        input_data: EmailInput,
-        *,
-        connection: Any,
-        default_from_email: str | None = None,
-    ) -> bool:
+    def failure_contract(
+        self, tracking_id: str, message: str, error_trace, *args, **kwargs
+    ):
         """
-        Build ``EmailMultiAlternatives`` and send through the resolved connection.
+        Create a failed delivery result while preserving the attempt's tracking ID.
+
+        Args:
+            tracking_id (str): ID assigned to the failed send attempt.
+            message (str): Error message from message construction or delivery.
+            error_trace (str): Formatted traceback for the failure.
+
+        Returns:
+            EmailOutput: Failed result with error text and traceback.
         """
-        email = self._build_email_message(
-            input_data,
-            connection=connection,
-            default_from_email=default_from_email,
+        return self.OUTPUT_CONTRACT(
+            success=False,
+            tracking_id=tracking_id,
+            message=message,
+            traceback=error_trace,
         )
-        sent_count = email.send(fail_silently=False)
-        return sent_count > 0
+
+    def success_contract(self, tracking_id: str, *args, **kwargs):
+        """
+        Create a successful result with the current send attempt's tracking ID.
+
+        Args:
+            tracking_id (str): ID assigned to the send attempt.
+
+        Returns:
+            EmailOutput: Successful result with the supplied tracking ID.
+        """
+        return self.OUTPUT_CONTRACT(
+            success=True,
+            tracking_id=tracking_id,
+            status="succeded",
+        )
+
+    def send_message(
+        self, email_message: EmailMultiAlternatives, tracking_id: str
+    ) -> EmailOutput:
+        """
+        Send a prepared email and return a result for the same tracking ID.
+
+        The backend's return count is logged but does not affect the result;
+        backend exceptions propagate to ``send``, which returns a failed result.
+
+        Args:
+            email_message (EmailMultiAlternatives): Prepared message and backend.
+            tracking_id (str): ID assigned to this send attempt.
+
+        Returns:
+            EmailOutput: Successful result when Django's send call returns
+                normally, even if its return count is zero.
+        """
+        # NOTE: most backend's would return a count, but this response
+        # cannot be trusted for its structure, so only log this.
+        count = email_message.send()
+        LOGGER.info(f"Email sent sucessfully, backend response: {count}")
+        return self.success_contract(tracking_id, count)
 
 
 class MockEmailService(BaseEmailService):
     """
-    Simulate email delivery by routing all messages through ``CoreConsoleEmailBackend``.
+    Represent email delivery selected for a tenant integration in mock mode.
     """
-
-    MOCK_BACKEND_CLASS = CoreConsoleEmailBackend
-
-    def _get_connection(self, backend_class: Any = None) -> Any:
-        """
-        Build the console mock email backend regardless of live backend settings.
-
-        Args:
-            backend_class (Any, optional): Ignored in mock mode.
-
-        Returns:
-            CoreConsoleEmailBackend: Console email backend instance.
-        """
-        return self.build_backend(self.MOCK_BACKEND_CLASS)
 
 
 class EmailService(BaseEmailService):
     """
-    Deliver live emails through a configured Django email backend connection.
+    Deliver email through the configured Django email backend.
     """
 
-    MOCK_SERVICE_CLASS = MockEmailService
-
-    def _get_connection(self, backend_class: Any = None) -> Any:
-        """
-        Build the live Django email backend using extracted integration credentials.
-
-        Args:
-            backend_class (Any, optional): Backend class or instance override.
-                Falls back to Django's default ``get_connection()``.
-
-        Returns:
-            Any: Configured Django email backend connection.
-        """
-        if backend_class is not None:
-            return self.build_backend(backend_class)
-        return get_connection()
+    MOCK_SERVICE_CLASS: BaseEmailService = MockEmailService

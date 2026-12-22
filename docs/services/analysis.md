@@ -1,121 +1,104 @@
-# Analysis: Core Services Extraction & Unified OTP / OTP Lockout Services
+# Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
-**Issue:** [#37](https://github.com/singhjot85/core-common-django-apps/issues/37)
-**Branch:** `refactor/37-core-services`
-**Status:** Phase 1 — Awaiting Approval
+**Branch:** `codex/services-communications-refactor`
+**Status:** In progress — all core services (email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, `auth_lockout`, OCR, payments), fixtures/seeders, `users` call-site migration, and legacy cleanup are complete; only tests remain.
 
----
-
-## 1. Context & Goals
-
-Domain-independent services in `core` are currently scattered across domain apps (`crm/services/ocr`, `users/services/otp`, `users/services/auth_lockout`, `integrations/*/service`, and duplicated `core/backends` vs `core/utils/backends`). This creates tight coupling to `core.apps.*`, bypasses shared transport services (`EmailOTPService` calling `send_mail()` directly; `PhoneOTPService` calling `core.utils.backends.sms`), and blocks host projects from reusing services (such as delivery OTP verification + Redis attempt tracking on non-user domain models).
-
-**Goals:**
-1. Extract standalone services into `core/services/` with zero coupling to `core.apps.*`.
-2. Enforce explicit `@dataclass` Input/Output contracts and `<ServiceName>ServiceLogAdapter` templates per service.
-3. Enhance `core/utils/app_settings` (`SettingsType.DEFERRED_IMPORT` returning imported class, `SettingsType.SINGLETON_IMPORT` returning cached singleton instance) so services can be declared and swapped via `app_settings`.
-4. Migrate `ocr`, `email`, `sms`, `payments`, `otp`, and `otp_lockout` properly (no legacy shims; update all call sites). Leave `social` in `core.apps.users` with a `TODO` comment.
-5. Refactor OTP into a singular unified `OTPService` that switches dynamically between Email and SMS services and supports namespace-scoped Redis attempt tracking.
+This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
 ---
 
-## 2. Input & Output Contracts (`core/services/`)
+## 1. Boundaries & Ownership
 
-Every service defines typed `@dataclass` contracts in `contracts.py`, an abstract `<ServiceName>ServiceLogAdapter` in `adapters.py` (with a default no-op implementation), and optional provider drivers in `backends/`:
+| Area | Owns | Does not own |
+| :--- | :--- | :--- |
+| `core/services/` | Reusable workflows (`BaseService`), mini-serializer dataclass contracts (`BaseServiceContract`), generic log queuing (`queue_service_log()`), `service_log_registry`, lifecycle signals | Django log models, templates, provider credentials, domain business rules, model field mutations |
+| `core/apps/communications/` | Email/SMS templates, template fixtures/seeders (upcoming phase), delivery logs, rendering, `CommunicationsSettings`, and send helpers | Provider credentials, OTP verification state |
+| `core/apps/integrations/` | Provider records (`Integration`), credentials, payment/provider utilities | Email, SMS, or OTP orchestration |
+| Domain apps (e.g. `core/apps/users/`) | Append-only `OTPLog` model (`users.otplog`), `record_service_log()` translation, user existence checks, `on_lock`/`on_unlock` DB callbacks, caller-supplied `delivery_callable` + `template_key` | Generic OTP cache/hash/lockout mechanics, manual lockout triggering |
 
-| Service | Package | Input Dataclasses | Output Dataclasses | Log Adapter Template |
-| :--- | :--- | :--- | :--- | :--- |
-| **OCR** | `core/services/ocr/` | `OCRInput(pdf_bytes, doc_type=None, mask_pii=False, dpi=300, lang="eng+hin", min_chars=50)` | `OCRResult(status, document_type, confidence, data, error_code)` + `DocumentData` subclasses | `OCRServiceLogAdapter` |
-| **Email** | `core/services/email/` | `EmailInput(to, subject="", plain_body="", html_body=None, from_email=None, template_key=None, context={}, tracking_id=None, mock=False, extra={})` | `EmailOutput(success, tracking_id, backend, message="", traceback="")` | `EmailServiceLogAdapter` |
-| **SMS** | `core/services/sms/` | `SMSInput(to, message="", template_key=None, context={}, tracking_id=None, mock=False, extra={})` | `SMSOutput(success, tracking_id, backend, message="", traceback="")` | `SMSServiceLogAdapter` |
-| **Payments** | `core/services/payments/` | `PaymentChargeInput(amount, currency="USD", source="default", mock=False, extra={})`, `PaymentRefundInput(transaction_id, amount=None, currency="USD", mock=False, extra={})` | `PaymentChargeOutput(success, transaction_id, amount, currency, gateway, details, message="", traceback="")`, `PaymentRefundOutput(...)` | `PaymentServiceLogAdapter` |
-| **OTP** | `core/services/otp/` | `OTPSendInput(identifier, channel, namespace="otp", purpose="login", length=6, expiry_seconds=300, template_key=None, context={}, subject=None, message=None)`, `OTPVerifyInput(identifier, code, namespace="otp", max_attempts=5, expiry_seconds=300)` | `OTPSendOutput(success, channel, identifier, tracking_id="", message="")`, `OTPVerifyOutput(valid, message, remaining_attempts=None, locked=False)` | `OTPServiceLogAdapter` |
-| **OTP Lockout** | `core/services/otp_lockout/` | `LockoutRecordInput(identifier, namespace="auth", max_attempts=5, attempt_timeout=300, lockout_timeout=86400, unlock_token_timeout=86400, target=LockoutTargetSpec(...), otp_namespace=None)`, `LockoutUnlockInput(token, namespace="auth", target=LockoutTargetSpec(...))` | `LockoutStatusOutput(is_locked, remaining_attempts, unlock_token=None, locked_record_pk=None)`, `LockoutUnlockOutput(success, message, unlocked_record_pk=None)` | `OTPLockoutServiceLogAdapter` |
-
-### `LockoutTargetSpec` (caller-owned model specifics)
-Owned in `core/services/otp_lockout/contracts.py`:
-- `model_name: str | None` (e.g. `"users.User"`, resolved lazily via `django.apps.apps.get_model`)
-- `lookup_fields: tuple[str, ...]` (e.g. `("username__iexact", "email__iexact", "phone_number")`)
-- `lock_field: str = "is_active"`
-- `lock_value: Any = False`
-- `unlock_value: Any = True`
-- `identifier_fields: tuple[str, ...]` (e.g. `("username", "email", "phone_number")` for clearing cache keys on unlock)
-
-`OTPLockoutService` owns cache retention (`{schema}:{namespace}_attempts:{id}`, `{schema}:{namespace}_locked:{id}`, `{schema}:{namespace}_unlock_token:{token}`), token generation/validation, and field updates on the caller-specified model, while app-specific email dispatch (`send_account_unlock_email_task`) stays in `core/apps/users` (wired via Email service, not raw `send_mail`).
+Key rules from the current implementation:
+- **No `SINGLETON_IMPORT` for services.** Callers obtain services through `get_<service>_service()` factories because provider selection, credentials, and mock routing vary per call and tenant.
+- **No `*ServiceLogAdapter` classes.** Services call `queue_service_log(service, log_key, input_data, output, idempotency_key=...)`, which dispatches one Celery task (`record_service_log_task`). Registered log models implement `ServiceLogModelMixin.record_service_log(input_data, output, **log_fields)`.
+- **No credentials cached on service instances.** `BaseService.__new__` resolves a string `integration` key to an active tenant `Integration` and chooses `MOCK_SERVICE_CLASS` when `integration.mock` is True. Credentials are not stored on `self`.
+- **Fail-fast log keys.** `log_key=None` logs a warning and skips persistence. An unregistered non-null `log_key` raises `ImproperlyConfigured`.
+- **No model mutations inside OTP services.** `LockoutOTPService` never calls `django_apps.get_model()` or `record.save()`. Callers own model updates through `on_lock` / `on_unlock` callbacks or `pre_otp_*` / `post_otp_*` signals.
 
 ---
 
-## 3. Reuse vs New
+## 2. Service Contracts, Normalization & Append-Only Log Protocol
 
-- **Reuse & Enhance `core/utils/app_settings`:**
-  - Keep `SettingsType.IMPORT` backward compatible (resolves via `import_string` at `__get__`).
-  - Replace `SettingsType.DEFFERED_IMPORT` with `SettingsType.DEFERRED_IMPORT` (`"deferred_import"`) — breaking rename, publish in PR notes: defers importing until `__get__` (safe during `AppRegistryNotReady` startup) and returns the **imported class**.
-  - Add `SettingsType.SINGLETON_IMPORT`: lazily imports target class at `__get__`, instantiates `cls()` once, and caches the singleton instance keyed by `(raw_value, target)` so `override_settings` in tests never leaks stale instances.
-  - Stateless service design: services resolved via `SINGLETON_IMPORT` hold no mutable tenant/request state on `self`; per-call inputs, backends, and adapters are passed cleanly via contracts or constructor/call arguments.
-- **Consolidate Backends (no duplication):**
-  - Move `core/backends/{email,sms,payment}` and eliminate duplicates in `core/utils/backends/{email,sms}` into `core/services/{email,sms,payments}/backends/`.
-  - Update `core/config/settings/base.py` (`EMAIL_BACKEND`), `core/apps/users/app_settings.py`, and `core/apps/integrations/*/app_settings.py` to point directly to `core.services.*` (no shims).
-- **Unified `OTPService`:**
-  - Replaces `BaseOTPService`, `EmailOTPService`, `PhoneOTPService`, and `OTPServiceFactory`.
-  - Switches delivery dynamically by `channel` (`"email"` -> Email service, `"sms"` / `"phone"` -> SMS service).
-  - Keeps user-existence checks (`purpose="login"`) in `core/apps/users` (caller/wrapper) so `OTPService` stays domain-agnostic for non-user models (Issue #37).
-- **Social Auth (`core/apps/users/services/social/`):**
-  - Left in `core/apps/users/services/social/` with a `# TODO:` note to extract IDP token verification into `core/services/` later.
+Every input/output contract passed to `queue_service_log()` subclasses `BaseServiceContract` (`core/services/base.py`) and acts as a **mini-serializer**:
+- `__post_init__` calls `clean()`.
+- `__setattr__` invokes `_clean_<field>(value)` when defined (fixed from 3-arg `hasattr` to `getattr`).
+- `to_dict()` recursively normalizes `Enum`, `date`/`datetime`, dicts, and sequences, with optional `_normalize_<field>(value)` overrides.
 
----
+OTP contracts (`core/services/otp/contracts.py`) own all normalization via `normalize_identifier()` and per-field `_clean_*` hooks (`_clean_channel`, `_clean_identifier`, `_clean_code`, `_clean_token`, `_clean_namespace`). `_clean_channel` accepts only exact `OTPChannelTypes` values (`"phone"` or `"email"` — no `"sms"` alias).
 
-## 4. Database, Caching, Async & Cron
+### Server-side `reference_id` correlation (append-only `OTPLog`)
+- `AbstractOTPLog` inherits `reference_id` from `BaseLogModel` (no migration required).
+- `AbstractOTPLog.record_service_log()` is now strictly **append-only** (always inserts a new row; no lookup/update of prior `SENT` rows).
+- **Server-side cache carries `reference_id` across the lifecycle** (never trusted to the client):
+  1. `SendOTPService.send()` creates `reference_id = input_data.reference_id or str(uuid.uuid4())` and caches it via `BaseOTPService.set_otp_cache(..., reference_id=reference_id)` under `{schema}:{namespace}_ref:{identifier}`.
+  2. `clear_otp_cache()` preserves the `ref` key by default (`clear_ref=False`) so lockout/unlock events can still link to the originating send event.
+  3. `LockoutOTPService` resolves `reference_id` from cache, stores `{"identifier", "reference_id"}` inside the `unlock_token` cache entry, and passes that same `reference_id` to `verify_and_unlock` and `queue_service_log()`.
 
-- **Database:** **N/A** — Zero model changes or migrations. `EmailLog`, `SMSLog`, `PaymentLog`, `OTPLog`, `EmailTemplate`, `SMSTemplate`, `Integration`, and `CustomerIdentification` stay in `core/apps/*` and receive writes through concrete `*ServiceLogAdapter` implementations.
-- **Caching:**
-  - `OTPService`: `{schema}:{namespace}:code:{clean_id}` and `{schema}:{namespace}:attempts:{clean_id}` in `django.core.cache`.
-  - `OTPLockoutService`: `{schema}:{namespace}_attempts:{clean_id}`, `{schema}:{namespace}_locked:{clean_id}`, and `{schema}:{namespace}_unlock_token:{token}` in `django.core.cache`.
-- **Async / Cron:**
-  - Service execution itself is synchronous (meant to be called inside Celery tasks for OTP/OCR/emails, or directly in sync contexts).
-  - Log persistence inside app-side concrete `*ServiceLogAdapter` implementations continues to queue Celery tasks via `queue_task(..., on_commit=False)`.
-  - Fix `send_account_unlock_email_task` in `core/apps/users/tasks.py` to use the Email service instead of `django.core.mail.send_mail`.
-  - Fix pre-existing filter bug in `get_payment_service()` (`integration_key=IntegrationKeyChoices.PAYMENT.value` instead of `label=...`).
+### Unified cache key helper
+All OTP/lockout cache keys use one helper on `BaseOTPService`:
+`BaseOTPService.cache_key(identifier, *, namespace="otp", suffix="")` → `{schema}:{namespace}[_{suffix}]:{identifier}`.
+
+### Redaction rule
+Services strip sensitive fields before calling `queue_service_log()`:
+- `SendOTPService` clears `output.code`.
+- `LockoutOTPService` clears `input_data.identifier`, `input_data.token`, `output.unlock_token`, and `output.identifier`.
 
 ---
 
-## 5. Failure Policy, Retries & Logging
+## 3. Current Service Status
 
-- **Failure Policy:**
-  - Invalid config/channel/provider or missing required target fields: fail fast (`ValueError`, `ImproperlyConfigured`, `InvalidDocumentError`) — no silent fallback ladders (AGENTS.md rule 7).
-  - Transport failures (`EmailService`, `SMSService`, `PaymentService`, `OTPService`): catch execution failure, populate error message/traceback in Output dataclass, invoke `log_adapter` so failure is audited, and return `Output(success=False, ...)`.
-- **Retries:** Owned by Celery task callers (`send_otp_task`, `create_otp_log_task`, `send_account_unlock_email_task`, `process_customer_identification_ocr`), not blocking HTTP threads.
-- **Logging:** Services log structural events (IDs, channel, namespace, status, schema) using `logging.getLogger(__name__)`; never log raw OTP codes, passwords, or PII.
-
----
-
-## 6. Tenancy, Data, Settings & Libraries vs Utils
-
-- **Tenancy:** Cache keys in `OTPService` and `OTPLockoutService` are prefixed with `connection.schema_name`. Concrete adapters run within the active tenant schema and propagate schema context via `queue_task()`.
-- **Data (Fixtures / Seeds):** **N/A** — No fixture or seed JSON changes.
-- **Settings (`app_settings.py`):**
-  - `UsersSettings`: add `OTP_SERVICE` (`SINGLETON_IMPORT` -> `core.services.otp.OTPService`), `OTP_LOCKOUT_SERVICE` (`SINGLETON_IMPORT` -> `core.services.otp_lockout.OTPLockoutService`), update `SMS_BACKEND` default to `core.services.sms.backends.ConsoleSMSBackend`.
-  - `CRMSettings`: add `OCR_SERVICE` (`SINGLETON_IMPORT` -> `core.services.ocr.OCRService`).
-  - `IntegrationsEmailSettings`, `IntegrationsSMSSettings`, `IntegrationsPaymentsSettings`: declare `EMAIL_SERVICE` / `SMS_SERVICE` / `PAYMENT_SERVICE` (`DEFERRED_IMPORT` or `SINGLETON_IMPORT`) and update default `BACKEND` paths to `core.services.*.backends.*`.
-- **Placement (`core/services/` vs `core/libraries/` vs `core/utils/`):**
-  - `core/services/` houses standalone operational capabilities with external I/O, transport, or domain-agnostic workflows, adhering to the same zero-`core.apps.*` rule as `core/libraries/`.
-  - `pyproject.toml`: add `"core/services"` to `testpaths`.
+| Service | Location | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| **Email** | `core/services/email/` | Refactored | `BaseEmailService`, `EmailService`, `MockEmailService`; caller supplies `backend_class`, `log_key`, `default_from_email` |
+| **SMS** | `core/services/sms/` | Refactored | `BaseSMSService`, `SMSService`, `MockSMSService`; caller supplies `backend_class`, `log_key`, `default_from_number` |
+| **OTP (base + signals)** | `core/services/otp/service/base.py`, `signals.py` | Refactored | Single `cache_key()` helper, HMAC hashing, `set_otp_cache`/`get_reference_id`/`clear_otp_cache`, `deliver()` hook with lifecycle signals |
+| **OTP Send** | `core/services/otp/service/send_otp.py` | Refactored | Generates/caches code + `reference_id`, emits `pre_otp_send`/`post_otp_send`, optionally calls injected `delivery_callable` via `deliver()`, queues redacted append-only log |
+| **OTP Lockout** | `core/services/otp/service/lockout_otp.py` | Refactored | Zero model mutations; uses `on_lock`/`on_unlock` callbacks + signals, links `reference_id` from cache, delegates unlock notification to `BaseOTPService.deliver()`, queues redacted append-only log. Legacy `core/services/otp_lockout/` kept until callers migrate |
+| **OTP Verify** | `core/services/otp/service/verify_otp.py` | Refactored | Verifies HMAC digest, clears OTP + `ref` on match, auto-delegates failures to `LockoutOTPService.record_failed_attempt()` (including `on_lock` and `deliver`), emits `pre_otp_verify`/`post_otp_verify`, queues redacted append-only log |
+| **OCR** | `core/services/ocr/` | Refactored | `BaseServiceContract` inputs/outputs, redacted logs, DB-backed `ocr_configuration` from CRM |
+| **Payments** | `core/services/payments/service/` | Refactored | Split into `BasePaymentService`, `PaymentChargeService`, and `PaymentRefundService` (with mock subclasses); zero `core.apps.*` imports, `BaseServiceContract` with JSON-safe `Decimal` serialization, caller-supplied `backend_class`, redacted `source` in logs |
 
 ---
 
-## 7. Backup & Docs Impact
+## 4. Planned Lifecycle Phases (Remaining Work)
 
-- **Backup Need:** **N/A** — No database schema migrations or data mutations.
-- **Docs Impact:**
-  - New: `core/services/Readme.md` (what services are, rules, how to add a service, service catalog + adapters/contracts).
-  - Updated: `core/utils/app_settings/Readme.md` (document `DEFERRED_IMPORT` & `SINGLETON_IMPORT`), `core/apps/crm/Readme.md`, `core/apps/integrations/Readme.md`, `core/apps/users/Readme.md`, `core/utils/Readme.md`, `docs/Readme.md`.
+1. **Phase A — `verify_otp.py` (`VerifyOTPService`)** *(done)*:
+   - Subclasses `BaseOTPService`, reads `reference_id` from cache, auto-triggers `LockoutOTPService.record_failed_attempt()` on mismatch with `on_lock` + `deliver` forwarding, emits `pre_otp_verify`/`post_otp_verify`, redacts `code` before logging, and exports `get_verify_otp_service()`.
+2. **Phase B — Template fixtures & seeders in `core/apps/communications/`** *(done)*:
+   - Renamed `EmailTemplateInterfaceTypeChoices.AUTH` → `OTP_SEND` (`otp_send`) and added `OTP_VERIFICATION` (`otp_verification`) and `ACCOUNT_UNLOCK` (`account_unlock`).
+   - Added `OTP_SEND` (`otp_send`) and `ACCOUNT_UNLOCK` (`account_unlock`) to `SMSTemplateInterfaceTypeChoices` (alongside `otp`).
+   - Added `EmailTemplateFixtureSeeder` and `SMSTemplateFixtureSeeder` (`is_fixture=True`, `GetorCreateObject`, `TENANT_TYPE_ORGANIZATION`) in `core/apps/communications/fixtures/seeder.py`, loading separate formatted `.txt`/`.html` template files via `get_template()` / `get_html_template()`.
+   - Added production JSON metadata and separate `.txt`/`.html` body files under `fixtures/email_template/` and `fixtures/sms_template/`.
+3. **Phase C — `core/apps/users/` call-site migration** *(done)*:
+   - `BaseOTPVerificationSerializer` checks `if is_user_locked(identifier):` and calls `get_verify_otp_service().verify(...)` directly with automatic lockout, `on_lock=lock_user_account`, `deliver=True`, `delivery_callable=deliver_account_unlock_email`, and `template_key="account_unlock"`.
+   - `core/apps/users/utils.py` owns `lock_user_account()` / `unlock_user_account_record()` DB callbacks, `deliver_otp()` / `deliver_account_unlock_email()` delivery hooks, and `get_lockout_otp_service()` helpers (replacing `core.services.otp_lockout` and `LockoutTargetSpec`).
+   - `core/apps/users/tasks.py` calls `get_send_otp_service().send(...)` with `deliver_otp` + `otp_send` template keys, and `send_account_unlock_email_task` renders via `communications.utils.send_email(..., template_key, {"unlock_url": ...})`.
+   - `core/services/__init__.py` exports `get_send_otp_service`, `get_verify_otp_service`, and `get_lockout_otp_service` (replacing the removed `get_otp_service`).
+4. **Phase D — Dedicated `auth_lockout` service & session revocation** *(done)*:
+   - Added `core/services/auth_lockout/` (`AuthLockoutService`, `BaseServiceContract` inputs/outputs, `pre_auth_*`/`post_auth_*` signals, `get_auth_lockout_service()`).
+   - Added `revoke_user_sessions(user)` in `core/apps/users/utils.py` (deletes active Django `Session` rows and blacklists `OutstandingToken` JWT refresh tokens) and invoked it inside `lock_user_account()`, so both OTP and password lockouts revoke active sessions.
+   - Switched `record_user_failed_attempt()`, `is_user_locked()`, `clear_user_attempts()`, and `unlock_user_account()` to `get_auth_lockout_service()` with `log_key=None` (removes `# TODO:` and keeps password failures out of `users.otplog`).
+5. **Phase E — Cleanup & exports** *(done)*:
+   - Retired `core/services/otp_lockout/`, `core/services/otp/old-service.py`, and `core/services/tests/`.
+   - Removed `get_otp_lockout_service` export from `core/services/__init__.py` and updated `core/services/Readme.md` and `core/apps/users/Readme.md`.
+6. **Phase F — Refactor OCR service** *(done)*:
+   - Replaced broken `validate_log_key` / raw-dict `queue_service_log()` usage in `core/services/ocr/service.py` with `BaseServiceContract` + `service=self.service_label` + redacted output (`pdf_bytes` omitted via `_normalize_pdf_bytes`, `data` stripped before queuing).
+   - Added `OCR_CONFIGURATION` (`ocr_configuration`) in `core/apps/crm/interface_types.py`, production fixture `core/apps/crm/fixtures/configuration/ocr_configuration.json`, and `OCR_*` `Configuration` descriptors in `core/apps/crm/app_settings.py`.
+   - Updated `core/apps/crm/tasks.py` to pass all DB-backed OCR parameters (`dpi`, `lang`, `min_chars`, `mask_pii`, `max_size`, `max_pages`) into `OCRInput`, and forwarded `max_size`/`max_pages` to `validate_pdf()`.
+7. **Phase G — Tests:**
+   - Intentionally deferred until Phase F completes. Update unit and workflow tests for split services, `auth_lockout`, session revocation, and refactored OCR.
 
 ---
 
-## 8. Phased Migration Plan (One Phase = One Commit)
+## 5. Open Points
 
-1. **Phase 1 — Branch & Analysis:** `docs/services/analysis.md` on `refactor/37-core-services` *(current phase)*.
-2. **Phase 2 — `app_settings` Types + `core/services/` Foundation:** Update `core/utils/app_settings/types.py` (`DEFERRED_IMPORT`, `SINGLETON_IMPORT`, unit tests), scaffold `core/services/` (`__init__.py`, `base.py`, `Readme.md`), and add `"core/services"` to `pyproject.toml` `testpaths`.
-3. **Phase 3 — Extract OCR Service (`core/services/ocr/`):** Move from `core/apps/crm/services/ocr/`, add `OCRInput` + `OCRServiceLogAdapter` + `OCRService`, delete old `crm/services/ocr/`, update `crm` callers (`app_settings`, `tasks.py`, `serializers.py`), add unit & CRM tests.
-4. **Phase 4 — Extract Email, SMS & Payments Services (`core/services/{email,sms,payments}/`):** Move services + consolidate `core/backends/` & `core/utils/backends/`, add dataclasses & `*ServiceLogAdapter` templates, wire `integrations` adapters/facades + `CRM`/`Users` settings references, remove old service/backend dirs, add unit & integration tests (including Payments).
-5. **Phase 5 — Singular `OTPService` & `OTPLockoutService` (#37):** Implement unified `core/services/otp/` (switching Email/SMS services, namespace-isolated Redis attempt tracking) and `core/services/otp_lockout/` (cache retention owned by service, model specifics passed by caller); wire `core/apps/users` adapters, serializers, tasks (including `send_account_unlock_email_task` via Email service), add `# TODO` on `social`, delete `users/services/otp` & `users/services/auth_lockout.py`, update unit & app workflow tests.
-6. **Phase 6 — Docs, Graphify & Verification:** Update all module `Readme.md`s and `docs/Readme.md`, run `make t`, `poetry run pre-commit run --all-files`, `graphify update .`, and open PR closing `#37`.
+1. **Cache key ownership:** All OTP/lockout cache keys are currently consolidated into `BaseOTPService.cache_key(identifier, *, namespace="otp", suffix="")`. Confirm whether keeping this single helper on `BaseOTPService` is sufficient or if cache-key formatting should be moved out to a host-configurable callback/setting.
+2. **Status choices for lockout/unlock rows in `OTPLog`:** `OTPDeliveryStatusChoices` currently contains `pending`, `sent`, `failed`, `verified`, `expired`. When `users` begins passing `log_key="users.otplog"` to `LockoutOTPService`, consider adding `failed_attempt`, `lockout_triggered`, and `account_unlocked` choices if strict choice validation/display labels are desired.
