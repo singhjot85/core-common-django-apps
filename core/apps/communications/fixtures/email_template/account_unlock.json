@@ -1,0 +1,7 @@
+{
+    "interface_type": "account_unlock",
+    "is_active": true,
+    "subject": "Action required: Unlock your account",
+    "template": "email_template/templates/account_unlock.txt",
+    "html_template": "email_template/templates/account_unlock.html"
+}

@@ -1,7 +1,7 @@
 # Analysis: Core Services, Integrations, and Domain Boundary Refactor
 
 **Branch:** `codex/services-communications-refactor`
-**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, and `lockout_otp` refactored; communications template fixtures/seeders and `users` call-site migration queued as later phases.
+**Status:** In progress — email, SMS, `send_otp`, `verify_otp`, `lockout_otp`, and communications template fixtures/seeders complete; `users` call-site migration queued next.
 
 This document tracks the actual implemented architecture and remaining lifecycle phases. Where it differs from [`plan.md`](./plan.md), the implementation takes precedence.
 
@@ -72,10 +72,11 @@ Services strip sensitive fields before calling `queue_service_log()`:
 
 1. **Phase A — `verify_otp.py` (`VerifyOTPService`)** *(done)*:
    - Subclasses `BaseOTPService`, reads `reference_id` from cache, auto-triggers `LockoutOTPService.record_failed_attempt()` on mismatch with `on_lock` + `deliver` forwarding, emits `pre_otp_verify`/`post_otp_verify`, redacts `code` before logging, and exports `get_verify_otp_service()`.
-2. **Phase B — Template fixtures & seeders in `core/apps/communications/`:**
-   - Load `add-seeder`.
-   - Author production fixtures (`is_fixture=True`) and dev seed JSON for OTP and account-unlock email/SMS templates.
-   - Wire template keys consumed via `delivery_kwargs["template_key"]` from `users` (and future callers).
+2. **Phase B — Template fixtures & seeders in `core/apps/communications/`** *(done)*:
+   - Renamed `EmailTemplateInterfaceTypeChoices.AUTH` → `OTP_SEND` (`otp_send`) and added `OTP_VERIFICATION` (`otp_verification`) and `ACCOUNT_UNLOCK` (`account_unlock`).
+   - Added `OTP_SEND` (`otp_send`) and `ACCOUNT_UNLOCK` (`account_unlock`) to `SMSTemplateInterfaceTypeChoices` (alongside `otp`).
+   - Added `EmailTemplateFixtureSeeder` and `SMSTemplateFixtureSeeder` (`is_fixture=True`, `GetorCreateObject`, `TENANT_TYPE_ORGANIZATION`) in `core/apps/communications/fixtures/seeder.py`, loading separate formatted `.txt`/`.html` template files via `get_template()` / `get_html_template()`.
+   - Added production JSON metadata and separate `.txt`/`.html` body files under `fixtures/email_template/` and `fixtures/sms_template/`.
 3. **Phase C — `core/apps/users/` call-site migration:**
    - Replace manual lockout orchestration with:
      `if not is_locked(): verify_otp_service().verify(...)`

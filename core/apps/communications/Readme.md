@@ -38,3 +38,7 @@ Set `EMAIL_INTEGRATION` to a key such as `sendgrid.email` or `SMS_INTEGRATION` t
 `core.apps.communications` exports `app_settings` and the four `get_*_model()` functions. `core.apps.communications.utils` exposes `send_email(to, template_name, rendering_context)` and `send_sms(to, template_name, rendering_context)`. Each resolves and renders a template in the active tenant schema, sends it through the configured service, and returns the full `EmailOutput` or `SMSOutput`. Callers supply only the recipient, template interface type, and rendering context.
 
 The app registers its log models under `communications.emaillog` and `communications.smslog`. Template models are resolved through the four model getters and need no registry. Services queue delivery log writes through the shared service log task after the transaction commits. Logging and delivery are separate operations; see the [service guide](../../services/Readme.md) for the generic log path.
+
+## Fixtures
+
+Production template fixtures live under `fixtures/email_template/` (`otp_send`, `otp_verification`, `account_unlock`) and `fixtures/sms_template/` (`otp`, `otp_send`, `account_unlock`). Formatted `.txt` and `.html` bodies sit in each folder's `templates/` subdirectory and are loaded by `EmailTemplateFixtureSeeder` and `SMSTemplateFixtureSeeder` via `get_template()` / `get_html_template()`. Both seeders run per organization tenant schema via `SeedFixtures` using `GetorCreateObject` so existing host-customized templates are preserved.

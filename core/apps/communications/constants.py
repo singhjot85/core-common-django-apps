@@ -27,6 +27,8 @@ class SMSTemplateInterfaceTypeChoices(models.TextChoices):
 
     GENERAL = "general", _("General")
     OTP = "otp", _("OTP Verification")
+    OTP_SEND = "otp_send", _("OTP Send")
+    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
 
 
 class EmailLogStatusChoices(models.TextChoices):
@@ -46,6 +48,8 @@ class EmailTemplateInterfaceTypeChoices(models.TextChoices):
     """
 
     GENERAL = "general", _("General")
-    AUTH = "auth", _("Authentication")
+    OTP_SEND = "otp_send", _("OTP Send")
+    OTP_VERIFICATION = "otp_verification", _("OTP Verification")
+    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
     NOTIFICATION = "notification", _("Notification")
     INVOICE = "invoice", _("Invoice")

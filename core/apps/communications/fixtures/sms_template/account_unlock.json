@@ -1,0 +1,5 @@
+{
+    "interface_type": "account_unlock",
+    "is_active": true,
+    "template": "sms_template/templates/account_unlock.txt"
+}
