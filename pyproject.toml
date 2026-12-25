@@ -30,7 +30,7 @@ dependencies = [
     "drf-nested-routers (>=0.95.3,<0.96.0)",
     "django-storages (>=1.14.6,<2.0.0)",
     "django-jsonform (>=2.23.2,<3.0.0)",
-    "cryptography (>=44.0.0,<47.0.0)",
+    "cryptography (>=44.0.0)",
 ]
 
 

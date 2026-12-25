@@ -89,14 +89,14 @@ class KeyRotationService:
                 self._retire_and_replace_for_revocation(target, db_alias)
             else:
                 self._ensure_other_primary_exists(target, db_alias)
-            target.status = KeyStatus.REVOKING
-            target.is_primary = False
-            if target.retired_at is None:
-                target.retired_at = timezone.now()
-            target.save(
-                using=db_alias,
-                update_fields=["status", "is_primary", "retired_at", "modified"],
-            )
+                target.status = KeyStatus.REVOKING
+                target.is_primary = False
+                if target.retired_at is None:
+                    target.retired_at = timezone.now()
+                target.save(
+                    using=db_alias,
+                    update_fields=["status", "is_primary", "retired_at", "modified"],
+                )
             self._key_manager.schedule_key_invalidation(target.pk, using=db_alias)
             return target
 

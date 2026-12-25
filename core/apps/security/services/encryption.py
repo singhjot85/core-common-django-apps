@@ -120,8 +120,8 @@ class EncryptionService:
         """
         _check_dek(raw_dek)
         _check_algorithm(algorithm)
-        if not key_id:
-            raise EncryptionError("Encryption requires a non-empty key_id.")
+        if not key_id or ":" in key_id:
+            raise EncryptionError("Encryption requires a non-empty key_id without ':'.")
         data = plaintext.encode("utf-8")
         aad_bytes = aad or b""
         payload = _ENCRYPTORS[algorithm](data, raw_dek, aad_bytes)
@@ -195,7 +195,7 @@ def _decode_token(token: str) -> bytes:
     Decode a urlsafe-base64 envelope payload strictly.
     """
     try:
-        return base64.urlsafe_b64decode(token.encode("ascii"))
+        return base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
     except (ValueError, binascii.Error) as exc:
         raise DecryptionError("Malformed base64 ciphertext payload.") from exc
 
@@ -255,11 +255,12 @@ def _derive_cbc_subkeys(raw_dek: bytes) -> tuple[bytes, bytes]:
 
 def _compute_cbc_mac(mac_key: bytes, iv: bytes, ciphertext: bytes, aad: bytes) -> bytes:
     """
-    Compute HMAC-SHA256 over IV, ciphertext, and canonical AAD (Encrypt-then-MAC).
+    Compute HMAC-SHA256 over IV, ciphertext, and length-prefixed AAD (Encrypt-then-MAC).
     """
     mac = hmac.new(mac_key, digestmod=hashlib.sha256)
     mac.update(iv)
     mac.update(ciphertext)
+    mac.update(len(aad).to_bytes(4, "big"))
     mac.update(aad)
     return mac.digest()
 

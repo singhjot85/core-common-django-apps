@@ -277,9 +277,17 @@ class EncryptedFieldModelMixin(models.Model):
         """
         Encrypt only dirty encrypted fields when already on the current primary key.
         """
+        update_fields = kwargs.get("update_fields")
+        allowed = set(update_fields) if update_fields is not None else None
         dirty: set[str] = self.__dict__.get(_DIRTY_ATTR, set())
+        cache: dict[str, Any] = self.__dict__.get(_CACHE_ATTR, {})
+        processed: set[str] = set()
         for field in encrypted_fields:
             if field.name not in dirty:
+                continue
+            if allowed is not None and (
+                field.name not in allowed and field.attname not in allowed
+            ):
                 continue
             raw = self.__dict__.get(field.attname)
             self.__dict__[field.attname] = field.encrypt_value(
@@ -289,10 +297,18 @@ class EncryptedFieldModelMixin(models.Model):
                 using=using,
                 key_manager=manager,
             )
+            processed.add(field.name)
         super().save(*args, **kwargs)
-        self.__dict__[_DIRTY_ATTR] = set()
-        self.__dict__[_CACHE_ATTR] = {}
-        self._snapshot_encrypted_state()
+        if allowed is None:
+            self.__dict__[_DIRTY_ATTR] = set()
+            self.__dict__[_CACHE_ATTR] = {}
+            self._snapshot_encrypted_state()
+        else:
+            dirty.difference_update(processed)
+            for field in encrypted_fields:
+                if field.name in processed:
+                    cache.pop(field.attname, None)
+            self._snapshot_encrypted_state(update_only=allowed)
 
     def _save_with_migration(
         self,

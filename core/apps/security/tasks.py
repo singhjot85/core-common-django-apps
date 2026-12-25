@@ -39,6 +39,7 @@ def migrate_key_batch_task(
     model_label: str,
     batch_size: int | None = None,
     db_alias: str | None = None,
+    retry_attempt: int = 0,
 ) -> int:
     """
     Migrate one bounded batch of rows from ``key_id`` to the active primary DEK.
@@ -71,6 +72,7 @@ def migrate_key_batch_task(
             batch_size=effective_batch,
             db_alias=db_alias,
             last_pk=last_pk,
+            retry_attempt=retry_attempt,
             key_manager=key_manager,
             rotation_service=rotation_service,
         )
@@ -142,6 +144,7 @@ def _schedule_follow_up_task(
     batch_size: int,
     db_alias: str | None,
     last_pk: str | None,
+    retry_attempt: int,
     key_manager: KeyManager,
     rotation_service: KeyRotationService,
 ) -> None:
@@ -151,7 +154,12 @@ def _schedule_follow_up_task(
     queryset = model.objects.using(db_alias) if db_alias else model.objects
     has_more = queryset.filter(security_key_id=key_id).exists()
     if has_more:
-        suffix = last_pk or "retry"
+        if last_pk is not None:
+            suffix = last_pk
+            next_retry = 0
+        else:
+            next_retry = retry_attempt + 1
+            suffix = f"retry-{next_retry}"
         queue_task(
             MIGRATE_BATCH_TASK_PATH,
             schema_name=schema_name,
@@ -159,6 +167,7 @@ def _schedule_follow_up_task(
             model_label=model_label,
             batch_size=batch_size,
             db_alias=db_alias,
+            retry_attempt=next_retry,
             on_commit=True,
             idempotency_key=f"security-migrate:{schema_name}:{key_id}:{model_label}:{suffix}",
         )
