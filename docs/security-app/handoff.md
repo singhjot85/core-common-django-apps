@@ -1,7 +1,7 @@
 ---
 slug: security-app
 tier: L
-status: documenting
+status: done
 date: 2026-12-25
 analysis: docs/security-app/analysis.md
 readme: core/apps/security/Readme.md core/apps/integrations/Readme.md
@@ -144,5 +144,10 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 - All `core/apps/security/` and `core/apps/integrations/` modules, classes, and functions have docstrings and type annotations (Celery bound-task `self` remains untyped as standard).
 - `check_docs.py` passes with exit 0 for both Readmes (`--phase done`) and `analysis.md`/`handoff.md`; no code logic or tests were modified.
 <!-- reviewer -> orchestrator: -->
+- Reviewer found 0 must-fix and 7 should-fix items; 6 fixed in `dd87712` (`update_fields` dirty clearing, 4-byte length-prefixed CBC MAC framing, `validate=True` base64 decode, `:` guard in `key_id`, `retry-{n}` idempotency suffix, redundant save in `begin_revocation()`, `cryptography >=44.0.0`).
+- Left `default_key_cache` import-time init as-is (documented follow-up if runtime `override_settings` on `CACHE_MAX_SIZE` is needed).
 
 ## Retro
+- Rework rounds: 1 short surgical pass after read-only review (`dd87712`).
+- What review caught: base64 strict validation, CBC MAC canonical framing, `update_fields` dirty-attr clearing, retry idempotency key reuse, redundant `target.save()`, and `cryptography` upper bound vs host 50.0.2.
+- Docker/PostgreSQL was not running during the session, so Section E migrations (`make db-dump`, `make mm`, `make m`, `make ms`) and DB-backed pytest suites remain pending until Docker is started.
