@@ -13,7 +13,7 @@ from core.apps.security.constants import (
     KeyProviderType,
     KeyStatus,
 )
-from core.apps.security.providers import get_key_provider
+from core.apps.security.utils import get_key_provider
 
 SecurityKey = get_security_key_model()
 

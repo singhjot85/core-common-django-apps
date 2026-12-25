@@ -9,22 +9,20 @@ from django.db import transaction
 
 from core.apps.security import app_settings, get_security_key_model
 from core.apps.security.cache import CacheKey, KeyCache
-from core.apps.security.constants import KeyStatus
+from core.apps.security.constants import DEK_BYTES, KeyStatus
 from core.apps.security.exceptions import (
     KeyNotActiveError,
     KeyNotFoundError,
     KeyRevokedError,
 )
 from core.apps.security.locking import exclusive_key_lock, get_schema_and_alias
-from core.apps.security.providers import get_key_provider
 from core.apps.security.services.encryption import EncryptionService
+from core.apps.security.utils import get_key_provider
 
 if typing.TYPE_CHECKING:
     from uuid import UUID
 
     from core.apps.security.models_abstract import AbstractSecurityKey
-
-_DEK_BYTES = 32
 
 default_key_cache = KeyCache(
     max_size=app_settings.CACHE_MAX_SIZE,
@@ -241,11 +239,11 @@ class KeyManager:
         # Validate algorithm before generating or persisting key material.
         EncryptionService.encrypt(
             "",
-            raw_dek=b"\x00" * _DEK_BYTES,
+            raw_dek=b"\x00" * DEK_BYTES,
             key_id="check",
             algorithm=algorithm,
         )
-        raw_dek = os.urandom(_DEK_BYTES)
+        raw_dek = os.urandom(DEK_BYTES)
         wrapped = provider.wrap_key(raw_dek, provider_key_id)
         security_key_model = get_security_key_model()
         return security_key_model.objects.using(db_alias).create(

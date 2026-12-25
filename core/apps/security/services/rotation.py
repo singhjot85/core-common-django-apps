@@ -46,8 +46,26 @@ class KeyRotationService:
         """
         Retire the current primary key and atomically promote a new ACTIVE key.
 
-        Returns ``(new_primary, old_retired)``. Cache invalidation is scheduled
-        via ``transaction.on_commit``.
+        Runs inside ``exclusive_key_lock()``, which opens a ``transaction.atomic``
+        block and acquires ``pg_advisory_xact_lock`` for the active schema before
+        locking the current primary row with ``select_for_update()``.
+
+        Side effects:
+        - Marks the old primary ``RETIRED`` and clears ``is_primary``.
+        - Inserts a new ``ACTIVE`` primary ``SecurityKey`` row.
+        - Schedules process-local cache invalidation via ``transaction.on_commit``.
+
+        Args:
+            algorithm (str, optional): Algorithm for the replacement DEK.
+                Defaults to ``app_settings.DEFAULT_ALGORITHM``.
+            using (str, optional): Database alias override.
+
+        Returns:
+            tuple[AbstractSecurityKey, AbstractSecurityKey]: ``(new_primary, old_retired)``.
+
+        Raises:
+            KeyNotFoundError: No ACTIVE primary key exists in this schema.
+            InvalidKeyTransitionError: Old key cannot transition to ``RETIRED``.
         """
         with exclusive_key_lock(using=using):
             db_alias, _ = get_schema_and_alias(using)
@@ -76,6 +94,29 @@ class KeyRotationService:
     ) -> "AbstractSecurityKey":
         """
         Transition a key to ``REVOKING``, rotating a replacement primary if active.
+
+        Runs inside ``exclusive_key_lock()``, which opens a ``transaction.atomic``
+        block and acquires ``pg_advisory_xact_lock`` for the schema before
+        locking the target row with ``select_for_update()``.
+
+        Side effects:
+        - Updates target ``SecurityKey`` status to ``REVOKING``.
+        - Inserts a new ``ACTIVE`` primary when revoking the current primary.
+        - Schedules process-local cache invalidation via ``transaction.on_commit``.
+
+        Args:
+            key_id (UUID | str): Primary key of the ``SecurityKey`` to revoke.
+            replace_primary (bool, optional): Allow rotating a new primary when
+                ``key_id`` is currently ``ACTIVE``. Defaults to True.
+            using (str, optional): Database alias override.
+
+        Returns:
+            AbstractSecurityKey: The updated key now in ``REVOKING`` state.
+
+        Raises:
+            KeyNotFoundError: Target key does not exist in this schema.
+            KeyRevocationBlockedError: No replacement primary is allowed or exists.
+            InvalidKeyTransitionError: Current status cannot move to ``REVOKING``.
         """
         with exclusive_key_lock(using=using):
             db_alias, _ = get_schema_and_alias(using)
@@ -134,6 +175,26 @@ class KeyRotationService:
     ) -> "AbstractSecurityKey":
         """
         Mark a ``REVOKING`` key ``REVOKED`` once zero live rows reference it.
+
+        Runs inside ``exclusive_key_lock()``, which opens a ``transaction.atomic``
+        block and acquires ``pg_advisory_xact_lock`` for the schema before
+        locking the target row with ``select_for_update()``.
+
+        Side effects:
+        - Updates target ``SecurityKey`` status to ``REVOKED`` and sets ``revoked_at``.
+        - Schedules process-local cache invalidation via ``transaction.on_commit``.
+
+        Args:
+            key_id (UUID | str): Primary key of the ``REVOKING`` key.
+            using (str, optional): Database alias override.
+
+        Returns:
+            AbstractSecurityKey: The finalized ``REVOKED`` key instance.
+
+        Raises:
+            KeyNotFoundError: Target key does not exist in this schema.
+            InvalidKeyTransitionError: Target key is not in ``REVOKING`` state.
+            KeyRevocationBlockedError: One or more live rows still reference ``key_id``.
         """
         with exclusive_key_lock(using=using):
             db_alias, _ = get_schema_and_alias(using)

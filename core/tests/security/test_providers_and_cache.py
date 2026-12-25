@@ -7,9 +7,15 @@ import threading
 import pytest
 
 from core.apps.security.cache import KeyCache
+from core.apps.security.constants import KeyProviderType
 from core.apps.security.exceptions import KeyProviderError
 from core.apps.security.factories import make_test_kek
-from core.apps.security.providers import EnvironmentKeyProvider, get_key_provider
+from core.apps.security.providers import EnvironmentKeyProvider
+from core.apps.security.registry import (
+    encryption_algorithm_registry,
+    key_provider_registry,
+)
+from core.apps.security.utils import get_key_provider
 
 
 def _set_keks(settings, keks: dict[str, str], active_id: str) -> None:
@@ -110,8 +116,16 @@ class TestEnvironmentKeyProvider:
         assert provider.unwrap_key(wrapped_v2, "kek-v2") == dek_v2
 
     def test_get_key_provider_rejects_unknown_type(self) -> None:
-        """Factory returns EnvironmentKeyProvider for ENV and rejects unknown names."""
-        assert isinstance(get_key_provider("ENV"), EnvironmentKeyProvider)
+        """
+        Resolve ENV from ClassRegistry and fail closed for unregistered providers.
+        """
+        assert isinstance(get_key_provider(KeyProviderType.ENV), EnvironmentKeyProvider)
+        assert key_provider_registry.get(KeyProviderType.ENV) is EnvironmentKeyProvider
+        assert KeyProviderType.AWS_KMS.value == "AWS_KMS"
+        assert encryption_algorithm_registry.get("fernet") is not None
+
+        with pytest.raises(KeyProviderError, match="Unsupported key provider"):
+            get_key_provider(KeyProviderType.AWS_KMS)
 
         with pytest.raises(KeyProviderError, match="Unsupported key provider"):
             get_key_provider("UNKNOWN_KMS")
