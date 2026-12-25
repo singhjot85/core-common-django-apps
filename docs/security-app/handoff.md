@@ -127,11 +127,11 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 
 ## Handoff notes
 <!-- implementer -> tester: -->
-- Sections A + B implemented on `feature/security-app`: `cryptography` added to `pyproject.toml`, `SECURITY_APP` / `SECURITY_SECURITY_KEY_MODEL` registered in public and tenant app lists, and `CORE_SECURITY_SETTINGS` wired in `sample_project/config/settings/{local,test}.py` with `fernet` default and non-secret dev/test KEKs (plus `security` in `MIGRATION_MODULES`).
-- `core/apps/security/` created with `AbstractSecurityKey` (conditional unique `is_primary=True`, `CheckConstraint` binding `ACTIVE` <-> `is_primary=True`, unique `version`, FSM transition guards), swappable `SecurityKey`, `SecurityKeyAdmin` (`CoreAdminBase` excluding `encrypted_key`), and `SecurityKeyFactory`.
-- `EnvironmentKeyProvider` (AES-256-GCM wrapping, fail closed), deterministic SHA-256 PostgreSQL advisory locks (`locking.py`), and bounded process-local TTL + single-flight cache (`cache.py`) implemented.
-- `EncryptionService` (`fernet`, `aes-256-gcm` with AAD, `aes-256-cbc` Encrypt-then-MAC with AAD, `enc:v1:<alg>:<key_id>:...`), `KeyManager`, and `KeyRotationService` (with `apps.get_models()` discovery and `queue_task()` revocation hook, no top-level `tasks.py` import yet) implemented.
-- Sections C–F (`fields.py`, `mixins.py`, `tasks.py`, `integrations/`, migrations, and tests) are intentionally untouched and remain next. `cryptography` is not yet installed in the host/Docker image, so runtime tests/migrations were not executed here.
+- Sections A–D implemented on `feature/security-app`: `cryptography`, `SECURITY_APP`/`SECURITY_SECURITY_KEY_MODEL`, `CORE_SECURITY_SETTINGS`, `AbstractSecurityKey`/`SecurityKey`/`SecurityKeyAdmin`/`SecurityKeyFactory`, `EnvironmentKeyProvider`, advisory locks, TTL single-flight cache, `EncryptionService`, `KeyManager`, and `KeyRotationService`.
+- Section C added: `core/apps/security/fields.py` (`EncryptedFieldMixin`, `EncryptedCharField`, `EncryptedTextField`, `EncryptedJSONField` key-by-key default + `whole_document=True`, model-aware descriptors, no thread-locals, double-encryption guard, fail closed), `mixins.py` (`EncryptedFieldModelMixin` with `PROTECT` FK, `shared_key_lock` + `select_for_update()` lazy rotation, conflict detection, expanded `update_fields`, bulk write guards), and `tasks.py` (`migrate_key_batch_task`, `finalize_key_revocation_task` with `skip_locked=True` and `schema_context`).
+- Section D updated: `AbstractCredentialsManager` inherits `(EncryptedFieldModelMixin, BaseModel)` with `EncryptedJSONField`, `get_credentials()` / `set_credentials()`, PEM validator (`core/apps/integrations/validators.py`), `CoreAdminBase` excluding `details` in `integrations/admin.py`, and `CredentialsManagerFactory` wiring `security_key`.
+- Section E NOT run: Docker containers are not running (`docker ps` empty), so `make db-dump`, `make mm APP_LABEL=security`, and `make mm APP_LABEL=integrations` could not be executed.
+- Host `poetry run python` has `cryptography 50.0.2`; rebuild/start Docker with updated deps and generate/apply migrations after `make db-dump` before running full Django/DB tests.
 <!-- tester -> docs: -->
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->

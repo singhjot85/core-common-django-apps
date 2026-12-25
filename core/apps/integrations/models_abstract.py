@@ -2,6 +2,8 @@
 Abstract base models and upload path generators for integrations and credentials.
 """
 
+from typing import Any
+
 from django.conf import settings
 from django.db import connection, models
 from django.utils.translation import gettext_lazy as _
@@ -10,10 +12,15 @@ from core.apps.integrations.constants import (
     CredentialsNameChoices,
     IntegrationKeyChoices,
 )
+from core.apps.integrations.validators import validate_credential_pem_file
+from core.apps.security.fields import EncryptedJSONField
+from core.apps.security.mixins import EncryptedFieldModelMixin
 from core.utils.models import BaseModel
 
 
-def get_credentials_file_path(instance, filename: str) -> str:
+def get_credentials_file_path(
+    instance: "AbstractCredentialsManager", filename: str
+) -> str:
     """
     Generate dynamic schema-aware upload path for credentials files.
 
@@ -24,24 +31,25 @@ def get_credentials_file_path(instance, filename: str) -> str:
     Returns:
         str: Schema-prefixed storage path for file uploads.
     """
-    name = getattr(instance, "name", "credentials")
+    name = instance.name or "credentials"
     return f"{connection.schema_name}/credentials/{name}_{filename}"
 
 
-class AbstractCredentialsManager(BaseModel):
+class AbstractCredentialsManager(EncryptedFieldModelMixin, BaseModel):
     """
     Manage provider credentials, secrets, tokens, or configuration key files.
 
-    Provides tenant-scoped credential storage with optional expiration tracking
-    and schema-isolated file attachments (such as APNs certificates or service accounts).
+    Provides tenant-scoped envelope-encrypted credential storage with optional
+    expiration tracking and validated schema-isolated PEM file attachments.
 
     Relations:
+        security_key (ForeignKey): Schema-local DEK protecting ``details``.
         integrations (ReverseForeignKey): Integration records referencing these credentials.
 
     Attributes:
         name (str): Provider choice name from ``CredentialsNameChoices``.
-        details (dict): Structured JSON dictionary containing API secrets and keys.
-        file (FieldFile): Optional key or certificate file stored in schema path.
+        details (dict): Encrypted JSON dictionary containing API secrets and keys.
+        file (FieldFile): Optional validated PEM key or certificate file.
         expires_on (datetime): Optional expiration timestamp for the credential.
     """
 
@@ -53,20 +61,21 @@ class AbstractCredentialsManager(BaseModel):
         default=CredentialsNameChoices.CUSTOM,
         verbose_name=_("Provider Name"),
     )
-    details = models.JSONField(
+    details = EncryptedJSONField(
         default=dict,
         blank=True,
         verbose_name=_("Credential Details"),
         help_text=_(
-            "JSON payload containing API credentials (API key, secret, auth tokens)."
+            "Encrypted JSON payload containing API credentials (key-by-key default)."
         ),
     )
     file = models.FileField(
         upload_to=CREDENTIAL_FILE_CALLABLE,
         null=True,
         blank=True,
+        validators=[validate_credential_pem_file],
         verbose_name=_("Credential File"),
-        help_text=_("Optional key file (e.g. JSON service account, APNs .p8, certs)."),
+        help_text=_("Optional validated PEM key or certificate file."),
     )
     expires_on = models.DateTimeField(
         null=True,
@@ -82,12 +91,32 @@ class AbstractCredentialsManager(BaseModel):
 
     def __str__(self) -> str:
         """
-        Return the display label and primary key for the credentials instance.
+        Return the display label and primary key without exposing decrypted secrets.
 
         Returns:
             str: Formatted provider name display with primary key.
         """
         return f"{self.get_name_display()} ({self.pk})"
+
+    def get_credentials(self) -> dict[str, Any]:
+        """
+        Return the decrypted credential dictionary from ``details``.
+        """
+        value = self.details
+        if value is None:
+            return {}
+        if not isinstance(value, dict):
+            raise TypeError("Credential details must decrypt to a dictionary.")
+        return dict(value)
+
+    def set_credentials(self, data: dict[str, Any]) -> None:
+        """
+        Assign a plaintext credential dictionary and persist it encrypted via ``save()``.
+        """
+        if not isinstance(data, dict):
+            raise TypeError("Credentials data must be a dictionary.")
+        self.details = dict(data)
+        self.save()
 
 
 class AbstractIntegration(BaseModel):
