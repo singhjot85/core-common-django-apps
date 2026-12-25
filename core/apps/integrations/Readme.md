@@ -1,39 +1,58 @@
+---
+kind: app
+status: draft
+verified-against:
+---
 # Integrations
 
-`core.apps.integrations` stores each tenant's provider configuration and credentials. It also houses provider-specific clients. Email and SMS templates, delivery logs, and application-facing send helpers belong to [communications](../communications/Readme.md); reusable delivery workflows belong to [services](../../services/Readme.md).
+## Purpose
+`core.apps.integrations` stores each tenant's provider configuration and encrypted credentials, and houses provider-specific clients (`SendGridEmailBackend`, `TwilioSMSBackend`). Email and SMS templates, delivery logs, and application-facing send helpers belong to [communications](../communications/Readme.md); reusable delivery workflows belong to [services](../../services/Readme.md). All credential encryption, key selection, and rotation are delegated to [security](../security/Readme.md).
 
-## Tenant models
+## Data Model (ER)
+| Model | Swappable Key | Schema | Role |
+| --- | --- | --- | --- |
+| `AbstractIntegration` | `INTEGRATIONS_INTEGRATION_MODEL` | tenant | Identifies a provider capability, active state, mock mode, and optional credentials. |
+| `AbstractCredentialsManager` | `INTEGRATIONS_CREDENTIALS_MANAGER_MODEL` | tenant | Inherits `EncryptedFieldModelMixin`; stores encrypted provider `details`, optional validated credential `file`, and optional expiry. |
 
-| Model | Host swappable setting | Role |
+```mermaid
+erDiagram
+    SECURITY_KEY ||--o{ CREDENTIALS_MANAGER : "protects (PROTECT FK)"
+    CREDENTIALS_MANAGER ||--o{ INTEGRATION : credentials
+    CREDENTIALS_MANAGER {
+        uuid id PK
+        uuid security_key_id FK
+        string name
+        json details "EncryptedJSONField (key-by-key)"
+        file file "Validated PEM, private schema path"
+        datetime expires_on
+    }
+    INTEGRATION {
+        uuid id PK
+        uuid credentials_id FK
+        string integration_key
+        string label
+        bool is_active
+        bool has_webhooks
+        bool mock
+    }
+```
+
+An `Integration` references a `CredentialsManager` through a nullable foreign key. Its `integration_key` identifies a provider and capability (for example `twilio.sms` or `sendgrid.email`); the current PostgreSQL schema selects the tenant. `CredentialsManager.details` is stored via `EncryptedJSONField` (key-by-key default) bound to the instance's `security_key`. Uploaded files are validated for allowed cryptographic format (PEM) and size, and stored under `<schema>/credentials/`.
+
+## Public Interface
+| Surface | Signature / Path | Notes |
 | --- | --- | --- |
-| `Integration` | `INTEGRATIONS_INTEGRATION_MODEL` | Identifies a provider capability, active state, mock mode, and optional credentials. |
-| `CredentialsManager` | `INTEGRATIONS_CREDENTIALS_MANAGER_MODEL` | Holds provider details, an optional credential file, and optional expiry time. |
+| Getter | `get_integration_model()` | Resolve the host's configured `Integration` model |
+| Getter | `get_credentials_manager_model()` | Resolve the configured `CredentialsManager` model |
+| Method | `CredentialsManager.get_credentials()` | Return decrypted credential dict from `details` |
+| Method | `CredentialsManager.set_credentials(data)` | Persist plaintext credential dict via `save()` (encrypted by `security`) |
+| Setting | `app_settings` | Access `IntegrationsSettings` |
+| Factory | `IntegrationFactory`, `CredentialsManagerFactory` | Create integration models in development and tests |
+| Facade | `core.apps.integrations.utils.send_email` / `send_sms` | Compatibility imports forwarding to communications helpers |
 
-An `Integration` points to a `CredentialsManager` through a nullable foreign key. Its `integration_key` identifies a specific provider and capability, such as `twilio.sms` or `sendgrid.email`; it is not a tenant identifier. The current schema selects the tenant. `label` distinguishes configurations, `is_active` records whether a configuration can be selected, and `mock` requests mock delivery. Credential files are stored under a path prefixed with the current tenant schema. Treat `details` and files as secrets; keep them out of service logs.
+Provider implementations live under `providers/email/sendgrid.py` (`SendGridEmailBackend`) and `providers/sms/twilio.py` (`TwilioSMSBackend`). There are no HTTP endpoints or scheduled tasks in this root app. The old `integrations.email` and `integrations.sms` Django apps have been removed; the optional [payments app](./payments/Readme.md) remains separate.
 
-`IntegrationKeyChoices` describes provider capabilities: `twilio.sms`, `sendgrid.email`, `aws_ses.email`, `aws_sns.sms`, `razorpay.payment`, `stripe.payment`, `google_maps.maps`, and `custom.other`. `CredentialsNameChoices` continues to identify the credential provider, such as `TWILIO` or `SENDGRID`. A Twilio SMS integration can therefore reference a credentials row named `TWILIO`.
-
-The models are abstract in `models_abstract.py`. Default concrete models and their swappable declarations are in `models.py`. Hosts can substitute models using the settings above and must provide their migrations.
-
-## Provider code and service selection
-
-| Location | Implementation | Service contract |
-| --- | --- | --- |
-| `providers/email/sendgrid.py` | `SendGridEmailBackend` | Django email backend used by the email service. |
-| `providers/sms/twilio.py` | `TwilioSMSBackend` | SMS backend used by the SMS service. |
-
-The [communications app](../communications/Readme.md) passes its configured email or SMS provider key to the unchanged `get_email_service()` or `get_sms_service()` getter. `BaseService` stores that argument on `_integration`, resolves an active matching tenant record, extracts its credentials, and uses its `mock` flag. Without a configured provider key, the service does not query an integration record. Default email and SMS backend classes come from `CORE_COMMUNICATIONS_SETTINGS`; payment defaults come from the optional [payments app](./payments/Readme.md). Provider-specific classes live here, while their interfaces live with the services.
-
-The old `integrations.email` and `integrations.sms` Django apps have been removed. Hosts install `core.apps.communications` for email and SMS models and configure its swappable model keys. The optional payments app remains separate.
-
-## Public surface
-
-| Import | Purpose |
-| --- | --- |
-| `get_integration_model()` | Resolve the host's configured `Integration` model. |
-| `get_credentials_manager_model()` | Resolve the configured credential model. |
-| `app_settings` | Access `IntegrationsSettings`; it declares no provider backend defaults. |
-| `IntegrationFactory`, `CredentialsManagerFactory` | Create the two root models in development and tests. |
-| `core.apps.integrations.utils.send_email` / `send_sms` | Compatibility imports that forward to communications helpers. |
-
-There are no HTTP endpoints or scheduled tasks in this root app. Email and SMS send helpers, templates, and delivery logs are documented in [communications](../communications/Readme.md). Domain log models register with the generic service log task through the [services layer](../../services/Readme.md).
+## Gotchas
+- **Secrets handling:** `CredentialsManagerAdmin` uses `CoreAdminBase` and excludes plaintext `details` from display/list views; `__str__` never includes credential values or decrypted secrets.
+- **File validation:** Only valid PEM content within the configured size limit is accepted; extension and MIME type alone are not trusted.
+- **File encryption boundary:** At-rest file blob encryption in external object storage is intentionally out of scope for this change; only `details` JSON is envelope-encrypted via `security`.
