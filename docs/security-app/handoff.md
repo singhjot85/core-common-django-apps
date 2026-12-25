@@ -1,7 +1,7 @@
 ---
 slug: security-app
 tier: L
-status: implementing
+status: testing
 date: 2026-12-25
 analysis: docs/security-app/analysis.md
 readme: core/apps/security/Readme.md core/apps/integrations/Readme.md
@@ -133,6 +133,10 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 - Section E NOT run: Docker containers are not running (`docker ps` empty), so `make db-dump`, `make mm APP_LABEL=security`, and `make mm APP_LABEL=integrations` could not be executed.
 - Host `poetry run python` has `cryptography 50.0.2`; rebuild/start Docker with updated deps and generate/apply migrations after `make db-dump` before running full Django/DB tests.
 <!-- tester -> docs: -->
+- Added Section F test suite in `core/tests/security/` (encryption, providers/cache, FSM transitions + constraints, fields/mixin, rotation flows, tenant isolation) and extended `core/tests/integrations/test_models.py` with `get_credentials()`/`set_credentials()`, `__str__` secret-leak guard, and PEM validator tests.
+- Verified all 75 non-DB unit tests pass on host via `poetry run pytest --noconftest` (0.26s); `core/tests/conftest.py` has an autouse `provision_test_tenant` fixture that requires Postgres, so `--noconftest` is needed for host-only runs.
+- DB-backed tests (`TestSecurityKeyConstraints`, `TestEncryptedFieldsPersistence`, `TestSecurityRotationFlows`, `TestSchemaScopedKeyIsolation`, `TestIntegrationsModels`) could not run because Docker/PostgreSQL is not running and Section E migrations are not yet generated.
+- Once Docker is running: run `make db-dump`, generate/apply Section E migrations (`make mm APP_LABEL=security`, `make mm APP_LABEL=integrations`, `make m`, `make ms`), then run `make t TEST_DIR=core/tests/security` and `make t TEST_DIR=core/tests/integrations`.
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->
 
