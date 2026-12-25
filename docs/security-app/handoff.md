@@ -1,7 +1,7 @@
 ---
 slug: security-app
 tier: L
-status: testing
+status: documenting
 date: 2026-12-25
 analysis: docs/security-app/analysis.md
 readme: core/apps/security/Readme.md core/apps/integrations/Readme.md
@@ -113,7 +113,7 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 - [ ] Flow tests in `core/tests/security/test_rotation_flow.py` covering provisioning, rotation, lazy save, eager planned revocation, and tenant isolation
 - [ ] Tenant isolation test in `core/tests/security/test_tenant_isolation.py` verifying independent keys, locks, and cache entries across schemas
 - [ ] Every new or changed function has a docstring and full type annotations (`scripts/quality_gate.sh` clean)
-- [ ] Both Readmes verified against the code: `python scripts/check_docs.py core/apps/security/Readme.md --phase done` and `python scripts/check_docs.py core/apps/integrations/Readme.md --phase done`
+- [x] Both Readmes verified against the code: `python scripts/check_docs.py core/apps/security/Readme.md --phase done` and `python scripts/check_docs.py core/apps/integrations/Readme.md --phase done` (both pass; `verified-against: f37c1bf 2026-12-25`)
 - [ ] `poetry run pre-commit run --all-files` clean
 - [ ] `make t` passes
 - [ ] Backup taken before migrating: `make db-dump`
@@ -138,6 +138,11 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 - DB-backed tests (`TestSecurityKeyConstraints`, `TestEncryptedFieldsPersistence`, `TestSecurityRotationFlows`, `TestSchemaScopedKeyIsolation`, `TestIntegrationsModels`) could not run because Docker/PostgreSQL is not running and Section E migrations are not yet generated.
 - Once Docker is running: run `make db-dump`, generate/apply Section E migrations (`make mm APP_LABEL=security`, `make mm APP_LABEL=integrations`, `make m`, `make ms`), then run `make t TEST_DIR=core/tests/security` and `make t TEST_DIR=core/tests/integrations`.
 <!-- docs -> reviewer: -->
+- Verified `core/apps/security/Readme.md` and `core/apps/integrations/Readme.md` against `f37c1bf` and set `status: verified` / `verified-against: f37c1bf 2026-12-25`.
+- Fixed minor ER diagram field name drift in `core/apps/security/Readme.md` (`created_at` -> `created`, added `modified`) to match `BaseModel` (`TimeStampedModel`) and `SecurityKeyAdmin`.
+- Enriched docstrings (`Args:`, `Returns:`, `Raises:`, `Side effects:`) on `AbstractCredentialsManager.get_credentials()`, `set_credentials()`, and `validate_credential_pem_file()`.
+- All `core/apps/security/` and `core/apps/integrations/` modules, classes, and functions have docstrings and type annotations (Celery bound-task `self` remains untyped as standard).
+- `check_docs.py` passes with exit 0 for both Readmes (`--phase done`) and `analysis.md`/`handoff.md`; no code logic or tests were modified.
 <!-- reviewer -> orchestrator: -->
 
 ## Retro

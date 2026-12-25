@@ -35,7 +35,17 @@ def validate_credential_pem_file(file_obj: "File") -> None:
     Validate that an uploaded credential file is a bounded, valid PEM document.
 
     Inspects actual file content and parses recognized cryptographic structures
-    rather than trusting filename extensions or MIME types.
+    rather than trusting filename extensions or MIME types. Restores the
+    file stream position after reading.
+
+    Args:
+        file_obj (File): Uploaded Django file object to inspect.
+
+    Raises:
+        ValidationError:
+        - File exceeds ``MAX_CREDENTIAL_FILE_SIZE_BYTES``.
+        - File is empty, non-ASCII, contains no PEM blocks, or uses an unsupported label.
+        - PEM base64 body or cryptographic key/certificate structure is invalid.
     """
     _check_file_size(file_obj)
     raw = _read_file_bytes(file_obj)

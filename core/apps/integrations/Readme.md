@@ -1,7 +1,7 @@
 ---
 kind: app
-status: draft
-verified-against:
+status: verified
+verified-against: f37c1bf 2026-12-25
 ---
 # Integrations
 

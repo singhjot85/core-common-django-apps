@@ -101,6 +101,13 @@ class AbstractCredentialsManager(EncryptedFieldModelMixin, BaseModel):
     def get_credentials(self) -> dict[str, Any]:
         """
         Return the decrypted credential dictionary from ``details``.
+
+        Returns:
+            dict[str, Any]: Shallow copy of the decrypted credentials dict, or
+            an empty dict when ``details`` is ``None``.
+
+        Raises:
+            TypeError: Decrypted ``details`` payload is not a dictionary.
         """
         value = self.details
         if value is None:
@@ -112,6 +119,16 @@ class AbstractCredentialsManager(EncryptedFieldModelMixin, BaseModel):
     def set_credentials(self, data: dict[str, Any]) -> None:
         """
         Assign a plaintext credential dictionary and persist it encrypted via ``save()``.
+
+        Side effects:
+            Replaces ``details`` and calls ``self.save()`` under the schema's
+            shared advisory lock, encrypting with the active primary DEK.
+
+        Args:
+            data (dict[str, Any]): Plaintext credentials mapping to persist.
+
+        Raises:
+            TypeError: ``data`` is not a dictionary.
         """
         if not isinstance(data, dict):
             raise TypeError("Credentials data must be a dictionary.")

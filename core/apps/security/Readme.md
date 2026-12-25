@@ -1,7 +1,7 @@
 ---
 kind: app
-status: draft
-verified-against:
+status: verified
+verified-against: f37c1bf 2026-12-25
 ---
 # Security
 
@@ -25,7 +25,8 @@ erDiagram
         string algorithm
         bool is_primary
         string status
-        datetime created_at
+        datetime created
+        datetime modified
         datetime retired_at
         datetime revoked_at
     }
