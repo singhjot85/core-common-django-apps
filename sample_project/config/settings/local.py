@@ -1,3 +1,5 @@
+import base64
+
 from core.config.settings.local import *  # noqa: F401
 
 PROJECT_NAME = "sample_project"
@@ -25,6 +27,22 @@ MIGRATION_MODULES = {
     "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
     "billing": f"{PROJECT_MIGRATION_PATH}.billing",
     "scheduling": f"{PROJECT_MIGRATION_PATH}.scheduling",
+    "security": f"{PROJECT_MIGRATION_PATH}.security",
     "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
     "users": f"{PROJECT_MIGRATION_PATH}.users",
+}
+
+_LOCAL_DEV_KEK_ID = os.environ.get("CORE_SECURITY_ACTIVE_KEK_ID", "local-dev-v1")
+_LOCAL_DEV_KEK = os.environ.get(
+    "CORE_SECURITY_DEV_KEK",
+    base64.b64encode(b"local-dev-only-kek-do-not-use-00").decode("ascii"),
+)
+
+CORE_SECURITY_SETTINGS = {
+    "DEFAULT_ALGORITHM": os.environ.get("CORE_SECURITY_DEFAULT_ALGORITHM", "fernet"),
+    "KEY_PROVIDER": os.environ.get("CORE_SECURITY_KEY_PROVIDER", "ENV"),
+    "ACTIVE_KEK_ID": _LOCAL_DEV_KEK_ID,
+    "ENV_KEKS": {
+        _LOCAL_DEV_KEK_ID: _LOCAL_DEV_KEK,
+    },
 }

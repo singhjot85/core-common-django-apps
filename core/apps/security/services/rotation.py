@@ -1,0 +1,289 @@
+"""
+Key rotation, model discovery, and planned revocation orchestration service.
+"""
+
+import typing
+
+from django.apps import apps
+from django.db import models
+from django.utils import timezone
+
+from core.apps.scheduling.utils import queue_task
+from core.apps.security import app_settings, get_security_key_model
+from core.apps.security.constants import KeyStatus
+from core.apps.security.exceptions import (
+    KeyNotFoundError,
+    KeyRevocationBlockedError,
+)
+from core.apps.security.locking import exclusive_key_lock, get_schema_and_alias
+from core.apps.security.services.key_manager import KeyManager
+
+if typing.TYPE_CHECKING:
+    from uuid import UUID
+
+    from core.apps.security.models_abstract import AbstractSecurityKey
+
+MIGRATE_BATCH_TASK_PATH = "core.apps.security.tasks.migrate_key_batch_task"
+FINALIZE_REVOCATION_TASK_PATH = "core.apps.security.tasks.finalize_key_revocation_task"
+
+
+class KeyRotationService:
+    """
+    Coordinate schema-local DEK rotation, dependency discovery, and revocation.
+    """
+
+    def __init__(self, key_manager: KeyManager | None = None) -> None:
+        """
+        Initialize the service with an optional custom KeyManager.
+        """
+        self._key_manager = key_manager if key_manager is not None else KeyManager()
+
+    def rotate_primary_key(
+        self,
+        algorithm: str | None = None,
+        using: str | None = None,
+    ) -> tuple["AbstractSecurityKey", "AbstractSecurityKey"]:
+        """
+        Retire the current primary key and atomically promote a new ACTIVE key.
+
+        Returns ``(new_primary, old_retired)``. Cache invalidation is scheduled
+        via ``transaction.on_commit``.
+        """
+        with exclusive_key_lock(using=using):
+            db_alias, _ = get_schema_and_alias(using)
+            old_primary = self._get_active_primary_for_update(db_alias)
+            old_primary.validate_transition(KeyStatus.RETIRED)
+            old_primary.status = KeyStatus.RETIRED
+            old_primary.is_primary = False
+            old_primary.retired_at = timezone.now()
+            old_primary.save(
+                using=db_alias,
+                update_fields=["status", "is_primary", "retired_at", "modified"],
+            )
+            new_primary = self._key_manager.create_replacement_primary(
+                algorithm=algorithm,
+                db_alias=db_alias,
+            )
+            self._key_manager.schedule_key_invalidation(old_primary.pk, using=db_alias)
+            return new_primary, old_primary
+
+    def begin_revocation(
+        self,
+        key_id: "UUID | str",
+        *,
+        replace_primary: bool = True,
+        using: str | None = None,
+    ) -> "AbstractSecurityKey":
+        """
+        Transition a key to ``REVOKING``, rotating a replacement primary if active.
+        """
+        with exclusive_key_lock(using=using):
+            db_alias, _ = get_schema_and_alias(using)
+            target = self._get_key_for_update(key_id, db_alias)
+            target.validate_transition(KeyStatus.REVOKING)
+            if target.status == KeyStatus.ACTIVE:
+                if not replace_primary:
+                    raise KeyRevocationBlockedError(
+                        "Cannot revoke ACTIVE primary key without replace_primary=True."
+                    )
+                self._retire_and_replace_for_revocation(target, db_alias)
+            else:
+                self._ensure_other_primary_exists(target, db_alias)
+            target.status = KeyStatus.REVOKING
+            target.is_primary = False
+            if target.retired_at is None:
+                target.retired_at = timezone.now()
+            target.save(
+                using=db_alias,
+                update_fields=["status", "is_primary", "retired_at", "modified"],
+            )
+            self._key_manager.schedule_key_invalidation(target.pk, using=db_alias)
+            return target
+
+    def discover_encrypted_models(self) -> list[type[models.Model]]:
+        """
+        Discover all installed concrete models holding a FK to ``SecurityKey``.
+        """
+        security_key_model = get_security_key_model()
+        discovered: list[type[models.Model]] = []
+        for model in apps.get_models():
+            if _references_security_key(model, security_key_model):
+                discovered.append(model)
+        return discovered
+
+    def count_live_references(
+        self,
+        key: "AbstractSecurityKey",
+        using: str | None = None,
+    ) -> dict[str, int]:
+        """
+        Return a mapping of ``app_label.ModelName -> row_count`` referencing ``key``.
+        """
+        db_alias, _ = get_schema_and_alias(using)
+        counts: dict[str, int] = {}
+        for model in self.discover_encrypted_models():
+            count = model.objects.using(db_alias).filter(security_key_id=key.pk).count()
+            if count > 0:
+                counts[model._meta.label] = count
+        return counts
+
+    def finalize_revocation(
+        self,
+        key_id: "UUID | str",
+        using: str | None = None,
+    ) -> "AbstractSecurityKey":
+        """
+        Mark a ``REVOKING`` key ``REVOKED`` once zero live rows reference it.
+        """
+        with exclusive_key_lock(using=using):
+            db_alias, _ = get_schema_and_alias(using)
+            target = self._get_key_for_update(key_id, db_alias)
+            target.validate_transition(KeyStatus.REVOKED)
+            remaining = self.count_live_references(target, using=db_alias)
+            if remaining:
+                raise KeyRevocationBlockedError(
+                    f"Cannot finalize revocation for SecurityKey v{target.version}; "
+                    f"live references remain: {remaining}."
+                )
+            target.status = KeyStatus.REVOKED
+            target.is_primary = False
+            target.revoked_at = timezone.now()
+            target.save(
+                using=db_alias,
+                update_fields=["status", "is_primary", "revoked_at", "modified"],
+            )
+            self._key_manager.schedule_key_invalidation(target.pk, using=db_alias)
+            return target
+
+    def queue_revocation_tasks(
+        self,
+        key_id: "UUID | str",
+        *,
+        batch_size: int | None = None,
+        using: str | None = None,
+    ) -> list[str]:
+        """
+        Dispatch idempotent Celery migration tasks per discovered model after commit.
+
+        Returns the list of model labels queued for migration.
+        """
+        db_alias, schema_name = get_schema_and_alias(using)
+        effective_batch = (
+            batch_size if batch_size is not None else app_settings.MIGRATION_BATCH_SIZE
+        )
+        queued_models: list[str] = []
+        for model in self.discover_encrypted_models():
+            label = model._meta.label
+            queue_task(
+                MIGRATE_BATCH_TASK_PATH,
+                schema_name=schema_name,
+                key_id=str(key_id),
+                model_label=label,
+                batch_size=effective_batch,
+                db_alias=db_alias,
+                on_commit=True,
+                idempotency_key=f"security-migrate:{schema_name}:{key_id}:{label}",
+            )
+            queued_models.append(label)
+        if not queued_models:
+            queue_task(
+                FINALIZE_REVOCATION_TASK_PATH,
+                schema_name=schema_name,
+                key_id=str(key_id),
+                db_alias=db_alias,
+                on_commit=True,
+                idempotency_key=f"security-finalize:{schema_name}:{key_id}",
+            )
+        return queued_models
+
+    def _get_active_primary_for_update(self, db_alias: str) -> "AbstractSecurityKey":
+        """
+        Lock and return the current ACTIVE primary key inside an exclusive lock.
+        """
+        security_key_model = get_security_key_model()
+        key = (
+            security_key_model.objects.using(db_alias)
+            .select_for_update()
+            .filter(status=KeyStatus.ACTIVE, is_primary=True)
+            .first()
+        )
+        if key is None:
+            raise KeyNotFoundError(
+                "No ACTIVE primary SecurityKey exists in the current schema."
+            )
+        return key
+
+    def _get_key_for_update(
+        self,
+        key_id: "UUID | str",
+        db_alias: str,
+    ) -> "AbstractSecurityKey":
+        """
+        Lock and return the target SecurityKey inside an exclusive lock.
+        """
+        security_key_model = get_security_key_model()
+        key = (
+            security_key_model.objects.using(db_alias)
+            .select_for_update()
+            .filter(pk=key_id)
+            .first()
+        )
+        if key is None:
+            raise KeyNotFoundError(
+                f"SecurityKey '{key_id}' not found in the current schema."
+            )
+        return key
+
+    def _retire_and_replace_for_revocation(
+        self,
+        target: "AbstractSecurityKey",
+        db_alias: str,
+    ) -> "AbstractSecurityKey":
+        """
+        Clear ``is_primary`` on an active key and insert its replacement primary.
+        """
+        target.status = KeyStatus.REVOKING
+        target.is_primary = False
+        target.retired_at = timezone.now()
+        target.save(
+            using=db_alias,
+            update_fields=["status", "is_primary", "retired_at", "modified"],
+        )
+        return self._key_manager.create_replacement_primary(db_alias=db_alias)
+
+    def _ensure_other_primary_exists(
+        self,
+        target: "AbstractSecurityKey",
+        db_alias: str,
+    ) -> None:
+        """
+        Require another ACTIVE primary key to exist before revoking a non-active key.
+        """
+        security_key_model = get_security_key_model()
+        has_primary = (
+            security_key_model.objects.using(db_alias)
+            .filter(status=KeyStatus.ACTIVE, is_primary=True)
+            .exclude(pk=target.pk)
+            .exists()
+        )
+        if not has_primary:
+            raise KeyRevocationBlockedError(
+                "Another ACTIVE primary SecurityKey must exist before revocation."
+            )
+
+
+def _references_security_key(
+    model: type[models.Model],
+    security_key_model: type[models.Model],
+) -> bool:
+    """
+    Return True when ``model`` declares a ForeignKey named ``security_key`` to ``SecurityKey``.
+    """
+    try:
+        field = model._meta.get_field("security_key")
+    except models.fields.FieldDoesNotExist:
+        return False
+    return (
+        isinstance(field, models.ForeignKey)
+        and field.remote_field.model is security_key_model
+    )

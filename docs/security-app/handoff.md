@@ -1,7 +1,7 @@
 ---
 slug: security-app
 tier: L
-status: planning
+status: implementing
 date: 2026-12-25
 analysis: docs/security-app/analysis.md
 readme: core/apps/security/Readme.md core/apps/integrations/Readme.md
@@ -127,6 +127,11 @@ Ship the swappable `core.apps.security` app (envelope encryption with `fernet` d
 
 ## Handoff notes
 <!-- implementer -> tester: -->
+- Sections A + B implemented on `feature/security-app`: `cryptography` added to `pyproject.toml`, `SECURITY_APP` / `SECURITY_SECURITY_KEY_MODEL` registered in public and tenant app lists, and `CORE_SECURITY_SETTINGS` wired in `sample_project/config/settings/{local,test}.py` with `fernet` default and non-secret dev/test KEKs (plus `security` in `MIGRATION_MODULES`).
+- `core/apps/security/` created with `AbstractSecurityKey` (conditional unique `is_primary=True`, `CheckConstraint` binding `ACTIVE` <-> `is_primary=True`, unique `version`, FSM transition guards), swappable `SecurityKey`, `SecurityKeyAdmin` (`CoreAdminBase` excluding `encrypted_key`), and `SecurityKeyFactory`.
+- `EnvironmentKeyProvider` (AES-256-GCM wrapping, fail closed), deterministic SHA-256 PostgreSQL advisory locks (`locking.py`), and bounded process-local TTL + single-flight cache (`cache.py`) implemented.
+- `EncryptionService` (`fernet`, `aes-256-gcm` with AAD, `aes-256-cbc` Encrypt-then-MAC with AAD, `enc:v1:<alg>:<key_id>:...`), `KeyManager`, and `KeyRotationService` (with `apps.get_models()` discovery and `queue_task()` revocation hook, no top-level `tasks.py` import yet) implemented.
+- Sections C–F (`fields.py`, `mixins.py`, `tasks.py`, `integrations/`, migrations, and tests) are intentionally untouched and remain next. `cryptography` is not yet installed in the host/Docker image, so runtime tests/migrations were not executed here.
 <!-- tester -> docs: -->
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->

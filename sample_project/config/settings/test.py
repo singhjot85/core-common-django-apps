@@ -1,3 +1,4 @@
+import base64
 import os
 
 from core.config.settings.test import *
@@ -23,6 +24,19 @@ MIGRATION_MODULES = {
     "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
     "billing": f"{PROJECT_MIGRATION_PATH}.billing",
     "scheduling": f"{PROJECT_MIGRATION_PATH}.scheduling",
+    "security": f"{PROJECT_MIGRATION_PATH}.security",
     "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
     "users": f"{PROJECT_MIGRATION_PATH}.users",
+}
+
+_TEST_KEK_ID = "test-v1"
+_TEST_KEK = base64.b64encode(b"0" * 32).decode("ascii")
+
+CORE_SECURITY_SETTINGS = {
+    "DEFAULT_ALGORITHM": "fernet",
+    "KEY_PROVIDER": "ENV",
+    "ACTIVE_KEK_ID": _TEST_KEK_ID,
+    "ENV_KEKS": {
+        _TEST_KEK_ID: _TEST_KEK,
+    },
 }
