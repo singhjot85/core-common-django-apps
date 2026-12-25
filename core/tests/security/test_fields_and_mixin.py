@@ -4,17 +4,17 @@ import pytest
 
 from core.apps.integrations import get_credentials_manager_model
 from core.apps.integrations.factories import CredentialsManagerFactory
+from core.apps.security.database.fields import (
+    EncryptedCharField,
+    EncryptedJSONField,
+    EncryptedTextField,
+)
 from core.apps.security.exceptions import (
     DecryptionError,
     EncryptionError,
     UnsupportedWriteOperationError,
 )
 from core.apps.security.factories import SecurityKeyFactory
-from core.apps.security.fields import (
-    EncryptedCharField,
-    EncryptedJSONField,
-    EncryptedTextField,
-)
 from core.apps.security.services.encryption import EncryptionService
 
 CredentialsManager = get_credentials_manager_model()

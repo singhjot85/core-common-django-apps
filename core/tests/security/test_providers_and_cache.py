@@ -138,7 +138,7 @@ class TestKeyCache:
         """Expired cache entries are discarded and return None on lookup."""
         now = 100.0
         monkeypatch.setattr(
-            "core.apps.security.cache.time.monotonic",
+            "core.utils.cache.thread_safe_ttl.time.monotonic",
             lambda: now,
         )
         cache = KeyCache(max_size=4, ttl_seconds=10)

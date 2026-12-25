@@ -1,127 +1,108 @@
 """
-Deterministic PostgreSQL transaction-scoped advisory locks per schema.
+Security domain wrapper around ``core.utils.database.locking.advisory_lock``.
 
-PostgreSQL advisory locks are database-wide rather than schema-scoped, so the
-64-bit signed lock ID is derived deterministically from ``(db_alias, schema)``
-using SHA-256 (never Python's randomized ``hash()``).
+Registers the security key lifecycle namespace in ``advisory_lock_registry`` and
+exposes ``shared_key_lock`` / ``exclusive_key_lock`` helpers scoped per schema.
 """
 
-import hashlib
 import typing
 from contextlib import contextmanager
 
-from django.db import connections, transaction
-
 from core.apps.security.constants import ADVISORY_LOCK_NAMESPACE
+from core.utils.database.helpers import get_schema_and_alias
+from core.utils.database.locking import (
+    advisory_lock,
+    advisory_lock_registry,
+    to_lock_int32,
+)
 
 if typing.TYPE_CHECKING:
     from collections.abc import Generator
 
+SECURITY_KEY_LOCK_OWNER = "core.apps.security"
 
-def compute_advisory_lock_id(db_alias: str, schema_name: str) -> int:
+advisory_lock_registry.contribute(
+    (ADVISORY_LOCK_NAMESPACE, "key-lifecycle"),
+    owner=SECURITY_KEY_LOCK_OWNER,
+)
+
+
+def compute_advisory_lock_id(db_alias: str, schema_name: str) -> tuple[int, int]:
     """
-    Return a deterministic signed 64-bit integer lock ID for a schema domain.
-
-    Uses SHA-256 over ``(ADVISORY_LOCK_NAMESPACE, db_alias, schema_name)`` so
-    all worker processes and servers agree on the same PostgreSQL lock key.
+    Return the deterministic ``(namespace_id, resource_id)`` pair for a schema.
 
     Args:
-        db_alias (str): Django database connection alias (for example ``default``).
-        schema_name (str): Active PostgreSQL schema name (for example ``public``).
+        db_alias (str): Django database connection alias.
+        schema_name (str): Active PostgreSQL schema name.
 
     Returns:
-        int: Signed 64-bit integer suitable for ``pg_advisory_xact_lock``.
+        tuple[int, int]: Signed 32-bit ``(namespace_id, resource_id)`` tuple
+            passed to ``pg_advisory_xact_lock(%s, %s)``.
     """
-    material = f"{ADVISORY_LOCK_NAMESPACE}:{db_alias}:{schema_name}".encode()
-    digest = hashlib.sha256(material).digest()
-    return int.from_bytes(digest[:8], byteorder="big", signed=True)
-
-
-def get_schema_and_alias(using: str | None = None) -> tuple[str, str]:
-    """
-    Resolve the active ``(db_alias, schema_name)`` pair for key operations.
-
-    Args:
-        using (str, optional): Explicit database alias. Defaults to the
-            current transaction connection alias.
-
-    Returns:
-        tuple[str, str]: ``(db_alias, schema_name)`` for the active connection.
-    """
-    db_alias = using or transaction.get_connection().alias
-    conn = connections[db_alias]
-    schema_name = str(conn.schema_name)
-    return db_alias, schema_name
+    namespace_id = to_lock_int32(ADVISORY_LOCK_NAMESPACE)
+    resource_id = to_lock_int32(f"{db_alias}:{schema_name}")
+    return namespace_id, resource_id
 
 
 @contextmanager
-def shared_key_lock(using: str | None = None) -> "Generator[int]":
+def shared_key_lock(using: str | None = None) -> "Generator[tuple[int, int]]":
     """
     Acquire a transaction-scoped shared advisory lock for encryption and reads.
 
-    Opens a ``transaction.atomic`` block and runs ``pg_advisory_xact_lock_shared``
-    on PostgreSQL. Multiple readers and savers proceed concurrently while
-    blocking exclusive rotation and revocation transitions until commit.
+    Delegates to ``core.utils.database.locking.advisory_lock(..., shared=True)``,
+    which opens a ``transaction.atomic`` block and runs
+    ``pg_advisory_xact_lock_shared(namespace_id, resource_id)``.
 
     Constraints:
     - Never call ``exclusive_key_lock`` while holding this lock.
 
-    Side effects:
-    - Starts a database transaction (or savepoint if nested).
-    - Holds a shared PostgreSQL advisory lock until transaction end.
-
     Args:
         using (str, optional): Database alias override. Defaults to active alias.
 
     Yields:
-        int: The 64-bit advisory lock ID acquired for this schema.
+        tuple[int, int]: ``(namespace_id, resource_id)`` acquired for this schema.
     """
-    with _advisory_xact_lock(using=using, exclusive=False) as lock_id:
-        yield lock_id
+    db_alias, schema_name = get_schema_and_alias(using)
+    with advisory_lock(
+        ADVISORY_LOCK_NAMESPACE,
+        f"{db_alias}:{schema_name}",
+        shared=True,
+        using=db_alias,
+    ) as lock_pair:
+        yield lock_pair
 
 
 @contextmanager
-def exclusive_key_lock(using: str | None = None) -> "Generator[int]":
+def exclusive_key_lock(using: str | None = None) -> "Generator[tuple[int, int]]":
     """
     Acquire a transaction-scoped exclusive advisory lock for lifecycle transitions.
 
-    Opens a ``transaction.atomic`` block and runs ``pg_advisory_xact_lock`` on
-    PostgreSQL. Waits for active shared locks to finish and blocks new shared
-    or exclusive key operations until the transaction commits or rolls back.
+    Delegates to ``core.utils.database.locking.advisory_lock(..., shared=False)``,
+    which opens a ``transaction.atomic`` block and runs
+    ``pg_advisory_xact_lock(namespace_id, resource_id)``.
 
     Constraints:
     - Never call while holding ``shared_key_lock`` in the same transaction.
 
-    Side effects:
-    - Starts a database transaction (or savepoint if nested).
-    - Holds an exclusive PostgreSQL advisory lock until transaction end.
-
     Args:
         using (str, optional): Database alias override. Defaults to active alias.
 
     Yields:
-        int: The 64-bit advisory lock ID acquired for this schema.
-    """
-    with _advisory_xact_lock(using=using, exclusive=True) as lock_id:
-        yield lock_id
-
-
-@contextmanager
-def _advisory_xact_lock(
-    *,
-    using: str | None,
-    exclusive: bool,
-) -> "Generator[int]":
-    """
-    Execute ``pg_advisory_xact_lock`` (or shared variant) inside ``transaction.atomic``.
+        tuple[int, int]: ``(namespace_id, resource_id)`` acquired for this schema.
     """
     db_alias, schema_name = get_schema_and_alias(using)
-    lock_id = compute_advisory_lock_id(db_alias, schema_name)
-    conn = connections[db_alias]
-    fn_name = "pg_advisory_xact_lock" if exclusive else "pg_advisory_xact_lock_shared"
+    with advisory_lock(
+        ADVISORY_LOCK_NAMESPACE,
+        f"{db_alias}:{schema_name}",
+        shared=False,
+        using=db_alias,
+    ) as lock_pair:
+        yield lock_pair
 
-    with transaction.atomic(using=db_alias):
-        if conn.vendor == "postgresql":
-            with conn.cursor() as cursor:
-                cursor.execute(f"SELECT {fn_name}(%s)", [lock_id])
-        yield lock_id
+
+__all__ = [
+    "compute_advisory_lock_id",
+    "exclusive_key_lock",
+    "get_schema_and_alias",
+    "shared_key_lock",
+]

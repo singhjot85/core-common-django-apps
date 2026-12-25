@@ -13,8 +13,8 @@ from core.apps.integrations.constants import (
     IntegrationKeyChoices,
 )
 from core.apps.integrations.validators import validate_credential_pem_file
-from core.apps.security.fields import EncryptedJSONField
-from core.apps.security.mixins import EncryptedFieldModelMixin
+from core.apps.security.database.fields import EncryptedJSONField
+from core.apps.security.database.mixin import EncryptedFieldModelMixin
 from core.utils.models import BaseModel
 
 

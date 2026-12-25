@@ -10,14 +10,19 @@ import typing
 from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import FieldDoesNotExist
 from django.db import models, router
 from django.utils.translation import gettext_lazy as _
 
+from core.apps.security.database.fields.base import (
+    _CACHE_ATTR,
+    _DIRTY_ATTR,
+    EncryptedFieldMixin,
+)
 from core.apps.security.exceptions import (
     SecurityError,
     UnsupportedWriteOperationError,
 )
-from core.apps.security.fields import _CACHE_ATTR, _DIRTY_ATTR, EncryptedFieldMixin
 from core.apps.security.locking import shared_key_lock
 from core.apps.security.services.key_manager import KeyManager
 
@@ -28,6 +33,8 @@ if typing.TYPE_CHECKING:
 
 _INITIAL_RAW_ATTR = "_encrypted_initial_raw"
 _INITIAL_KEY_ATTR = "_encrypted_initial_key_id"
+
+CollectionLike: typing.TypeAlias = typing.Iterable[str]
 
 
 def get_encrypted_fields(model: type[models.Model]) -> list[EncryptedFieldMixin]:
@@ -108,6 +115,10 @@ class EncryptedModelManager(models.Manager["EncryptedFieldModelMixin"]):
 class EncryptedFieldModelMixin(models.Model):
     """
     Abstract mixin adding ``security_key`` FK and atomic encrypted save/rotation.
+
+    Relations:
+        security_key (ForeignKey): Schema-local ``SecurityKey`` (``on_delete=PROTECT``)
+            protecting every encrypted field on this row.
     """
 
     security_key = models.ForeignKey(
@@ -134,14 +145,17 @@ class EncryptedFieldModelMixin(models.Model):
         if not encrypted_fields:
             super().save(*args, **kwargs)
             return
+
         using = (
             kwargs.get("using")
             or self._state.db
             or router.db_for_write(self.__class__, instance=self)
         )
         manager = KeyManager()
+
         with shared_key_lock(using=using):
             primary_key = manager.get_primary_key(using=using)
+
             if self._state.adding:
                 self._save_new_instance(
                     encrypted_fields, primary_key, manager, using, args, kwargs
@@ -181,18 +195,22 @@ class EncryptedFieldModelMixin(models.Model):
         Reload DB values and synchronize dirty/cache/conflict snapshots.
         """
         super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
+
         refreshed = set(fields) if fields is not None else None
         dirty: set[str] = self.__dict__.setdefault(_DIRTY_ATTR, set())
         cache: dict[str, Any] = self.__dict__.setdefault(_CACHE_ATTR, {})
+
         if refreshed is None:
             dirty.clear()
             cache.clear()
             self._snapshot_encrypted_state()
             return
+
         for field in get_encrypted_fields(self.__class__):
             if field.name in refreshed or field.attname in refreshed:
                 dirty.discard(field.name)
                 cache.pop(field.attname, None)
+
         self._snapshot_encrypted_state(update_only=refreshed)
 
     def reencrypt_with_key(
@@ -215,6 +233,7 @@ class EncryptedFieldModelMixin(models.Model):
         )
         encrypted_fields = get_encrypted_fields(self.__class__)
         old_key = _resolve_optional_key(self.security_key_id, manager, db_alias)
+
         for field in encrypted_fields:
             raw = self.__dict__.get(field.attname)
             plaintext = _decrypt_if_needed(field, raw, self, old_key, manager, db_alias)
@@ -225,14 +244,14 @@ class EncryptedFieldModelMixin(models.Model):
                 using=db_alias,
                 key_manager=manager,
             )
+
         self.security_key = target_key
         update_fields = [field.name for field in encrypted_fields] + ["security_key"]
         if _has_field(self.__class__, "modified"):
             update_fields.append("modified")
+
         super().save(using=db_alias, update_fields=update_fields)
-        self.__dict__[_DIRTY_ATTR] = set()
-        self.__dict__[_CACHE_ATTR] = {}
-        self._snapshot_encrypted_state()
+        self._reset_local_state()
 
     def _save_new_instance(
         self,
@@ -250,7 +269,9 @@ class EncryptedFieldModelMixin(models.Model):
         if self.security_key_id is not None and self.security_key_id != primary_key.pk:
             target_key = manager.get_key_by_id(self.security_key_id, using=using)
             manager.validate_key_usage(target_key, for_encrypt=True)
+
         self.security_key = target_key
+
         for field in encrypted_fields:
             raw = self.__dict__.get(field.attname)
             self.__dict__[field.attname] = field.encrypt_value(
@@ -260,10 +281,9 @@ class EncryptedFieldModelMixin(models.Model):
                 using=using,
                 key_manager=manager,
             )
+
         super().save(*args, **kwargs)
-        self.__dict__[_DIRTY_ATTR] = set()
-        self.__dict__[_CACHE_ATTR] = {}
-        self._snapshot_encrypted_state()
+        self._reset_local_state()
 
     def _save_with_current_key(
         self,
@@ -282,6 +302,7 @@ class EncryptedFieldModelMixin(models.Model):
         dirty: set[str] = self.__dict__.get(_DIRTY_ATTR, set())
         cache: dict[str, Any] = self.__dict__.get(_CACHE_ATTR, {})
         processed: set[str] = set()
+
         for field in encrypted_fields:
             if field.name not in dirty:
                 continue
@@ -289,6 +310,7 @@ class EncryptedFieldModelMixin(models.Model):
                 field.name not in allowed and field.attname not in allowed
             ):
                 continue
+
             raw = self.__dict__.get(field.attname)
             self.__dict__[field.attname] = field.encrypt_value(
                 raw,
@@ -298,17 +320,19 @@ class EncryptedFieldModelMixin(models.Model):
                 key_manager=manager,
             )
             processed.add(field.name)
+
         super().save(*args, **kwargs)
+
         if allowed is None:
-            self.__dict__[_DIRTY_ATTR] = set()
-            self.__dict__[_CACHE_ATTR] = {}
-            self._snapshot_encrypted_state()
-        else:
-            dirty.difference_update(processed)
-            for field in encrypted_fields:
-                if field.name in processed:
-                    cache.pop(field.attname, None)
-            self._snapshot_encrypted_state(update_only=allowed)
+            self._reset_local_state()
+            return
+
+        dirty.difference_update(processed)
+        for field in encrypted_fields:
+            if field.name in processed:
+                cache.pop(field.attname, None)
+
+        self._snapshot_encrypted_state(update_only=allowed)
 
     def _save_with_migration(
         self,
@@ -324,13 +348,16 @@ class EncryptedFieldModelMixin(models.Model):
         """
         db_row = self.__class__.objects.using(using).select_for_update().get(pk=self.pk)
         self._check_concurrent_conflict(db_row, encrypted_fields)
+
         dirty: set[str] = self.__dict__.get(_DIRTY_ATTR, set())
         old_key = _resolve_optional_key(db_row.security_key_id, manager, using)
+
         for field in encrypted_fields:
-            if field.name in dirty:
-                source = self.__dict__.get(field.attname)
-            else:
-                source = db_row.__dict__.get(field.attname)
+            source = (
+                self.__dict__.get(field.attname)
+                if field.name in dirty
+                else db_row.__dict__.get(field.attname)
+            )
             plaintext = _decrypt_if_needed(field, source, self, old_key, manager, using)
             self.__dict__[field.attname] = field.encrypt_value(
                 plaintext,
@@ -339,9 +366,17 @@ class EncryptedFieldModelMixin(models.Model):
                 using=using,
                 key_manager=manager,
             )
+
         self.security_key = primary_key
         _expand_update_fields(kwargs, encrypted_fields)
+
         super().save(*args, **kwargs)
+        self._reset_local_state()
+
+    def _reset_local_state(self) -> None:
+        """
+        Clear dirty tracking and plaintext cache, then snapshot persisted state.
+        """
         self.__dict__[_DIRTY_ATTR] = set()
         self.__dict__[_CACHE_ATTR] = {}
         self._snapshot_encrypted_state()
@@ -360,8 +395,10 @@ class EncryptedFieldModelMixin(models.Model):
                 f"Concurrent key rotation write detected on {self._meta.label} "
                 f"(pk={self.pk}). Reload the instance and retry."
             )
+
         initial_raw: dict[str, Any] = self.__dict__.get(_INITIAL_RAW_ATTR, {})
         dirty: set[str] = self.__dict__.get(_DIRTY_ATTR, set())
+
         for field in encrypted_fields:
             if field.name in dirty or field.attname not in initial_raw:
                 continue
@@ -380,10 +417,12 @@ class EncryptedFieldModelMixin(models.Model):
         """
         Capture current ``security_key_id`` and raw ciphertext values for conflict checks.
         """
-        if update_only is None:
-            raw_snapshot: dict[str, Any] = {}
-        else:
-            raw_snapshot = dict(self.__dict__.get(_INITIAL_RAW_ATTR, {}))
+        raw_snapshot: dict[str, Any] = (
+            {}
+            if update_only is None
+            else dict(self.__dict__.get(_INITIAL_RAW_ATTR, {}))
+        )
+
         for field in get_encrypted_fields(self.__class__):
             if loaded_only is not None and field.attname not in loaded_only:
                 continue
@@ -393,6 +432,7 @@ class EncryptedFieldModelMixin(models.Model):
                 continue
             if field.attname in self.__dict__:
                 raw_snapshot[field.attname] = self.__dict__[field.attname]
+
         self.__dict__[_INITIAL_RAW_ATTR] = raw_snapshot
         if (
             loaded_only is None
@@ -400,9 +440,6 @@ class EncryptedFieldModelMixin(models.Model):
             or "security_key" in loaded_only
         ):
             self.__dict__[_INITIAL_KEY_ATTR] = self.security_key_id
-
-
-CollectionLike: typing.TypeAlias = typing.Iterable[str]
 
 
 def _blocked_update_fields(
@@ -445,11 +482,13 @@ def _decrypt_if_needed(
     """
     if value is None or not field.contains_encrypted_value(value):
         return value
+
     if key is None:
         raise SecurityError(
             f"Cannot decrypt field '{field.name}' on {instance._meta.label} "
             "without a security_key."
         )
+
     return field.decrypt_value(
         value,
         instance=instance,
@@ -468,10 +507,12 @@ def _expand_update_fields(
     """
     if "update_fields" not in kwargs or kwargs["update_fields"] is None:
         return
+
     expanded = set(kwargs["update_fields"])
     expanded.add("security_key")
     for field in encrypted_fields:
         expanded.add(field.name)
+
     kwargs["update_fields"] = list(expanded)
 
 
@@ -481,7 +522,7 @@ def _has_field(model: type[models.Model], field_name: str) -> bool:
     """
     try:
         model._meta.get_field(field_name)
-    except models.fields.FieldDoesNotExist:
+    except FieldDoesNotExist:
         return False
     return True
 

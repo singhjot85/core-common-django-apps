@@ -13,7 +13,6 @@ from core.apps.security.exceptions import (
 from core.apps.security.services.key_manager import KeyManager
 from core.apps.security.services.rotation import KeyRotationService
 from core.apps.security.tasks import (
-    finalize_key_revocation_task,
     migrate_key_batch_task,
 )
 
@@ -112,14 +111,10 @@ class TestSecurityRotationFlows:
                 model_label=CredentialsManager._meta.label,
                 batch_size=10,
             )
-            status = finalize_key_revocation_task.run(
-                schema_name="test_schema",
-                key_id=str(revoking.pk),
-            )
 
         assert migrated == 1
-        assert status == KeyStatus.REVOKED
         revoking.refresh_from_db()
+        assert revoking.status == KeyStatus.REVOKED
         assert revoking.revoked_at is not None
 
         reloaded = CredentialsManager.objects.get(pk=creds.pk)

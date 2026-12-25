@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 import core.apps.integrations.models_abstract
 import core.apps.integrations.validators
-import core.apps.security.fields
+import core.apps.security.database.fields.json_field
 
 
 class Migration(migrations.Migration):
@@ -33,7 +33,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="credentialsmanager",
             name="details",
-            field=core.apps.security.fields.EncryptedJSONField(
+            field=core.apps.security.database.fields.json_field.EncryptedJSONField(
                 blank=True,
                 default=dict,
                 help_text="Encrypted JSON payload containing API credentials (key-by-key default).",

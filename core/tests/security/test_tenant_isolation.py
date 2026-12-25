@@ -8,18 +8,60 @@ from core.apps.security.cache import KeyCache
 from core.apps.security.exceptions import KeyNotFoundError
 from core.apps.security.locking import compute_advisory_lock_id
 from core.apps.security.services.key_manager import KeyManager
+from core.exceptions import RegistryException
+from core.utils.cache import LocalCacheHandler, ThreadSafeTTLCache
+from core.utils.database.locking import LazyAdvisoryLockRegistry, to_lock_int32
 
 
 class TestAdvisoryLockAndCacheIsolation:
     """Verify deterministic SHA-256 lock IDs and schema-scoped cache isolation."""
 
-    def test_advisory_lock_id_is_deterministic_signed_64_bit(self) -> None:
-        """Lock IDs are stable across calls and fit within PostgreSQL bigint bounds."""
+    def test_advisory_lock_id_is_deterministic_signed_int32_pair(self) -> None:
+        """
+        Lock IDs are stable across calls and fit PostgreSQL two-arg int32 bounds.
+        """
         first = compute_advisory_lock_id("default", "tenant_a")
         second = compute_advisory_lock_id("default", "tenant_a")
 
         assert first == second
-        assert -(2**63) <= first < 2**63
+        assert isinstance(first, tuple)
+        assert len(first) == 2
+        for part in first:
+            assert -(2**31) <= part < 2**31
+
+    def test_advisory_lock_registry_enforces_uniqueness(self) -> None:
+        """
+        LazyAdvisoryLockRegistry allows idempotent repeat registration but blocks conflicts.
+        """
+        registry = LazyAdvisoryLockRegistry()
+        registry.contribute(("billing", "invoice"), owner="core.apps.billing")
+        registry.contribute(("billing", "invoice"), owner="core.apps.billing")
+
+        assert registry.is_registered("billing", "invoice")
+
+        with pytest.raises(RegistryException, match="already registered"):
+            registry.contribute(("billing", "invoice"), owner="core.apps.other")
+
+        with pytest.raises(ValueError, match="signed 32-bit"):
+            to_lock_int32(2**31)
+
+    def test_local_cache_handler_returns_local_ttl_cache(self) -> None:
+        """
+        Named process-local cache handler returns isolated LocalTTLCache instances.
+        """
+        handler = LocalCacheHandler(
+            {
+                "test_security_a": {"MAX_SIZE": 16, "TTL_SECONDS": 60},
+                "test_security_b": {"MAX_SIZE": 32, "TTL_SECONDS": 120},
+            }
+        )
+        cache_a = handler["test_security_a"]
+        cache_b = handler["test_security_b"]
+
+        assert isinstance(cache_a, ThreadSafeTTLCache)
+        assert cache_a.max_size == 16
+        assert cache_b.max_size == 32
+        assert cache_a is not cache_b
 
     def test_advisory_lock_id_differs_across_schemas_and_aliases(self) -> None:
         """Distinct (db_alias, schema) pairs yield independent advisory lock IDs."""

@@ -3,7 +3,6 @@ Idempotent Celery tasks for eager DEK migration and planned key revocation.
 """
 
 import logging
-import typing
 
 from celery import shared_task
 from django.apps import apps
@@ -19,9 +18,6 @@ from core.apps.security.services.rotation import (
     MIGRATE_BATCH_TASK_PATH,
     KeyRotationService,
 )
-
-if typing.TYPE_CHECKING:
-    from core.apps.security.mixins import EncryptedFieldModelMixin
 
 LOGGER = logging.getLogger(__name__)
 
@@ -48,6 +44,24 @@ def migrate_key_batch_task(
     concurrent workers process disjoint batches safely. Re-queues itself when
     more rows remain, or queues ``finalize_key_revocation_task`` once zero live
     references exist across all discovered models.
+
+    Side effects:
+    - Re-encrypts up to ``batch_size`` rows and updates their ``security_key`` FK.
+    - Queues the next migration batch or revocation finalization task on commit.
+
+    Args:
+        schema_name (str): Target PostgreSQL tenant schema name.
+        key_id (str): UUID string of the ``REVOKING`` key being drained.
+        model_label (str): Django ``app_label.ModelName`` to migrate.
+        batch_size (int, optional): Maximum rows processed in this batch.
+            Defaults to ``app_settings.MIGRATION_BATCH_SIZE``.
+        db_alias (str, optional): Django database alias override.
+        retry_attempt (int, optional): Consecutive empty-batch retry counter
+            used to generate unique idempotency keys when rows are locked.
+            Defaults to 0.
+
+    Returns:
+        int: Number of rows migrated in this batch.
     """
     effective_batch = (
         batch_size if batch_size is not None else app_settings.MIGRATION_BATCH_SIZE
@@ -57,26 +71,56 @@ def migrate_key_batch_task(
 
     with schema_context(schema_name):
         model = apps.get_model(model_label)
-        migrated_count, last_pk = _migrate_one_batch(
-            model=model,
-            key_id=key_id,
-            batch_size=effective_batch,
-            key_manager=key_manager,
-            db_alias=db_alias,
-        )
-        _schedule_follow_up_task(
-            model=model,
-            schema_name=schema_name,
-            key_id=key_id,
-            model_label=model_label,
-            batch_size=effective_batch,
-            db_alias=db_alias,
-            last_pk=last_pk,
-            retry_attempt=retry_attempt,
-            key_manager=key_manager,
-            rotation_service=rotation_service,
-        )
-        return migrated_count
+        queryset = model.objects.using(db_alias) if db_alias else model.objects
+
+        with shared_key_lock(using=db_alias):
+            primary_key = key_manager.get_primary_key(using=db_alias)
+            rows = list(
+                queryset.select_for_update(skip_locked=True)
+                .filter(security_key_id=key_id)
+                .order_by("pk")[:effective_batch]
+            )
+
+            last_pk: str | None = None
+            for row in rows:
+                row.reencrypt_with_key(
+                    primary_key,
+                    using=db_alias,
+                    key_manager=key_manager,
+                )
+                last_pk = str(row.pk)
+
+        has_more = queryset.filter(security_key_id=key_id).exists()
+        if has_more:
+            next_retry = 0 if last_pk is not None else retry_attempt + 1
+            suffix = last_pk if last_pk is not None else f"retry-{next_retry}"
+            queue_task(
+                MIGRATE_BATCH_TASK_PATH,
+                schema_name=schema_name,
+                key_id=key_id,
+                model_label=model_label,
+                batch_size=effective_batch,
+                db_alias=db_alias,
+                retry_attempt=next_retry,
+                on_commit=True,
+                idempotency_key=(
+                    f"security-migrate:{schema_name}:{key_id}:{model_label}:{suffix}"
+                ),
+            )
+            return len(rows)
+
+        target_key = key_manager.get_key_by_id(key_id, using=db_alias)
+        if not rotation_service.count_live_references(target_key, using=db_alias):
+            queue_task(
+                FINALIZE_REVOCATION_TASK_PATH,
+                schema_name=schema_name,
+                key_id=key_id,
+                db_alias=db_alias,
+                on_commit=True,
+                idempotency_key=f"security-finalize:{schema_name}:{key_id}",
+            )
+
+        return len(rows)
 
 
 @shared_task(
@@ -93,6 +137,16 @@ def finalize_key_revocation_task(
 ) -> str:
     """
     Verify zero live references remain and transition ``key_id`` to ``REVOKED``.
+
+    Safe to retry: transitions fail closed if live rows still reference ``key_id``.
+
+    Args:
+        schema_name (str): Target PostgreSQL tenant schema name.
+        key_id (str): UUID string of the ``REVOKING`` key.
+        db_alias (str, optional): Django database alias override.
+
+    Returns:
+        str: Final status string (``KeyStatus.REVOKED``).
     """
     with schema_context(schema_name):
         rotation_service = KeyRotationService()
@@ -103,85 +157,6 @@ def finalize_key_revocation_task(
             schema_name,
         )
         return revoked_key.status
-
-
-def _migrate_one_batch(
-    *,
-    model: type["EncryptedFieldModelMixin"],
-    key_id: str,
-    batch_size: int,
-    key_manager: KeyManager,
-    db_alias: str | None,
-) -> tuple[int, str | None]:
-    """
-    Lock and re-encrypt up to ``batch_size`` rows still referencing ``key_id``.
-    """
-    with shared_key_lock(using=db_alias):
-        primary_key = key_manager.get_primary_key(using=db_alias)
-        queryset = model.objects.using(db_alias) if db_alias else model.objects
-        rows = list(
-            queryset.select_for_update(skip_locked=True)
-            .filter(security_key_id=key_id)
-            .order_by("pk")[:batch_size]
-        )
-        last_pk: str | None = None
-        for row in rows:
-            row.reencrypt_with_key(
-                primary_key,
-                using=db_alias,
-                key_manager=key_manager,
-            )
-            last_pk = str(row.pk)
-        return len(rows), last_pk
-
-
-def _schedule_follow_up_task(
-    *,
-    model: type["EncryptedFieldModelMixin"],
-    schema_name: str,
-    key_id: str,
-    model_label: str,
-    batch_size: int,
-    db_alias: str | None,
-    last_pk: str | None,
-    retry_attempt: int,
-    key_manager: KeyManager,
-    rotation_service: KeyRotationService,
-) -> None:
-    """
-    Queue the next batch if rows remain, or queue revocation finalization.
-    """
-    queryset = model.objects.using(db_alias) if db_alias else model.objects
-    has_more = queryset.filter(security_key_id=key_id).exists()
-    if has_more:
-        if last_pk is not None:
-            suffix = last_pk
-            next_retry = 0
-        else:
-            next_retry = retry_attempt + 1
-            suffix = f"retry-{next_retry}"
-        queue_task(
-            MIGRATE_BATCH_TASK_PATH,
-            schema_name=schema_name,
-            key_id=key_id,
-            model_label=model_label,
-            batch_size=batch_size,
-            db_alias=db_alias,
-            retry_attempt=next_retry,
-            on_commit=True,
-            idempotency_key=f"security-migrate:{schema_name}:{key_id}:{model_label}:{suffix}",
-        )
-        return
-    target_key = key_manager.get_key_by_id(key_id, using=db_alias)
-    if not rotation_service.count_live_references(target_key, using=db_alias):
-        queue_task(
-            FINALIZE_REVOCATION_TASK_PATH,
-            schema_name=schema_name,
-            key_id=key_id,
-            db_alias=db_alias,
-            on_commit=True,
-            idempotency_key=f"security-finalize:{schema_name}:{key_id}",
-        )
 
 
 __all__ = [

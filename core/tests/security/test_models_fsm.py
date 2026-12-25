@@ -1,7 +1,7 @@
 """FSM transition, gating, and constraint tests for SecurityKey."""
 
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 from core.apps.security.constants import KeyStatus
 from core.apps.security.exceptions import (
@@ -141,10 +141,12 @@ class TestSecurityKeyConstraints:
     def test_active_status_requires_is_primary_true(self) -> None:
         """Check constraint rejects ACTIVE with is_primary=False and RETIRED with True."""
         with pytest.raises(IntegrityError):
-            SecurityKeyFactory(version=1, status=KeyStatus.ACTIVE, is_primary=False)
+            with transaction.atomic():
+                SecurityKeyFactory(version=1, status=KeyStatus.ACTIVE, is_primary=False)
 
         with pytest.raises(IntegrityError):
-            SecurityKeyFactory(version=2, status=KeyStatus.RETIRED, is_primary=True)
+            with transaction.atomic():
+                SecurityKeyFactory(version=2, status=KeyStatus.RETIRED, is_primary=True)
 
     def test_duplicate_version_rejected(self) -> None:
         """Unique constraint rejects duplicate key versions in the same schema."""
