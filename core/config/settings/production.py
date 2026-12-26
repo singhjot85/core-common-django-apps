@@ -5,33 +5,38 @@ Configures Cloudflare R2 (S3-compatible) object storage via django-storages,
 disables debug mode, and enforces production security defaults.
 """
 
-import os
-
 from core.config.settings.base import *  # noqa: F401
+from core.config.settings.env import env
 
 DEBUG = False
 
 # --------------------------------------------------
 # Cloudflare R2 Object Storage (S3-Compatible)
 # --------------------------------------------------
-CLOUDFLARE_R2_ACCOUNT_ID = os.getenv("CLOUDFLARE_R2_ACCOUNT_ID", "")
-CLOUDFLARE_R2_BUCKET_NAME = os.getenv(
-    "CLOUDFLARE_R2_BUCKET_NAME", os.getenv("AWS_STORAGE_BUCKET_NAME", "")
+CLOUDFLARE_R2_ACCOUNT_ID = env.str("CLOUDFLARE_R2_ACCOUNT_ID", default="")
+CLOUDFLARE_R2_BUCKET_NAME = env.str(
+    "CLOUDFLARE_R2_BUCKET_NAME",
+    default=env.str("AWS_STORAGE_BUCKET_NAME", default=""),
 )
-CLOUDFLARE_R2_ACCESS_KEY_ID = os.getenv(
-    "CLOUDFLARE_R2_ACCESS_KEY_ID", os.getenv("AWS_ACCESS_KEY_ID", "")
+CLOUDFLARE_R2_ACCESS_KEY_ID = env.str(
+    "CLOUDFLARE_R2_ACCESS_KEY_ID",
+    default=env.str("AWS_ACCESS_KEY_ID", default=""),
 )
-CLOUDFLARE_R2_SECRET_ACCESS_KEY = os.getenv(
-    "CLOUDFLARE_R2_SECRET_ACCESS_KEY", os.getenv("AWS_SECRET_ACCESS_KEY", "")
+CLOUDFLARE_R2_SECRET_ACCESS_KEY = env.str(
+    "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
+    default=env.str("AWS_SECRET_ACCESS_KEY", default=""),
 )
-CLOUDFLARE_R2_CUSTOM_DOMAIN = os.getenv(
-    "CLOUDFLARE_R2_CUSTOM_DOMAIN", os.getenv("AWS_S3_CUSTOM_DOMAIN", "")
+CLOUDFLARE_R2_CUSTOM_DOMAIN = env.str(
+    "CLOUDFLARE_R2_CUSTOM_DOMAIN",
+    default=env.str("AWS_S3_CUSTOM_DOMAIN", default=""),
 )
-CLOUDFLARE_R2_ENDPOINT_URL = os.getenv(
+CLOUDFLARE_R2_ENDPOINT_URL = env.str(
     "CLOUDFLARE_R2_ENDPOINT_URL",
-    f"https://{CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-    if CLOUDFLARE_R2_ACCOUNT_ID
-    else "",
+    default=(
+        f"https://{CLOUDFLARE_R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+        if CLOUDFLARE_R2_ACCOUNT_ID
+        else ""
+    ),
 )
 
 r2_options = {
@@ -54,8 +59,8 @@ if CLOUDFLARE_R2_CUSTOM_DOMAIN:
 else:
     MEDIA_URL = "/media/"
 
-PUBLIC_BRANDING_BUCKET_NAME = os.getenv("PUBLIC_BRANDING_BUCKET_NAME", "")
-PUBLIC_BRANDING_CUSTOM_DOMAIN = os.getenv("PUBLIC_BRANDING_CUSTOM_DOMAIN", "")
+PUBLIC_BRANDING_BUCKET_NAME = env.str("PUBLIC_BRANDING_BUCKET_NAME", default="")
+PUBLIC_BRANDING_CUSTOM_DOMAIN = env.str("PUBLIC_BRANDING_CUSTOM_DOMAIN", default="")
 
 if PUBLIC_BRANDING_BUCKET_NAME:
     public_branding_storage = {

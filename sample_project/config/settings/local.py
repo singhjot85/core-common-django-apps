@@ -32,15 +32,16 @@ MIGRATION_MODULES = {
     "users": f"{PROJECT_MIGRATION_PATH}.users",
 }
 
-_LOCAL_DEV_KEK_ID = os.environ.get("CORE_SECURITY_ACTIVE_KEK_ID", "local-dev-v1")
-_LOCAL_DEV_KEK = os.environ.get(
+_LOCAL_DEV_KEK_ID = env.str("CORE_SECURITY_ACTIVE_KEK_ID", default="local-dev-v1")
+_LOCAL_DEV_KEK = env.str(
     "CORE_SECURITY_DEV_KEK",
-    base64.b64encode(b"local-dev-only-kek-do-not-use-00").decode("ascii"),
+    default=base64.b64encode(b"local-dev-only-kek-do-not-use-00").decode("ascii"),
 )
 
 CORE_SECURITY_SETTINGS = {
-    "DEFAULT_ALGORITHM": os.environ.get("CORE_SECURITY_DEFAULT_ALGORITHM", "fernet"),
-    "KEY_PROVIDER": os.environ.get("CORE_SECURITY_KEY_PROVIDER", "ENV"),
+    **CORE_SECURITY_SETTINGS,
+    "DEFAULT_ALGORITHM": env.str("CORE_SECURITY_DEFAULT_ALGORITHM", default="fernet"),
+    "KEY_PROVIDER": env.str("CORE_SECURITY_KEY_PROVIDER", default="ENV"),
     "ACTIVE_KEK_ID": _LOCAL_DEV_KEK_ID,
     "ENV_KEKS": {
         _LOCAL_DEV_KEK_ID: _LOCAL_DEV_KEK,

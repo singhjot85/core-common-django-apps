@@ -7,11 +7,12 @@ filters, and handlers for Django and Celery application logging.
 
 import importlib
 import logging
-import os
 import typing
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+
+from core.config.settings.env import env
 
 LOG_LEVEL_DEBUG = "DEBUG"
 LOG_LEVEL_INFO = "INFO"
@@ -66,11 +67,11 @@ def convert_loglevel(level: typing.Union[str, int]) -> int:
 # ------------------------
 #   Logging Variables
 # ------------------------
-LOG_DIR_PATH = os.getenv("BACKEND_LOG_DIRECTORY", "logs")
-APP_LOG_LEVEL = convert_loglevel(os.getenv("BACKEND_LOG_LEVEL", LOG_LEVEL_INFO))
+LOG_DIR_PATH = env.str("BACKEND_LOG_DIRECTORY", default="logs")
+APP_LOG_LEVEL = convert_loglevel(env.str("BACKEND_LOG_LEVEL", default=LOG_LEVEL_INFO))
 
-APP_LOGFILE_BYTES = int(os.getenv("BACKEND_LOGFILE_BYTES", 5 * 1024 * 1024))  # 5MB
-APP_LOGFILE_BACKUP_COUNT = int(os.getenv("BACKEND_LOGFILE_BACKUPS", 5))
+APP_LOGFILE_BYTES = env.int("BACKEND_LOGFILE_BYTES", default=5 * 1024 * 1024)  # 5MB
+APP_LOGFILE_BACKUP_COUNT = env.int("BACKEND_LOGFILE_BACKUPS", default=5)
 LOG_DIR = Path(LOG_DIR_PATH)
 
 

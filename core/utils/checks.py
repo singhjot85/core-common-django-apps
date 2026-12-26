@@ -2,10 +2,10 @@
 Runtime checks to validate and generate runtime settings
 """
 
-import os
-
 from django.conf import settings
 from django.db import connection, models
+
+from core.config.settings.env import env
 
 
 def is_multi_tenant():
@@ -27,8 +27,8 @@ def is_production() -> bool:
             not settings.DEBUG and getattr(settings, "DJANGO_ENV", None) == "production"
         )
 
-    debug = os.getenv("DEBUG", "false").lower() in ("true", "1", "yes")
-    return not debug and os.getenv("DJANGO_ENV", "dev") == "production"
+    debug = env.bool("DEBUG", default=False)
+    return not debug and env.str("DJANGO_ENV", default="dev") == "production"
 
 
 def is_development() -> bool:

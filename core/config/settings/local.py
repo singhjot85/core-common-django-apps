@@ -19,8 +19,8 @@ ALLOWED_HOSTS = ["*"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 PUBLIC_BRANDING_URL = "/branding/"
-PUBLIC_BRANDING_ROOT = os.getenv(
-    "DJANGO_PUBLIC_BRANDING_ROOT", os.path.join(BASE_DIR, "public_branding")
+PUBLIC_BRANDING_ROOT = env.str(
+    "DJANGO_PUBLIC_BRANDING_ROOT", default=os.path.join(BASE_DIR, "public_branding")
 )
 
 STORAGES = {
