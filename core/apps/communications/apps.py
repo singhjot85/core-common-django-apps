@@ -8,8 +8,29 @@ class CommunicationsConfig(AppConfig):
     verbose_name = "Communications"
 
     def ready(self):
-        """Register configured delivery log models."""
+        """Register configured delivery log models and integration choices."""
         self.register_to_service_registry()
+        self.contribute_to_integration_choices()
+
+    def contribute_to_integration_choices(self):
+        """
+        Register communications integration keys and credential provider names.
+
+        Contributes ``CommunicationIntegrationKeyChoices`` and
+        ``CommunicationCredentialsNameChoices`` to the lazy choice registries
+        in ``core.apps.integrations.constants``.
+        """
+        from core.apps.communications.constants import (  # noqa: PLC0415
+            CommunicationCredentialsNameChoices,
+            CommunicationIntegrationKeyChoices,
+        )
+        from core.apps.integrations.constants import (  # noqa: PLC0415
+            CredentialsNameChoices,
+            IntegrationKeyChoices,
+        )
+
+        IntegrationKeyChoices.contribute(CommunicationIntegrationKeyChoices)
+        CredentialsNameChoices.contribute(CommunicationCredentialsNameChoices)
 
     def register_to_service_registry(self):
         """

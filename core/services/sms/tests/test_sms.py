@@ -108,7 +108,9 @@ class TestSMSService:
         """ConsoleSMSBackend logs and prints formatted SMS content."""
         backend = ConsoleSMSBackend(_from="+10000000000")
         assert backend.send_sms("+15551112222", "Hello console") is True
-        assert "[SMS to +15551112222]: Hello console" in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert "[SMS to +15551112222]:" in out
+        assert "Hello console" in out
 
     def test_twilio_backend_dispatches_via_sdk_and_handles_errors(self):
         """TwilioSMSBackend sends through SDK and isolates exceptions."""

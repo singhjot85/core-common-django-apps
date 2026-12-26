@@ -17,6 +17,7 @@ from core.apps.communications.constants import (
     SMSTemplateInterfaceTypeChoices,
 )
 from core.apps.communications.factories import EmailTemplateFactory, SMSTemplateFactory
+from core.apps.communications.utils import send_email, send_sms
 from core.apps.integrations import get_credentials_manager_model
 from core.apps.integrations.constants import (
     CredentialsNameChoices,
@@ -28,7 +29,6 @@ from core.apps.integrations.factories import (
     CredentialsManagerFactory,
     IntegrationFactory,
 )
-from core.apps.integrations.utils import send_email, send_sms
 from core.apps.integrations.validators import (
     MAX_CREDENTIAL_FILE_SIZE_BYTES,
     validate_credential_pem_file,
@@ -234,8 +234,8 @@ class TestIntegrationsModels:
         with pytest.raises(ValueError, match="no linked credentials"):
             unlinked.get_credentials()
 
-    def test_send_email_and_sms_facades(self, settings, mailoutbox):
-        """Compatibility re-exports delegate to communications template helpers."""
+    def test_communications_send_email_and_sms_helpers(self, settings, mailoutbox):
+        """Communications template helpers dispatch email and SMS cleanly."""
         comms = dict(getattr(settings, "CORE_COMMUNICATIONS_SETTINGS", {}))
         comms["EMAIL_BACKEND"] = "django.core.mail.backends.locmem.EmailBackend"
         settings.CORE_COMMUNICATIONS_SETTINGS = comms

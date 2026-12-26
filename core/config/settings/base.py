@@ -364,21 +364,20 @@ SPECTACULAR_SETTINGS = {
 }
 
 # ------------------
-#  django-mail TODO: Work on email backends
+#  django-mail
+#  NOTE: communication settings (if set) takes precedence over these values
 # ------------------
-DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="")
 EMAIL_BACKEND = "core.services.email.backends.console.CoreConsoleEmailBackend"
-
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="")
 DEFAULT_FROM_PHONE_NUMBER = env.str("DEFAULT_FROM_PHONE", default="")
 
 # ------------------
 #  django-constance
+#  NOTE: Avoid setting CONSTANCE_CONFIG, CONSTANCE_CONFIG_FIELDSETS here, use app_settings
 # ------------------
 CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 CONSTANCE_DATABASE_CACHE_BACKEND = DEFAULT_CACHE_DATABASE
 
-# NOTE: Avoid adding anything to these set them in app_settings
-# If the setting is to be made app_wide then only add it here.
 CONSTANCE_CONFIG = {}
 CONSTANCE_CONFIG_FIELDSETS = {}
 

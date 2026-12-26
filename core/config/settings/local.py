@@ -50,3 +50,17 @@ if ENABLE_REQUEST_LOGGING:
 
 # Disable sensitive content masking in local development for easier UI/mobile debugging
 DISABLE_SENSITIVE_CONTENT_FILTER = True
+
+
+# ------------------
+# core app-settings
+# ------------------
+CORE_COMMUNICATIONS_SETTINGS = {
+    "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+    "EMAIL_INTEGRATION": "smtp_mail",
+    "DEFAULT_FROM_EMAIL": env.str("COMMUNICATIONS_DEFAULT_FROM_EMAIL", default=""),
+    "DEFAULT_FROM_NUMBER": env.str("COMMUNICATIONS_DEFAULT_FROM_PHONE", default=""),
+    # TODO: find out a better alternative for local-dev
+    # "SMS_BACKEND": ,
+    # "SMS_INTEGRATION": ,
+}

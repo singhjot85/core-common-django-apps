@@ -4,8 +4,6 @@ import traceback
 import typing
 import uuid
 
-from django.utils.module_loading import import_string
-
 from core.services.base import BaseService
 from core.services.logging import queue_service_log
 from core.services.sms.contracts import SMSInput, SMSOutput
@@ -62,7 +60,9 @@ class BaseSMSService(BaseService):
         )
 
         try:
-            backend = self._get_backend(backend_class, default_from_number)
+            backend: "BaseSMSBackend" = self._build_backend(
+                backend_class, _from=default_from_number
+            )
             success = backend.send_sms(
                 to=input_data.to,
                 message=input_data.message,
@@ -92,15 +92,6 @@ class BaseSMSService(BaseService):
             )
 
         return response
-
-    def _get_backend(
-        self,
-        backend_class: str,
-        default_from_number: str | None = None,
-    ) -> "BaseSMSBackend":
-        """Import and instantiate the backend selected by the caller."""
-        Backend: type["BaseSMSBackend"] = import_string(backend_class)
-        return Backend(_from=default_from_number)
 
 
 class MockSMSService(BaseSMSService):

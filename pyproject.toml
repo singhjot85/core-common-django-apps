@@ -65,6 +65,9 @@ ocr = [
     "pymupdf (>=2.1,<3.0)",
     "pytesseract (>=0.3.13,<0.4.0)"
 ]
+external-communications = [
+    "django-anymail (>=15.3,<16.0)",
+]
 
 
 [tool.isort]

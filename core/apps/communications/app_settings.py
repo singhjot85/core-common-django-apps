@@ -27,7 +27,7 @@ class CommunicationsSettings(BaseSettings):
         help_text="Provider integration key for SMS in the active tenant schema.",
     )
     DEFAULT_FROM_EMAIL = Settings(
-        default="noreply@example.com",
+        default="",
         data_type=str,
         help_text="Default sender email address.",
     )

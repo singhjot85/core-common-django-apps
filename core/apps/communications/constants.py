@@ -53,3 +53,27 @@ class EmailTemplateInterfaceTypeChoices(models.TextChoices):
     ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
     NOTIFICATION = "notification", _("Notification")
     INVOICE = "invoice", _("Invoice")
+
+
+class CommunicationIntegrationKeyChoices(models.TextChoices):
+    """
+    Email integration capability keys contributed by ``core.apps.communications``.
+
+    Registered into ``core.apps.integrations.constants.IntegrationKeyChoices``
+    during ``CommunicationsConfig.ready()``.
+    """
+
+    TWILIO_MAIL = "twilio_mail", _("Twilio e-Mail")
+    SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
+
+
+class CommunicationCredentialsNameChoices(models.TextChoices):
+    """
+    Email credential provider names contributed by ``core.apps.communications``.
+
+    Registered into ``core.apps.integrations.constants.CredentialsNameChoices``
+    during ``CommunicationsConfig.ready()``.
+    """
+
+    TWILIO_MAIL = "twilio_mail", _("Twilio e-Mail")
+    SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
