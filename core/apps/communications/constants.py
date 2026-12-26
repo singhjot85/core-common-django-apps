@@ -63,7 +63,6 @@ class CommunicationIntegrationKeyChoices(models.TextChoices):
     during ``CommunicationsConfig.ready()``.
     """
 
-    TWILIO_MAIL = "twilio_mail", _("Twilio e-Mail")
     SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
 
 
@@ -75,5 +74,4 @@ class CommunicationCredentialsNameChoices(models.TextChoices):
     during ``CommunicationsConfig.ready()``.
     """
 
-    TWILIO_MAIL = "twilio_mail", _("Twilio e-Mail")
     SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
