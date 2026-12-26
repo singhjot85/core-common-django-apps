@@ -33,9 +33,6 @@ DATABASES = {
 # -----------------------------------------
 # DJANGO-TENANTS CONFIGURATION
 # -----------------------------------------
-# DATABASE_ROUTERS = ('django_tenants.routers.TenantSyncRouter',)
-# TENANT_MODEL = f"{TENANT_APP_NAME}.{TENANT_MODEL_NAME}"
-# TENANT_DOMAIN_MODEL = f"{TENANT_APP_NAME}.{DOMAIN_MODEL_NAME}"
 TENANT_SCHEMA_NAME = "test_schema"
 
 # -----------------------------------------

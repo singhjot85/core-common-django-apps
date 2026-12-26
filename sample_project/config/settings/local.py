@@ -25,6 +25,7 @@ MIGRATION_MODULES = {
     "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
     "billing": f"{PROJECT_MIGRATION_PATH}.billing",
     "scheduling": f"{PROJECT_MIGRATION_PATH}.scheduling",
+    "security": f"{PROJECT_MIGRATION_PATH}.security",
     "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
     "users": f"{PROJECT_MIGRATION_PATH}.users",
 }

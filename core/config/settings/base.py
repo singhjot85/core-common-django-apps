@@ -7,6 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 from core.config.logging import get_logging_config
 from core.config.settings.base_models import *
 from core.config.settings.databases import *
+from core.config.settings.env import env
 from core.config.settings.task_queues import *
 from core.config.settings.template import (
     DEFAULT_LANGUAGE_COOKIE_NAME,
@@ -19,9 +20,9 @@ from core.config.settings.template import (
 #  Custom Settings
 # ------------------
 APP_NAME = "apps"
-PROJECT_NAME = os.getenv("PROJECT_NAME")
-PROJECT_LABEL = os.getenv("PROJECT_LABEL")
-DJANGO_ENV = os.getenv("DJANGO_ENV", "dev")
+PROJECT_NAME = env.str("PROJECT_NAME", default=None)
+PROJECT_LABEL = env.str("PROJECT_LABEL", default=None)
+DJANGO_ENV = env.str("DJANGO_ENV", default="dev")
 LOGGING_CONFIG_PATH = "config.logs"
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Path to /backend
@@ -30,8 +31,8 @@ DEV_SETUP_DIR = None
 CORE_BASE_DIR = Path(__file__).resolve().parent.parent.parent  # Path to core-submodule/
 CORE_APP_DIR = os.path.join(CORE_BASE_DIR, APP_NAME)  # Path to core-submodule/apps
 
-SENSITIVE_PHRASES = os.getenv("SENSITIVE_PHRASES", [])
-APPLICATION_TIMEZONE = os.getenv("TIME_ZONE", "UTC")
+SENSITIVE_PHRASES = env.list("SENSITIVE_PHRASES", default=[])
+APPLICATION_TIMEZONE = env.str("TIME_ZONE", default="UTC")
 PROJECT_MIGRATION_PATH = f"{PROJECT_NAME}.db_migrations"
 
 
@@ -41,16 +42,16 @@ PROJECT_MIGRATION_PATH = f"{PROJECT_NAME}.db_migrations"
 USE_TZ = True
 USE_I18N = True
 LANGUAGE_CODE = "en-us"
-PHONENUMBER_DEFAULT_REGION = str(os.getenv("BACKEND_PHONENUMBER_DEFAULT_REGION", "IN"))
+PHONENUMBER_DEFAULT_REGION = env.str("BACKEND_PHONENUMBER_DEFAULT_REGION", default="IN")
 
 WSGI_APPLICATION = "config.wsgi.application"
-DEBUG = os.getenv("DEBUG", DJANGO_ENV == "dev")
-ENABLE_REQUEST_LOGGING = os.getenv("ENABLE_REQUEST_LOGGING") == "True"
+DEBUG = env.bool("DEBUG", default=(DJANGO_ENV == "dev"))
+ENABLE_REQUEST_LOGGING = env.bool("ENABLE_REQUEST_LOGGING", default=False)
 ALLOWED_HOSTS = []
 
 TIME_ZONE = APPLICATION_TIMEZONE
 TEMPLATES_DIR = os.path.join(BASE_DIR, "django_templates", "templates")
-SECRET_KEY = os.getenv("SECRET_KEY", None)
+SECRET_KEY = env.str("SECRET_KEY", default=None)
 if not SECRET_KEY:
     if DJANGO_ENV == "production":
         raise ImproperlyConfigured("Secret key not defined for app")
@@ -59,8 +60,8 @@ if not SECRET_KEY:
 LOGGING = get_logging_config(LOGGING_CONFIG_PATH)
 
 STATIC_URL = "/static/"
-BASE_URL = os.getenv("BASE_URL", "localhost")
-SERVE_MEDIA_IN_DEBUG = os.getenv("SERVE_MEDIA_IN_DEBUG", "False").lower() == "true"
+BASE_URL = env.str("BASE_URL", default="localhost")
+SERVE_MEDIA_IN_DEBUG = env.bool("SERVE_MEDIA_IN_DEBUG", default=False)
 # NOTE: Host overrides these only in desperate scenarios
 ROOT_URLCONF = "core.config.urls.urls"
 PUBLIC_SCHEMA_URLCONF = "core.config.urls.public_urls"
@@ -236,7 +237,9 @@ TEMPLATES = [
     },
 ]
 
-STATIC_ROOT = os.getenv("DJANGO_STATIC_ROOT", os.path.join(BASE_DIR, "staticfiles"))
+STATIC_ROOT = env.str(
+    "DJANGO_STATIC_ROOT", default=os.path.join(BASE_DIR, "staticfiles")
+)
 STATICFILES_DIRS = [
     os.path.join(CORE_BASE_DIR, "static"),
 ]
@@ -247,8 +250,8 @@ STATICFILES_DIRS = [
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 PUBLIC_BRANDING_URL = "/branding/"
-PUBLIC_BRANDING_ROOT = os.getenv(
-    "DJANGO_PUBLIC_BRANDING_ROOT", os.path.join(BASE_DIR, "public_branding")
+PUBLIC_BRANDING_ROOT = env.str(
+    "DJANGO_PUBLIC_BRANDING_ROOT", default=os.path.join(BASE_DIR, "public_branding")
 )
 
 STORAGES = {
@@ -319,15 +322,15 @@ SIMPLE_JWT = {
 }
 
 # TODO: Encrypt and put these in database
-GOOGLE_AUTH_CLIENT_ID = os.getenv("GOOGLE_AUTH_CLIENT_ID", "")
+GOOGLE_AUTH_CLIENT_ID = env.str("GOOGLE_AUTH_CLIENT_ID", default="")
 
 
 # ---------------------------------
 #  Custom Authentication Settings
 # ---------------------------------
 LOGIN_URL = "/login/"
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
-DEFAULT_REDIRECT = os.getenv("DEFAULT_REDIRECT", "")
+FRONTEND_URL = env.str("FRONTEND_URL", default="http://localhost:3000")
+DEFAULT_REDIRECT = env.str("DEFAULT_REDIRECT", default="")
 LOGIN_REDIRECT_URL = DEFAULT_REDIRECT if DEFAULT_REDIRECT else "/"
 ACCESS_TOKEN_COOKIE_NAME = "access_token"
 REFRESH_TOKEN_COOKIE_NAME = "refresh_token"
@@ -361,20 +364,28 @@ SPECTACULAR_SETTINGS = {
 }
 
 # ------------------
-#  django-mail TODO: Work on email backends
+#  django-mail
+#  NOTE: communication settings (if set) takes precedence over these values
 # ------------------
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "")
 EMAIL_BACKEND = "core.services.email.backends.console.CoreConsoleEmailBackend"
-
-DEFAULT_FROM_PHONE_NUMBER = os.getenv("DEFAULT_FROM_PHONE", "")
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="")
+DEFAULT_FROM_PHONE_NUMBER = env.str("DEFAULT_FROM_PHONE", default="")
 
 # ------------------
 #  django-constance
+#  NOTE: Avoid setting CONSTANCE_CONFIG, CONSTANCE_CONFIG_FIELDSETS here, use app_settings
 # ------------------
 CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 CONSTANCE_DATABASE_CACHE_BACKEND = DEFAULT_CACHE_DATABASE
 
-# NOTE: Avoid adding anything to these set them in app_settings
-# If the setting is to be made app_wide then only add it here.
 CONSTANCE_CONFIG = {}
 CONSTANCE_CONFIG_FIELDSETS = {}
+
+
+# ------------------
+# core app-settings
+# ------------------
+CORE_SECURITY_SETTINGS = {
+    "ACTIVE_KEK_ID": env.str("CORE_SECURITY_ACTIVE_KEK_ID", default=""),
+    "ENV_KEKS": env.json("CORE_SECURITY_ENV_KEKS", default={}),
+}

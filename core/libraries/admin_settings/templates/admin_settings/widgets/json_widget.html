@@ -1,0 +1,18 @@
+<div class="json-widget"
+     data-wrapped="{{ widget.initial_wrap|yesno:'true,false' }}">
+    <textarea name="{{ widget.name }}"
+              {% include "django/forms/widgets/attrs.html" %}>{% if widget.value != None %}{{ widget.value }}{% endif %}</textarea>
+    <div class="json-widget__toolbar">
+        <button type="button" class="json-widget__btn" data-json-action="format">Format</button>
+        <button type="button" class="json-widget__btn" data-json-action="wrap">
+            {% if widget.initial_wrap %}
+                Unwrap
+            {% else %}
+                Wrap
+            {% endif %}
+        </button>
+        {% block extra_actions %}
+        {% endblock extra_actions %}
+    </div>
+    <p class="json-widget__status" role="status" aria-live="polite" hidden></p>
+</div>

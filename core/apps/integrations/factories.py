@@ -9,31 +9,37 @@ from core.apps.integrations import (
     get_integration_model,
 )
 from core.apps.integrations.constants import (
-    CredentialsNameChoices,
-    IntegrationKeyChoices,
+    DefaultCredentialsNameChoices,
+    DefaultIntegrationKeyChoices,
 )
+from core.apps.security.services.key_manager import KeyManager
 
 Integration = get_integration_model()
 CredentialsManager = get_credentials_manager_model()
 
 
 class CredentialsManagerFactory(factory.django.DjangoModelFactory):
-    """Factory for generating provider credentials instances."""
+    """
+    Factory for generating encrypted provider credentials instances.
+    """
 
     class Meta:
         model = CredentialsManager
 
-    name = CredentialsNameChoices.SENDGRID
+    name = DefaultCredentialsNameChoices.TEST
     details = factory.LazyFunction(dict)
+    security_key = factory.LazyFunction(lambda: KeyManager().provision_primary_key())
 
 
 class IntegrationFactory(factory.django.DjangoModelFactory):
-    """Factory for generating Integration service configuration instances."""
+    """
+    Factory for generating Integration service configuration instances.
+    """
 
     class Meta:
         model = Integration
 
-    integration_key = IntegrationKeyChoices.SENDGRID_EMAIL
+    integration_key = DefaultIntegrationKeyChoices.TEST
     label = factory.Sequence(lambda n: f"Integration {n}")
     is_active = True
     mock = True

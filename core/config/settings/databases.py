@@ -1,6 +1,6 @@
-import os
-
 from django.core.exceptions import ImproperlyConfigured
+
+from core.config.settings.env import env
 
 # -----------------------------
 #   Application-wide db configuration
@@ -8,28 +8,28 @@ from django.core.exceptions import ImproperlyConfigured
 DEAFULT_DATABASE = "default"
 DEFAULT_CACHE_DATABASE = "default"
 
-CACHE_SMALL_SMALL_TIMEOUT = os.getenv("CACHE_SMALL_SMALL_TIMEOUT", 30)  # 30 seconds
-CACHE_SMALL_TIMEOUT = os.getenv("CACHE_SMALL_TIMEOUT", 30 * 2)  # 2 mins
-CACHE_LARGE_TIMEOUT = os.getenv("CACHE_LARGE_TIMEOUT", 60 * 20)  # 20 mins
-CACHE_LARGE_LARGE_TIMEOUT = os.getenv("CACHE_LARGE_LARGE_TIMEOUT", 60 * 60)  # 1 hour
+CACHE_SMALL_SMALL_TIMEOUT = env.int("CACHE_SMALL_SMALL_TIMEOUT", default=30)
+CACHE_SMALL_TIMEOUT = env.int("CACHE_SMALL_TIMEOUT", default=30 * 2)
+CACHE_LARGE_TIMEOUT = env.int("CACHE_LARGE_TIMEOUT", default=60 * 20)
+CACHE_LARGE_LARGE_TIMEOUT = env.int("CACHE_LARGE_LARGE_TIMEOUT", default=60 * 60)
 
 # -----------------------------
 #   POSTGRESQL Database Settings
 # -----------------------------
-DATABASE_NAME = os.getenv("POSTGRES_DB")
-DATABASE_USER = os.getenv("POSTGRES_USER")
-DATABASE_PASSWORD = os.getenv("POSTGRES_PASSWORD")
-DATABASE_HOST = os.getenv("POSTGRES_HOST")
-DATABASE_PORT = os.getenv("POSTGRES_PORT")
+DATABASE_NAME = env.str("POSTGRES_DB", default=None)
+DATABASE_USER = env.str("POSTGRES_USER", default=None)
+DATABASE_PASSWORD = env.str("POSTGRES_PASSWORD", default=None)
+DATABASE_HOST = env.str("POSTGRES_HOST", default=None)
+DATABASE_PORT = env.str("POSTGRES_PORT", default=None)
 
 
 # -----------------------------
 #   Redis/Valkey Database Settings
 # -----------------------------
-CACHE_PROTCOL = os.getenv("CACHE_PROTOCOL", "redis")
-CACHE_HOST = os.getenv("CACHE_HOST", "cache")
-CACHE_PORT = os.getenv("CACHE_PORT", "6379")
-CACHE_DATABASE = os.getenv("CACHE_DATABASE", 0)
+CACHE_PROTCOL = env.str("CACHE_PROTOCOL", default="redis")
+CACHE_HOST = env.str("CACHE_HOST", default="cache")
+CACHE_PORT = env.str("CACHE_PORT", default="6379")
+CACHE_DATABASE = env.int("CACHE_DATABASE", default=0)
 
 
 def get_cache_url():

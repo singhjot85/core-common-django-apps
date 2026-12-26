@@ -1,18 +1,19 @@
 """Unit tests for core.services.email service, contracts, and backends."""
 
-import sys
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
-
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
 
 from core.apps.communications import get_email_log_model
-from core.apps.communications.constants import EMAIL_LOG_REGISTRY_KEY
-from core.apps.integrations.constants import IntegrationKeyChoices
-from core.apps.integrations.factories import IntegrationFactory
-from core.apps.integrations.providers.email.sendgrid import SendGridEmailBackend
+from core.apps.communications.constants import (
+    EMAIL_LOG_REGISTRY_KEY,
+    CommunicationIntegrationKeyChoices,
+)
+from core.apps.integrations.constants import DefaultIntegrationKeyChoices
+from core.apps.integrations.factories import (
+    CredentialsManagerFactory,
+    IntegrationFactory,
+)
 from core.services import get_email_service
 from core.services.email import EmailInput, EmailOutput, EmailService, MockEmailService
 from core.services.email.backends import CoreConsoleEmailBackend
@@ -20,11 +21,33 @@ from core.services.email.backends import CoreConsoleEmailBackend
 EmailLog = get_email_log_model()
 
 
+class RecordingEmailBackend:
+    """Fake email backend capturing constructor kwargs and open() calls."""
+
+    last_instance = None
+
+    def __init__(self, fail_silently: bool = False, **kwargs) -> None:
+        self.fail_silently = fail_silently
+        self.kwargs = kwargs
+        self.opened = False
+        RecordingEmailBackend.last_instance = self
+
+    def open(self) -> bool:
+        self.opened = True
+        return True
+
+    def send_messages(self, email_messages):
+        return len(email_messages)
+
+
 class FailingEmailBackend:
     """Fake email backend raising an exception during send_messages."""
 
     def __init__(self, fail_silently: bool = False, **kwargs) -> None:
         self.fail_silently = fail_silently
+
+    def open(self) -> bool:
+        return True
 
     def send_messages(self, email_messages):
         raise RuntimeError("SMTP server unavailable")
@@ -67,11 +90,11 @@ class TestEmailService:
     def test_integration_mock_flag_routes_to_mock_service(self):
         """Passing a mock=True integration key resolves MockEmailService."""
         IntegrationFactory(
-            integration_key=IntegrationKeyChoices.SENDGRID_EMAIL,
+            integration_key=DefaultIntegrationKeyChoices.TEST,
             mock=True,
             is_active=True,
         )
-        service = get_email_service(integration=IntegrationKeyChoices.SENDGRID_EMAIL)
+        service = get_email_service(integration=DefaultIntegrationKeyChoices.TEST)
         assert isinstance(service, MockEmailService)
 
     def test_send_exception_is_isolated_and_logged(self, run_on_commit):
@@ -101,6 +124,32 @@ class TestEmailService:
                 log_key="does.not.exist",
             )
 
+    def test_build_backend_passes_fresh_integration_credentials_and_opens(self):
+        """EmailService._build_backend() forwards decrypted creds and calls open()."""
+        creds = CredentialsManagerFactory(
+            details={
+                "api_key": "live-key",  # pragma: allowlist secret
+                "fail_silently": True,
+            }
+        )
+        IntegrationFactory(
+            integration_key=CommunicationIntegrationKeyChoices.SMTP_MAIL,
+            credentials=creds,
+            mock=False,
+            is_active=True,
+        )
+        service = get_email_service(
+            integration=CommunicationIntegrationKeyChoices.SMTP_MAIL
+        )
+        backend = service._build_backend(
+            RecordingEmailBackend,
+            fail_silently=False,
+        )
+        assert backend.opened is True
+        assert backend.kwargs == {"api_key": "live-key"}  # pragma: allowlist secret
+        # Explicit caller kwargs take precedence over credential defaults.
+        assert backend.fail_silently is False
+
     def test_console_email_backend_dispatches(self, capsys):
         """CoreConsoleEmailBackend emits message to stdout and returns count."""
         backend = CoreConsoleEmailBackend()
@@ -112,46 +161,3 @@ class TestEmailService:
         )
         assert backend.send_messages([msg]) == 1
         assert "Console Test" in capsys.readouterr().out
-
-    def test_sendgrid_backend_requires_api_key_and_dispatches(self):
-        """SendGridEmailBackend validates api_key and sends via SendGridAPIClient."""
-        with pytest.raises(ImproperlyConfigured, match="API Key not configured"):
-            SendGridEmailBackend()
-
-        mock_client = MagicMock()
-        mock_client.send.return_value = SimpleNamespace(status_code=202)
-        fake_mail_cls = MagicMock(
-            side_effect=lambda **kwargs: SimpleNamespace(**kwargs)
-        )
-        fake_mail_mod = SimpleNamespace(Mail=fake_mail_cls)
-        fake_sendgrid_mod = SimpleNamespace(helpers=SimpleNamespace(mail=fake_mail_mod))
-
-        msg = EmailMultiAlternatives(
-            subject="SG Test",
-            body="Plain",
-            from_email="sender@example.com",
-            to=["user@example.com"],
-            headers={"message-id": "msg-1"},
-        )
-        msg.attach_alternative("<p>Plain</p>", "text/html")
-
-        with (
-            patch.dict(
-                sys.modules,
-                {
-                    "sendgrid": fake_sendgrid_mod,
-                    "sendgrid.helpers": fake_sendgrid_mod.helpers,
-                    "sendgrid.helpers.mail": fake_mail_mod,
-                },
-            ),
-            patch(
-                "core.apps.integrations.providers.email.sendgrid.SendGridAPIClient",
-                return_value=mock_client,
-            ),
-        ):
-            backend = SendGridEmailBackend(
-                api_key="SG.test-key"  # pragma: allowlist secret
-            )
-            assert backend.send_messages([msg]) == 1
-            fake_mail_cls.assert_called_once()
-            mock_client.send.assert_called_once()

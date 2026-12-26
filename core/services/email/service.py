@@ -5,13 +5,17 @@ Email delivery services supporting live backends and mock simulation.
 import abc
 import logging
 import traceback
+import typing
 import uuid
 
-from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.mail import EmailMultiAlternatives
 
 from core.services.base import BaseService
 from core.services.email.contracts import EmailInput, EmailOutput
 from core.services.logging import queue_service_log
+
+if typing.TYPE_CHECKING:
+    from django.core.mail.backends.base import BaseEmailBackend
 
 LOGGER = logging.getLogger(__name__)
 
@@ -90,6 +94,49 @@ class BaseEmailService(BaseService, abc.ABC):
 
         return response
 
+    def post_backend_init(
+        self,
+        backend_instance: "BaseEmailBackend",
+        **kwargs: typing.Any,
+    ) -> None:
+        """
+        Open the email backend connection immediately after instantiation.
+
+        Respects Django's ``fail_silently`` contract: when ``open()`` returns
+        ``False``, logs an error instead of raising.
+
+        Side effects:
+        - Calls ``backend_instance.open()``.
+        - Logs an error if ``open()`` explicitly returns ``False``.
+
+        Args:
+            backend_instance (BaseEmailBackend): Newly constructed email backend.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+        """
+        opened = backend_instance.open()
+        if opened is False:
+            # Respect Django's fail_silently contract when open() signals failure.
+            LOGGER.error(f"[{backend_instance}] Error opening email connection...")
+
+    def get_backend_init_kwargs(
+        self,
+        backend_class: type["BaseEmailBackend"],
+        **kwargs: typing.Any,
+    ) -> dict[str, typing.Any]:
+        """
+        Supply freshly decrypted integration credentials to the email backend.
+
+        Returns an empty dict when no integration is attached to the service.
+
+        Args:
+            backend_class (type[BaseEmailBackend]): Resolved email backend class.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+
+        Returns:
+            dict[str, Any]: Decrypted credential kwargs for backend construction.
+        """
+        return self.get_credentials()
+
     def message_from_contract(
         self, input_data: EmailInput, tracking_id: str, connection: str = None
     ):
@@ -105,7 +152,9 @@ class BaseEmailService(BaseService, abc.ABC):
             EmailMultiAlternatives: Ready to send email message.
         """
         if connection:
-            connection = get_connection(backend=connection, fail_silently=False)
+            connection: "BaseEmailBackend" = self._build_backend(
+                backend_class=connection, fail_silently=False
+            )
 
         message = EmailMultiAlternatives(
             subject=input_data.subject,
@@ -177,7 +226,7 @@ class BaseEmailService(BaseService, abc.ABC):
                 normally, even if its return count is zero.
         """
         # NOTE: most backend's would return a count, but this response
-        # cannot be trusted for its structure, so only log this.
+        # cannot be trusted for its structure, so only log it.
         count = email_message.send()
         LOGGER.info(f"Email sent sucessfully, backend response: {count}")
         return self.success_contract(tracking_id, count)

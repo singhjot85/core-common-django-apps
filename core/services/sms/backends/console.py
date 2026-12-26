@@ -33,9 +33,8 @@ class ConsoleSMSBackend(BaseSMSBackend):
         """
         LOGGER.info("[ConsoleSMSBackend] Sending SMS to %s: %s", to, message)
         print(  # noqa: T201
-            f"\n========================================\n"
-            f"[SMS to {to}]: {message}\n"
-            f"========================================\n",
+            f"\n========================================\n[SMS to {to}]:\n",
+            f"{message}\n========================================\n",
             flush=True,
         )
         return True

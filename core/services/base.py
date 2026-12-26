@@ -10,6 +10,7 @@ from enum import Enum
 
 from django.apps import apps as django_apps
 from django.conf import settings
+from django.utils.module_loading import import_string
 
 if typing.TYPE_CHECKING:
     from core.apps.integrations.models_abstract import AbstractIntegration
@@ -191,37 +192,100 @@ class BaseService:
             **kwargs (typing.Any): Extra keyword arguments consumed by ``__new__``.
         """
 
-    # TODO: There should be a better way to implement this
-    # def build_backend(
-    #     self,
-    #     backend_class: typing.Any,
-    #     credentials: dict[str, typing.Any] | None = None,
-    # ) -> typing.Any:
-    #     """
-    #     Instantiate a transport or gateway backend with accepted credential keys.
+    def get_credentials(self) -> dict[str, typing.Any]:
+        """
+        Return freshly decrypted credentials from ``self._integration`` on demand.
 
-    #     Inspects ``backend_class.__init__`` and forwards either all credentials (when
-    #     ``**kwargs`` is accepted) or only matching parameter names.
+        Never caches decrypted credentials on the service instance or in
+        ``threading.local()`` so key revocations and credential rotations take
+        effect immediately on the next service call.
 
-    #     Args:
-    #         backend_class (typing.Any): Backend class to instantiate, or an already
-    #             instantiated backend object.
-    #         credentials (dict[str, typing.Any], optional): Extra credential overrides.
+        Returns:
+            dict[str, typing.Any]: Decrypted credential dict when an integration
+                is attached, or an empty dict when ``self._integration`` is ``None``.
 
-    #     Returns:
-    #         typing.Any: Instantiated backend object ready for dispatch.
-    #     """
-    #     if not callable(backend_class):
-    #         return backend_class
-    #     creds = dict(self.credentials or {})
-    #     if credentials:
-    #         creds.update(credentials)
-    #     if not creds:
-    #         return backend_class()
+        Raises:
+            ValueError: Linked credentials are missing or expired.
+            SecurityError: Decryption failed or the backing key is revoked.
+        """
+        if self._integration is None:
+            return {}
 
-    #     sig = inspect.signature(backend_class.__init__)
-    #     params = sig.parameters
-    #     if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
-    #         return backend_class(**creds)
-    #     filtered = {k: v for k, v in creds.items() if k in params}
-    #     return backend_class(**filtered)
+        return self._integration.get_credentials()
+
+    def _build_backend(
+        self,
+        backend_class: str | type[typing.Any],
+        **kwargs: typing.Any,
+    ) -> typing.Any:
+        """
+        Import, initialize, and run lifecycle hooks for a delivery backend.
+
+        Merges kwargs from ``get_backend_init_kwargs()`` with explicit caller
+        ``kwargs`` (explicit caller values take precedence so duplicate keys do
+        not raise ``TypeError``).
+
+        Args:
+            backend_class (str | type[Any]): Dotted import path or backend class.
+            **kwargs (Any): Explicit backend constructor keyword arguments.
+
+        Returns:
+            Any: Instantiated backend object after ``post_backend_init()``.
+        """
+        if isinstance(backend_class, str):
+            backend_class = import_string(backend_class)
+
+        self.pre_backend_init(backend_class, **kwargs)
+        init_kwargs = self.get_backend_init_kwargs(backend_class, **kwargs) or {}
+        merged_kwargs = {**init_kwargs, **kwargs}
+
+        backend_instance = backend_class(**merged_kwargs)
+        self.post_backend_init(backend_instance, **kwargs)
+        return backend_instance
+
+    def pre_backend_init(
+        self,
+        backend_class: type[typing.Any],
+        **kwargs: typing.Any,
+    ) -> None:
+        """
+        Hook executed immediately before instantiating ``backend_class``.
+
+        Args:
+            backend_class (type[Any]): Resolved backend class about to be constructed.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+        """
+
+    def post_backend_init(
+        self,
+        backend_instance: typing.Any,
+        **kwargs: typing.Any,
+    ) -> None:
+        """
+        Hook executed immediately after instantiating ``backend_instance``.
+
+        Args:
+            backend_instance (Any): Newly constructed backend instance.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+        """
+
+    def get_backend_init_kwargs(
+        self,
+        backend_class: type[typing.Any],
+        **kwargs: typing.Any,
+    ) -> dict[str, typing.Any]:
+        """
+        Return extra constructor kwargs (such as decrypted credentials) for the backend.
+
+        Subclasses override this hook to supply integration-specific parameters.
+        Returns an empty dict by default so ``_build_backend()`` works safely
+        even for services without credentials.
+
+        Args:
+            backend_class (type[Any]): Resolved backend class.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+
+        Returns:
+            dict[str, Any]: Mapping of additional keyword arguments.
+        """
+        return {}
