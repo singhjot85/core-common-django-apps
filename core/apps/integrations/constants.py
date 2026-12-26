@@ -1,32 +1,51 @@
 """
-Enumerations and choices for integrations and credentials management.
+Dynamic choices for integrations and credentials management.
+
+Uses ``LazyDynamicChoices`` so each app contributes its own provider
+capability keys and credential provider names in ``AppConfig.ready()``
+without modifying core enums.
 """
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from core.libraries.swappable_settings import LazyDynamicChoices
 
-class IntegrationKeyChoices(models.TextChoices):
+
+class DefaultIntegrationKeyChoices(models.TextChoices):
     """
-    Identify a third-party provider and the capability it supplies.
-    """
-
-    TWILIO_SMS = "twilio.sms", _("Twilio - SMS")
-    TWILIO_EMAIL = "twilio.email", _("Twilio - Email")
-    SENDGRID_EMAIL = "sendgrid.email", _("SendGrid - Email")
-    AWS_SES_EMAIL = "aws_ses.email", _("AWS SES - Email")
-    AWS_SNS_SMS = "aws_sns.sms", _("AWS SNS - SMS")
-    RAZORPAY_PAYMENT = "razorpay.payment", _("Razorpay - Payment")
-
-
-class CredentialsNameChoices(models.TextChoices):
-    """
-    Standard provider names for credentials management.
+    Minimal built-in placeholder contributed to ``IntegrationKeyChoices``.
     """
 
-    TWILIO = "twilio", _("Twilio")
-    SENDGRID = "sendgrid", _("SendGrid")
-    AWS_SES = "aws_ses", _("AWS SES")
-    AWS_SNS = "aws_sns", _("AWS SNS")
-    RAZORPAY = "razorpay", _("Razorpay")
-    CUSTOM = "custom", _("Custom / Generic")
+    TEST = "test", _("Test")
+
+
+class DefaultCredentialsNameChoices(models.TextChoices):
+    """
+    Minimal built-in placeholder contributed to ``CredentialsNameChoices``.
+    """
+
+    TEST = "test", _("Test")
+
+
+IntegrationKeyChoices = LazyDynamicChoices()
+CredentialsNameChoices = LazyDynamicChoices()
+
+# Seed defaults eagerly so class-level field declarations and migrations see them
+# immediately, while still allowing apps to contribute more on AppConfig.ready().
+IntegrationKeyChoices.contribute(DefaultIntegrationKeyChoices)
+CredentialsNameChoices.contribute(DefaultCredentialsNameChoices)
+
+
+def get_integration_key_choices() -> list[tuple]:
+    """
+    Return runtime integration key choices from ``IntegrationKeyChoices``.
+    """
+    return IntegrationKeyChoices.choices
+
+
+def get_credentials_name_choices() -> list[tuple]:
+    """
+    Return runtime credential provider name choices from ``CredentialsNameChoices``.
+    """
+    return CredentialsNameChoices.choices

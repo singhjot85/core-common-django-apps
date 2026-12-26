@@ -44,8 +44,10 @@ An `Integration` references a `CredentialsManager` through a nullable foreign ke
 | --- | --- | --- |
 | Getter | `get_integration_model()` | Resolve the host's configured `Integration` model |
 | Getter | `get_credentials_manager_model()` | Resolve the configured `CredentialsManager` model |
+| Method | `Integration.get_credentials()` | Re-read linked `CredentialsManager` from DB, validate `expires_on`, and return freshly decrypted dict |
 | Method | `CredentialsManager.get_credentials()` | Return decrypted credential dict from `details` |
 | Method | `CredentialsManager.set_credentials(data)` | Persist plaintext credential dict via `save()` (encrypted by `security`) |
+| Choices | `IntegrationKeyChoices` / `CredentialsNameChoices` | `LazyDynamicChoices` registries seeded with built-in defaults so hosts can contribute custom entries |
 | Setting | `app_settings` | Access `IntegrationsSettings` |
 | Factory | `IntegrationFactory`, `CredentialsManagerFactory` | Create integration models in development and tests |
 | Facade | `core.apps.integrations.utils.send_email` / `send_sms` | Compatibility imports forwarding to communications helpers |

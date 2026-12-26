@@ -10,7 +10,7 @@ from django.core.mail import EmailMultiAlternatives
 
 from core.apps.communications import get_email_log_model
 from core.apps.communications.constants import EMAIL_LOG_REGISTRY_KEY
-from core.apps.integrations.constants import IntegrationKeyChoices
+from core.apps.integrations.constants import DefaultIntegrationKeyChoices
 from core.apps.integrations.factories import IntegrationFactory
 from core.apps.integrations.providers.email.sendgrid import SendGridEmailBackend
 from core.services import get_email_service
@@ -67,11 +67,11 @@ class TestEmailService:
     def test_integration_mock_flag_routes_to_mock_service(self):
         """Passing a mock=True integration key resolves MockEmailService."""
         IntegrationFactory(
-            integration_key=IntegrationKeyChoices.SENDGRID_EMAIL,
+            integration_key=DefaultIntegrationKeyChoices.TEST,
             mock=True,
             is_active=True,
         )
-        service = get_email_service(integration=IntegrationKeyChoices.SENDGRID_EMAIL)
+        service = get_email_service(integration=DefaultIntegrationKeyChoices.TEST)
         assert isinstance(service, MockEmailService)
 
     def test_send_exception_is_isolated_and_logged(self, run_on_commit):

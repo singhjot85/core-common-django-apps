@@ -191,6 +191,27 @@ class BaseService:
             **kwargs (typing.Any): Extra keyword arguments consumed by ``__new__``.
         """
 
+    def get_credentials(self) -> dict[str, typing.Any]:
+        """
+        Return freshly decrypted credentials from ``self._integration`` on demand.
+
+        Never caches decrypted credentials on the service instance or in
+        ``threading.local()`` so key revocations and credential rotations take
+        effect immediately on the next service call.
+
+        Returns:
+            dict[str, typing.Any]: Decrypted credential dict when an integration
+                is attached, or an empty dict when ``self._integration`` is ``None``.
+
+        Raises:
+            ValueError: Linked credentials are missing or expired.
+            SecurityError: Decryption failed or the backing key is revoked.
+        """
+        if self._integration is None:
+            return {}
+
+        return self._integration.get_credentials()
+
     # TODO: There should be a better way to implement this
     # def build_backend(
     #     self,

@@ -14,3 +14,17 @@ class IntegrationsConfig(AppConfig):
     name = "core.apps.integrations"
     label = "integrations"
     verbose_name = "Integrations"
+
+    def ready(self) -> None:
+        """
+        Ensure built-in integration and credential choices are registered.
+        """
+        from core.apps.integrations.constants import (  # noqa: PLC0415
+            CredentialsNameChoices,
+            DefaultCredentialsNameChoices,
+            DefaultIntegrationKeyChoices,
+            IntegrationKeyChoices,
+        )
+
+        IntegrationKeyChoices.contribute(DefaultIntegrationKeyChoices)
+        CredentialsNameChoices.contribute(DefaultCredentialsNameChoices)

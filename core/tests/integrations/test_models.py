@@ -9,6 +9,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import models
+from django.utils import timezone
 
 from core.apps.communications.constants import (
     EmailTemplateInterfaceTypeChoices,
@@ -18,6 +20,8 @@ from core.apps.communications.factories import EmailTemplateFactory, SMSTemplate
 from core.apps.integrations import get_credentials_manager_model
 from core.apps.integrations.constants import (
     CredentialsNameChoices,
+    DefaultCredentialsNameChoices,
+    DefaultIntegrationKeyChoices,
     IntegrationKeyChoices,
 )
 from core.apps.integrations.factories import (
@@ -29,6 +33,7 @@ from core.apps.integrations.validators import (
     MAX_CREDENTIAL_FILE_SIZE_BYTES,
     validate_credential_pem_file,
 )
+from core.services.base import BaseService
 
 CredentialsManager = get_credentials_manager_model()
 
@@ -120,19 +125,19 @@ class TestIntegrationsModels:
     def test_credentials_manager_lifecycle(self):
         """CredentialsManager stores provider details and builds schema-aware file paths."""
         creds = CredentialsManagerFactory(
-            name=CredentialsNameChoices.TWILIO,
+            name=DefaultCredentialsNameChoices.TEST,
             details={
                 "account_sid": "AC123",
                 "auth_token": "mock_token",
             },  # pragma: allowlist secret
         )
-        assert creds.name == CredentialsNameChoices.TWILIO
+        assert creds.name == DefaultCredentialsNameChoices.TEST
         assert creds.details["account_sid"] == "AC123"
         assert str(creds) == f"{creds.get_name_display()} ({creds.pk})"
         assert "mock_token" not in str(creds)
 
         path = CredentialsManager.CREDENTIAL_FILE_CALLABLE(creds, "cert.pem")
-        assert "credentials/twilio_cert.pem" in path
+        assert "credentials/test_cert.pem" in path
 
     def test_get_and_set_credentials_round_trip(self):
         """get_credentials and set_credentials persist and return decrypted dicts."""
@@ -154,11 +159,11 @@ class TestIntegrationsModels:
     def test_integration_lifecycle(self):
         """Integration links provider capability keys to tenant credentials."""
         creds = CredentialsManagerFactory(
-            name=CredentialsNameChoices.SENDGRID,
+            name=DefaultCredentialsNameChoices.TEST,
             details={"api_key": "SG.mock_key"},  # pragma: allowlist secret
         )
         integration = IntegrationFactory(
-            integration_key=IntegrationKeyChoices.SENDGRID_EMAIL,
+            integration_key=DefaultIntegrationKeyChoices.TEST,
             label="Corporate SendGrid",
             credentials=creds,
             mock=True,
@@ -171,6 +176,63 @@ class TestIntegrationsModels:
             str(integration)
             == f"Corporate SendGrid ({integration.get_integration_key_display()})"
         )
+
+    def test_lazy_dynamic_choices_accept_host_contributions(self):
+        """IntegrationKeyChoices and CredentialsNameChoices accept custom entries."""
+
+        class CustomIntegrationKeys(models.TextChoices):
+            CUSTOM_MAP = "custom.maps", "Custom Maps"
+
+        class CustomCredNames(models.TextChoices):
+            CUSTOM_VENDOR = "custom_vendor", "Custom Vendor"
+
+        IntegrationKeyChoices.contribute(CustomIntegrationKeys)
+        CredentialsNameChoices.contribute(CustomCredNames)
+
+        integration_keys = dict(IntegrationKeyChoices.choices)
+        cred_names = dict(CredentialsNameChoices.choices)
+
+        assert DefaultIntegrationKeyChoices.TEST in integration_keys
+        assert "custom.maps" in integration_keys
+        assert DefaultCredentialsNameChoices.TEST in cred_names
+        assert "custom_vendor" in cred_names
+
+    def test_integration_get_credentials_fetches_fresh_and_validates_state(self):
+        """Integration.get_credentials() bypasses instance caches and validates expiry."""
+        creds = CredentialsManagerFactory(
+            details={"api_key": "v1-secret"}  # pragma: allowlist secret
+        )
+        integration = IntegrationFactory(credentials=creds)
+
+        assert integration.get_credentials() == {
+            "api_key": "v1-secret"  # pragma: allowlist secret
+        }
+
+        # Update DB via a separate instance so integration's cached FK / plaintext is stale.
+        other = CredentialsManager.objects.get(pk=creds.pk)
+        other.set_credentials({"api_key": "v2-secret"})  # pragma: allowlist secret
+
+        assert integration.get_credentials() == {
+            "api_key": "v2-secret"  # pragma: allowlist secret
+        }
+
+        service = BaseService()
+        service._integration = integration
+        assert service.get_credentials() == {
+            "api_key": "v2-secret"  # pragma: allowlist secret
+        }
+        assert not hasattr(service, "credentials")
+
+        # Expired credentials fail explicitly.
+        other.expires_on = timezone.now() - datetime.timedelta(minutes=1)
+        other.save(update_fields=["expires_on"])
+        with pytest.raises(ValueError, match="expired"):
+            integration.get_credentials()
+
+        # Missing credentials fail explicitly.
+        unlinked = IntegrationFactory(credentials=None)
+        with pytest.raises(ValueError, match="no linked credentials"):
+            unlinked.get_credentials()
 
     def test_send_email_and_sms_facades(self, settings, mailoutbox):
         """Compatibility re-exports delegate to communications template helpers."""

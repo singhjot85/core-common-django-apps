@@ -6,11 +6,13 @@ from typing import Any
 
 from django.conf import settings
 from django.db import connection, models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.apps.integrations.constants import (
-    CredentialsNameChoices,
-    IntegrationKeyChoices,
+    DefaultCredentialsNameChoices,
+    get_credentials_name_choices,
+    get_integration_key_choices,
 )
 from core.apps.integrations.validators import validate_credential_pem_file
 from core.apps.security.database.fields import EncryptedJSONField
@@ -57,8 +59,8 @@ class AbstractCredentialsManager(EncryptedFieldModelMixin, BaseModel):
 
     name = models.CharField(
         max_length=64,
-        choices=CredentialsNameChoices.choices,
-        default=CredentialsNameChoices.CUSTOM,
+        choices=get_credentials_name_choices,
+        default=DefaultCredentialsNameChoices.TEST,
         verbose_name=_("Provider Name"),
     )
     details = EncryptedJSONField(
@@ -158,7 +160,7 @@ class AbstractIntegration(BaseModel):
         max_length=64,
         null=False,
         blank=False,
-        choices=IntegrationKeyChoices.choices,
+        choices=get_integration_key_choices,
         verbose_name=_("Integration Key"),
     )
     label = models.CharField(
@@ -205,3 +207,38 @@ class AbstractIntegration(BaseModel):
             str: Formatted label with category display name.
         """
         return f"{self.label} ({self.get_integration_key_display()})"
+
+    def get_credentials(self) -> dict[str, Any]:
+        """
+        Fetch and decrypt credentials from the linked ``CredentialsManager`` on demand.
+
+        Always re-reads the ``CredentialsManager`` row from the database so
+        neither Django's FK cache nor ``_encrypted_plain_cache`` can serve stale
+        or revoked credentials to callers.
+
+        Returns:
+            dict[str, Any]: Freshly decrypted credential mapping.
+
+        Raises:
+            ValueError:
+            - No ``CredentialsManager`` is linked to this integration.
+            - Linked credentials have passed ``expires_on``.
+            SecurityError: Decryption failed or the backing key is revoked.
+        """
+        if self.credentials_id is None:
+            raise ValueError(
+                f"Integration '{self.label}' ({self.integration_key}) has no linked credentials."
+            )
+
+        credentials_model = self._meta.get_field("credentials").related_model
+        creds = credentials_model.objects.select_related("security_key").get(
+            pk=self.credentials_id
+        )
+
+        if creds.expires_on is not None and creds.expires_on <= timezone.now():
+            raise ValueError(
+                f"Credentials for integration '{self.label}' ({self.integration_key}) "
+                f"expired on {creds.expires_on.isoformat()}."
+            )
+
+        return creds.get_credentials()

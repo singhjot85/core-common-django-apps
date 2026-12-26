@@ -7,7 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from core.apps.communications import get_sms_log_model
 from core.apps.communications.constants import SMS_LOG_REGISTRY_KEY
-from core.apps.integrations.constants import IntegrationKeyChoices
+from core.apps.integrations.constants import DefaultIntegrationKeyChoices
 from core.apps.integrations.factories import IntegrationFactory
 from core.apps.integrations.providers.sms.twilio import TwilioSMSBackend
 from core.services import get_sms_service
@@ -70,11 +70,11 @@ class TestSMSService:
     def test_integration_mock_flag_routes_to_mock_service(self):
         """Passing a mock=True integration key resolves MockSMSService."""
         IntegrationFactory(
-            integration_key=IntegrationKeyChoices.TWILIO_SMS,
+            integration_key=DefaultIntegrationKeyChoices.TEST,
             mock=True,
             is_active=True,
         )
-        service = get_sms_service(integration=IntegrationKeyChoices.TWILIO_SMS)
+        service = get_sms_service(integration=DefaultIntegrationKeyChoices.TEST)
         assert isinstance(service, MockSMSService)
 
     def test_send_exception_is_isolated_and_logged(self, run_on_commit):

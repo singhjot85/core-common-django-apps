@@ -9,8 +9,8 @@ from core.apps.integrations import (
     get_integration_model,
 )
 from core.apps.integrations.constants import (
-    CredentialsNameChoices,
-    IntegrationKeyChoices,
+    DefaultCredentialsNameChoices,
+    DefaultIntegrationKeyChoices,
 )
 from core.apps.security.services.key_manager import KeyManager
 
@@ -26,7 +26,7 @@ class CredentialsManagerFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = CredentialsManager
 
-    name = CredentialsNameChoices.SENDGRID
+    name = DefaultCredentialsNameChoices.TEST
     details = factory.LazyFunction(dict)
     security_key = factory.LazyFunction(lambda: KeyManager().provision_primary_key())
 
@@ -39,7 +39,7 @@ class IntegrationFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Integration
 
-    integration_key = IntegrationKeyChoices.SENDGRID_EMAIL
+    integration_key = DefaultIntegrationKeyChoices.TEST
     label = factory.Sequence(lambda n: f"Integration {n}")
     is_active = True
     mock = True
