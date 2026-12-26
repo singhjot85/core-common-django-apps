@@ -47,9 +47,12 @@ class UsersSettings(BaseSettings):
         help_text="Callable to generate unique usernames when omitted during signup.",
     )
     AUTH_LOGIN_VALIDATOR = Settings(
-        default=None,
-        data_type=SettingsType.IMPORT.value,
-        help_text="Optional callable(request, user) invoked before session/token creation to gate logins.",
+        default="",
+        data_type=str,
+        help_text=(
+            "Optional dotted import path to callable(request, user) invoked before "
+            "session/token creation to gate logins. Empty string disables validation."
+        ),
     )
     AUTH_REDIRECT_RESOLVER = Settings(
         default="core.utils.views.template.get_auth_redirect_url",

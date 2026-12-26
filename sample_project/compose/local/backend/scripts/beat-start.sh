@@ -6,4 +6,5 @@ set -o nounset
 
 echo "Running Beat now..."
 
-exec celery -A core.apps.scheduling.celery beat --loglevel=info
+rm -f /tmp/celerybeat.pid
+exec celery -A core.apps.scheduling.celery beat --loglevel=info --pidfile=/tmp/celerybeat.pid

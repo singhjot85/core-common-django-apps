@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 ARG PYTHON_VERSION=3.12
 
 # ==================================================
@@ -27,13 +28,15 @@ ENV PATH="/root/.local/bin:${PATH}"
 
 COPY pyproject.toml poetry.lock /
 
-RUN poetry export \
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    poetry export \
     -f requirements.txt \
     --output requirements.txt \
     --without-hashes \
     --extras "social-auth external-storages ocr dev"
 
-RUN pip wheel \
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip wheel \
     --wheel-dir /usr/src/app/wheels \
     -r requirements.txt
 
@@ -44,6 +47,7 @@ FROM python-image AS python-run-stage
 
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
+    curl \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 

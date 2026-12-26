@@ -14,6 +14,7 @@ import secrets
 import typing
 
 from django.contrib.auth import login
+from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -102,7 +103,8 @@ def _build_auth_response(
     Returns:
         Response: HTTP Response containing tokens, serialized user details, and redirect URL.
     """
-    if validator := app_settings.AUTH_LOGIN_VALIDATOR:
+    if validator_path := app_settings.AUTH_LOGIN_VALIDATOR.strip():
+        validator = import_string(validator_path)
         validator(request, user)
 
     if hasattr(request, "session"):
