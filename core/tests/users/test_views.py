@@ -287,6 +287,39 @@ class TestUsersViews:
         mock_login.assert_not_called()
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize("validator_path", ["", "   "])
+    def test_auth_login_validator_empty_allows_login_without_import(
+        self, validator_path
+    ):
+        """Empty AUTH_LOGIN_VALIDATOR skips import_string and permits login."""
+        user = UserFactory(
+            username="unrestricted_user",
+            password="ValidPass123",  # pragma: allowlist secret
+            is_staff=False,
+        )
+        view = PasswordAuthViewSet.as_view({"post": "login"})
+        request = self.factory.post(
+            "/api/users/v1/auth/password/login/",
+            {
+                "username": user.username,
+                "password": "ValidPass123",  # pragma: allowlist secret
+            },
+            format="json",
+        )
+        with (
+            override_settings(
+                CORE_USERS_SETTINGS={"AUTH_LOGIN_VALIDATOR": validator_path}
+            ),
+            patch("core.apps.users.api.views.import_string") as mock_import_string,
+        ):
+            response = view(request)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["access"]
+        assert response.data["refresh"]
+        mock_import_string.assert_not_called()
+
+    @pytest.mark.django_db
     def test_auth_redirect_resolver_routes_by_role_unless_next_given(self):
         """AUTH_REDIRECT_RESOLVER selects role-based redirect_url when next is omitted."""
         staff_user = UserFactory(

@@ -15,3 +15,6 @@ reports/
 graphify-out/
 sample_project/compose/local/database/pg_dump/*
 sample_project/compose/local/database/pg_backup/*
+docs/
+.agents/
+.github/
