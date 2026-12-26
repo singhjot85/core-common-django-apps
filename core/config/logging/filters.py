@@ -6,11 +6,11 @@ filtering console noise, and gating log records based on the Django DEBUG state.
 """
 
 import logging
+import os
 from enum import Enum
 
 from django.conf import settings
 
-from core.config.settings.env import env
 from core.utils.error_handling.content_masking import (
     ContentMaskingUtils,
     get_sensitive_matcher,
@@ -85,6 +85,17 @@ class ConsoleNoiseFilter(logging.Filter):
         "django.core.cache",
     )
 
+    def __init__(self, name: str = "") -> None:
+        """
+        Cache allowed prefixes once to avoid recursive logging during filtering.
+        """
+        super().__init__(name)
+        project_name = os.getenv("PROJECT_NAME")
+        prefixes = list(self.ALLOWED_NAMESPACES)
+        if project_name and project_name not in prefixes:
+            prefixes.append(project_name)
+        self._allowed_prefixes = tuple(prefixes)
+
     def filter(self, record: logging.LogRecord) -> bool:
         """
         Determine whether the log record should appear on the shell console.
@@ -102,12 +113,7 @@ class ConsoleNoiseFilter(logging.Filter):
             if record.name == blocked or record.name.startswith(f"{blocked}."):
                 return False
 
-        project_name = env.str("PROJECT_NAME", default=None)
-        allowed_prefixes = list(self.ALLOWED_NAMESPACES)
-        if project_name and project_name not in allowed_prefixes:
-            allowed_prefixes.append(project_name)
-
-        for allowed in allowed_prefixes:
+        for allowed in self._allowed_prefixes:
             if record.name == allowed or record.name.startswith(f"{allowed}."):
                 return True
 

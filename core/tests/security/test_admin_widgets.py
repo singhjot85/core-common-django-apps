@@ -4,6 +4,7 @@ import json
 
 import pytest
 from django.contrib.auth.models import Permission
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db import models
 from django.test import RequestFactory
 
@@ -13,7 +14,9 @@ from core.apps.integrations.factories import CredentialsManagerFactory
 from core.apps.security import get_security_key_model
 from core.apps.security.admin import SecurityKeyAdmin
 from core.apps.security.admin_mixins import DECRYPT_PERMISSION
+from core.apps.security.constants import KeyProviderType, KeyStatus
 from core.apps.security.services.encryption import EncryptionService
+from core.apps.security.services.key_manager import KeyManager
 from core.apps.security.widgets import EncryptedJSONWidget
 from core.apps.users.factories import UserFactory
 from core.libraries.admin_settings.sites import private_admin_site
@@ -183,3 +186,50 @@ class TestEncryptedFieldAdminPermissions:
         assert model_admin.has_change_permission(staff_req) is False
         assert model_admin.has_delete_permission(staff_req) is False
         assert "status" in model_admin.get_readonly_fields(staff_req)
+
+    def test_security_key_admin_save_model_wraps_dek_when_empty(self) -> None:
+        """Creating a SecurityKey via admin generates and wraps a valid DEK."""
+        security_key_model = get_security_key_model()
+        model_admin = SecurityKeyAdmin(security_key_model, private_admin_site)
+        request = RequestFactory().post("/")
+        request.user = UserFactory(is_staff=True, is_superuser=True)
+
+        key = security_key_model(
+            provider=KeyProviderType.ENV,
+            provider_key_id="test-v1",
+            version=1,
+            status=KeyStatus.ACTIVE,
+            is_primary=True,
+        )
+        model_admin.save_model(request, key, form=None, change=False)
+
+        assert key.encrypted_key.startswith("env:v1:test-v1:")
+        raw_dek = KeyManager().get_raw_dek(key, for_encrypt=True)
+        assert len(raw_dek) == 32
+
+    def test_security_key_admin_retire_and_revoke_actions(self, run_on_commit) -> None:
+        """Superuser retire and revoke admin actions rotate and revoke DEKs safely."""
+        security_key_model = get_security_key_model()
+        model_admin = SecurityKeyAdmin(security_key_model, private_admin_site)
+        request = RequestFactory().post("/")
+        request.user = UserFactory(is_staff=True, is_superuser=True)
+        request.session = {}
+        request._messages = FallbackStorage(request)
+
+        key_v1 = KeyManager().provision_primary_key()
+        with run_on_commit():
+            model_admin.retire_selected_keys(
+                request, security_key_model.objects.filter(pk=key_v1.pk)
+            )
+
+        key_v1.refresh_from_db()
+        assert key_v1.status == KeyStatus.RETIRED
+        assert key_v1.is_primary is False
+
+        with run_on_commit():
+            model_admin.revoke_selected_keys(
+                request, security_key_model.objects.filter(pk=key_v1.pk)
+            )
+
+        key_v1.refresh_from_db()
+        assert key_v1.status == KeyStatus.REVOKED

@@ -6,11 +6,18 @@ Write access (add, change, delete, and editable fields) is restricted to
 superusers; other staff users see read-only metadata.
 """
 
-from django.contrib import admin
+import os
+
+from django.contrib import admin, messages
 from django.db import models
+from django.db.models import QuerySet
 from django.http import HttpRequest
 
 from core.apps.security import get_security_key_model
+from core.apps.security.constants import DEK_BYTES, KeyStatus
+from core.apps.security.exceptions import SecurityError
+from core.apps.security.services.rotation import KeyRotationService
+from core.apps.security.utils import get_key_provider
 from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
 from core.libraries.admin_settings.utils import CoreAdminBase
 
@@ -57,6 +64,7 @@ class SecurityKeyAdmin(CoreAdminBase):
     list_filter = ("status", "is_primary", "algorithm", "provider")
     search_fields = ("provider_key_id",)
     exclude = ("encrypted_key",)
+    actions = ("retire_selected_keys", "revoke_selected_keys")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """
@@ -102,3 +110,116 @@ class SecurityKeyAdmin(CoreAdminBase):
         if request.user and request.user.is_superuser:
             return _BASE_READONLY_FIELDS
         return _ALL_METADATA_FIELDS
+
+    def save_model(
+        self,
+        request: HttpRequest,
+        obj: models.Model,
+        form: object,
+        change: bool,
+    ) -> None:
+        """
+        Generate and wrap a real DEK when creating a SecurityKey via admin.
+
+        Because ``encrypted_key`` is excluded from the admin form, saving a new
+        row without this hook would persist an empty string and fail on unwrap
+        with ``KeyProviderError: Malformed wrapped DEK envelope.``.
+        """
+        if not obj.encrypted_key:
+            provider = get_key_provider(obj.provider)
+            raw_dek = os.urandom(DEK_BYTES)
+            obj.encrypted_key = provider.wrap_key(raw_dek, obj.provider_key_id)
+        super().save_model(request, obj, form, change)
+
+    @admin.action(
+        description="Retire selected ACTIVE primary DEK (rotates replacement)",
+        permissions=("change",),
+    )
+    def retire_selected_keys(
+        self,
+        request: HttpRequest,
+        queryset: QuerySet,
+    ) -> None:
+        """
+        Retire selected ACTIVE primary keys and atomically promote replacements.
+
+        Delegates to ``KeyRotationService.rotate_primary_key()`` so advisory
+        locks, monotonic versioning, and cache invalidation apply consistently.
+        """
+        if not (request.user and request.user.is_superuser):
+            self.message_user(
+                request,
+                "Only superusers can retire security keys.",
+                level=messages.ERROR,
+            )
+            return
+
+        rotation = KeyRotationService()
+        for key in queryset.order_by("version"):
+            if key.status != KeyStatus.ACTIVE or not key.is_primary:
+                self.message_user(
+                    request,
+                    f"Skipped {key}: only ACTIVE primary keys can be retired.",
+                    level=messages.WARNING,
+                )
+                continue
+            try:
+                new_primary, old_retired = rotation.rotate_primary_key()
+            except SecurityError as exc:
+                self.message_user(
+                    request,
+                    f"Failed to retire {key}: {exc}",
+                    level=messages.ERROR,
+                )
+                continue
+            self.message_user(
+                request,
+                f"Retired v{old_retired.version}; promoted v{new_primary.version} as ACTIVE primary.",
+                level=messages.SUCCESS,
+            )
+
+    @admin.action(
+        description="Revoke selected DEK(s) (begin planned migration & revocation)",
+        permissions=("change",),
+    )
+    def revoke_selected_keys(
+        self,
+        request: HttpRequest,
+        queryset: QuerySet,
+    ) -> None:
+        """
+        Begin planned revocation for selected keys and queue Celery migration tasks.
+
+        Delegates to ``KeyRotationService.begin_revocation()`` and
+        ``queue_revocation_tasks()``. Active primary keys are automatically
+        replaced before entering ``REVOKING``.
+        """
+        if not (request.user and request.user.is_superuser):
+            self.message_user(
+                request,
+                "Only superusers can revoke security keys.",
+                level=messages.ERROR,
+            )
+            return
+
+        rotation = KeyRotationService()
+        for key in queryset.order_by("version"):
+            try:
+                revoking = rotation.begin_revocation(key.pk, replace_primary=True)
+                queued_models = rotation.queue_revocation_tasks(revoking.pk)
+            except SecurityError as exc:
+                self.message_user(
+                    request,
+                    f"Failed to revoke {key}: {exc}",
+                    level=messages.ERROR,
+                )
+                continue
+            if queued_models:
+                detail = f"queued migration for {', '.join(queued_models)}"
+            else:
+                detail = "queued finalization"
+            self.message_user(
+                request,
+                f"Started revocation for SecurityKey v{revoking.version} ({detail}).",
+                level=messages.SUCCESS,
+            )

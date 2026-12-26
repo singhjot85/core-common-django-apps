@@ -1,5 +1,3 @@
-import base64
-
 from core.config.settings.local import *  # noqa: F401
 
 PROJECT_NAME = "sample_project"
@@ -30,20 +28,4 @@ MIGRATION_MODULES = {
     "security": f"{PROJECT_MIGRATION_PATH}.security",
     "tenants": f"{PROJECT_MIGRATION_PATH}.tenants",
     "users": f"{PROJECT_MIGRATION_PATH}.users",
-}
-
-_LOCAL_DEV_KEK_ID = env.str("CORE_SECURITY_ACTIVE_KEK_ID", default="local-dev-v1")
-_LOCAL_DEV_KEK = env.str(
-    "CORE_SECURITY_DEV_KEK",
-    default=base64.b64encode(b"local-dev-only-kek-do-not-use-00").decode("ascii"),
-)
-
-CORE_SECURITY_SETTINGS = {
-    **CORE_SECURITY_SETTINGS,
-    "DEFAULT_ALGORITHM": env.str("CORE_SECURITY_DEFAULT_ALGORITHM", default="fernet"),
-    "KEY_PROVIDER": env.str("CORE_SECURITY_KEY_PROVIDER", default="ENV"),
-    "ACTIVE_KEK_ID": _LOCAL_DEV_KEK_ID,
-    "ENV_KEKS": {
-        _LOCAL_DEV_KEK_ID: _LOCAL_DEV_KEK,
-    },
 }
