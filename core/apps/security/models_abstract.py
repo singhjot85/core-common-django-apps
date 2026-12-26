@@ -81,6 +81,9 @@ class AbstractSecurityKey(BaseModel):
     class Meta:
         abstract = True
         ordering = ("-version",)
+        permissions = [
+            ("decrypt_encrypted_fields", "Can decrypt encrypted fields in admin"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["is_primary"],
