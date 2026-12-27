@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.apps.users import get_otp_log_model, get_social_account_model, get_user_model
 from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
+from core.utils.admin import CoreAdminBase
 
 User = get_user_model()
 SocialAccount = get_social_account_model()
@@ -82,7 +83,7 @@ class UserAdmin(DjangoUserAdmin):
     readonly_fields = ("created", "modified", "date_joined", "last_login")
 
 
-class SocialAccountAdmin(admin.ModelAdmin):
+class SocialAccountAdmin(CoreAdminBase):
     """Admin configuration for third-party social account links."""
 
     list_display = ("id", "user", "provider", "uid", "created")

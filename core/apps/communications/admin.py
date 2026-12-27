@@ -7,7 +7,7 @@ from core.apps.communications import (
     get_sms_template_model,
 )
 from core.libraries.admin_settings.sites import private_admin_site
-from core.libraries.admin_settings.utils import CoreAdminBase
+from core.utils.admin import CoreAdminBase
 
 EmailLog = get_email_log_model()
 EmailTemplate = get_email_template_model()

@@ -1,7 +1,8 @@
 """
-Reusable Django Admin mixin wiring ``EncryptedJSONWidget`` and toggle endpoint.
+Reusable Django Admin mixin wiring permission-gated widgets for encrypted fields.
 """
 
+import datetime
 import json
 import typing
 from typing import Any
@@ -11,10 +12,11 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import path, reverse
 from django.views.decorators.http import require_POST
 
-from core.apps.security.database.fields.json_field import EncryptedJSONField
+from core.apps.security.database.fields import EncryptedFieldMixin
+from core.apps.security.database.mixin import get_encrypted_fields
 from core.apps.security.exceptions import SecurityError
 from core.apps.security.services.key_manager import KeyManager
-from core.apps.security.widgets import EncryptedJSONWidget
+from core.apps.security.widgets import resolve_encrypted_widget
 
 if typing.TYPE_CHECKING:
     from django.urls import URLPattern
@@ -24,15 +26,15 @@ DECRYPT_PERMISSION = "security.decrypt_encrypted_fields"
 
 class EncryptedFieldAdminMixin:
     """
-    Wire ``EncryptedJSONWidget`` and a permission-gated decrypt/encrypt endpoint.
+    Wire encrypted field widgets and a permission-gated decrypt/encrypt endpoint.
 
-    Subclasses gain:
-    - Automatic ``EncryptedJSONWidget`` rendering for ``EncryptedJSONField`` fields.
-    - A CSRF-protected ``POST <object_id>/field-encryption/`` view that enforces
-      ``security.decrypt_encrypted_fields`` and returns ``403`` without it.
+    Automatically discovers every ``EncryptedFieldMixin`` field on ``self.model``
+    and attaches the matching widget from ``resolve_encrypted_widget()``. For
+    models with no encrypted fields, ``get_urls()`` and ``get_form()`` are no-ops.
 
     Raw ciphertext is shown by default; plaintext is never decrypted unless an
-    authorized user explicitly clicks ``Decrypt``.
+    authorized user holding ``security.decrypt_encrypted_fields`` clicks
+    ``Decrypt``.
     """
 
     opts: Any
@@ -47,8 +49,11 @@ class EncryptedFieldAdminMixin:
 
     def get_urls(self) -> list["URLPattern"]:
         """
-        Mount the per-object ``field-encryption/`` endpoint before standard admin URLs.
+        Mount the per-object ``field-encryption/`` endpoint when encrypted fields exist.
         """
+        if not get_encrypted_fields(self.model):
+            return super().get_urls()  # type: ignore[misc]  # Django mixin
+
         info = (self.opts.app_label, self.opts.model_name)
         custom_urls = [
             path(
@@ -67,15 +72,17 @@ class EncryptedFieldAdminMixin:
         **kwargs: Any,
     ) -> Any:
         """
-        Attach ``request`` and ``obj`` onto the form class for widget configuration.
+        Attach matching encrypted widgets to every encrypted field on the form.
         """
         form_class = super().get_form(request, obj, change=change, **kwargs)  # type: ignore[misc]  # Django mixin
+        encrypted_fields = get_encrypted_fields(self.model)
+        if not encrypted_fields:
+            return form_class
+
         can_decrypt = self.has_decrypt_permission(request)
         toggle_url = self._build_toggle_url(obj)
 
-        for field in self.model._meta.get_fields():
-            if not isinstance(field, EncryptedJSONField):
-                continue
+        for field in encrypted_fields:
             if field.name not in form_class.base_fields:
                 continue
 
@@ -83,7 +90,8 @@ class EncryptedFieldAdminMixin:
             is_encrypted = bool(
                 obj is not None and field.contains_encrypted_value(raw_value)
             )
-            form_class.base_fields[field.name].widget = EncryptedJSONWidget(
+            widget_cls = resolve_encrypted_widget(field)
+            form_class.base_fields[field.name].widget = widget_cls(
                 can_decrypt=can_decrypt,
                 toggle_url=toggle_url,
                 field_name=field.name,
@@ -98,7 +106,7 @@ class EncryptedFieldAdminMixin:
         object_id: str,
     ) -> JsonResponse:
         """
-        Decrypt or encrypt one ``EncryptedJSONField`` value for an authorized user.
+        Decrypt or encrypt one ``EncryptedFieldMixin`` value for an authorized user.
 
         Enforces ``security.decrypt_encrypted_fields`` on every call and never
         writes to the database (changes are persisted only when saving the form).
@@ -111,7 +119,7 @@ class EncryptedFieldAdminMixin:
 
         Returns:
             JsonResponse: ``{"mode": "decrypted" | "encrypted", "value": ...}``
-                on success, or ``{"error": "..."}`` with status 400/403/404/500.
+                on success, or ``{"error": "..."}`` with status 400/403/404.
         """
         if not self.has_decrypt_permission(request):
             return JsonResponse(
@@ -128,13 +136,13 @@ class EncryptedFieldAdminMixin:
         except (UnicodeDecodeError, ValueError):
             return JsonResponse({"error": "Invalid JSON request body."}, status=400)
 
-        action = body.get("action")
-        field_name = body.get("field")
-        field = self._get_encrypted_json_field(field_name)
+        field = self._get_encrypted_field(body.get("field"))
         if field is None:
-            return JsonResponse({"error": "Invalid encrypted JSON field."}, status=400)
+            return JsonResponse({"error": "Invalid encrypted field."}, status=400)
 
-        return self._run_toggle_action(obj, field, action, body.get("value"))
+        return self._run_toggle_action(
+            obj, field, body.get("action"), body.get("value")
+        )
 
     def _build_toggle_url(self, obj: models.Model | None) -> str:
         """
@@ -148,24 +156,24 @@ class EncryptedFieldAdminMixin:
             args=[obj.pk],
         )
 
-    def _get_encrypted_json_field(
+    def _get_encrypted_field(
         self,
         field_name: Any,
-    ) -> EncryptedJSONField | None:
+    ) -> EncryptedFieldMixin | None:
         """
-        Resolve ``field_name`` to an ``EncryptedJSONField`` declared on ``self.model``.
+        Resolve ``field_name`` to an ``EncryptedFieldMixin`` declared on ``self.model``.
         """
         if not isinstance(field_name, str) or not field_name:
             return None
-        for field in self.model._meta.get_fields():
-            if isinstance(field, EncryptedJSONField) and field.name == field_name:
+        for field in get_encrypted_fields(self.model):
+            if field.name == field_name:
                 return field
         return None
 
     def _run_toggle_action(
         self,
         obj: models.Model,
-        field: EncryptedJSONField,
+        field: EncryptedFieldMixin,
         action: Any,
         payload_value: Any,
     ) -> JsonResponse:
@@ -178,7 +186,9 @@ class EncryptedFieldAdminMixin:
             if action == "decrypt":
                 raw = obj.__dict__.get(field.attname)
                 if raw is None or not field.contains_encrypted_value(raw):
-                    return JsonResponse({"mode": "decrypted", "value": raw})
+                    return JsonResponse(
+                        {"mode": "decrypted", "value": _serialize_for_json(raw)}
+                    )
 
                 key = key_manager.get_key_by_id(obj.security_key_id)
                 decrypted = field.decrypt_value(
@@ -187,17 +197,12 @@ class EncryptedFieldAdminMixin:
                     key=key,
                     key_manager=key_manager,
                 )
-                return JsonResponse({"mode": "decrypted", "value": decrypted})
+                return JsonResponse(
+                    {"mode": "decrypted", "value": _serialize_for_json(decrypted)}
+                )
 
             if action == "encrypt":
-                key_id = getattr(obj, "security_key_id", None)
-                key = (
-                    key_manager.get_key_by_id(key_id)
-                    if key_id is not None
-                    else key_manager.get_primary_key()
-                )
-                if not key.can_encrypt:
-                    key = key_manager.get_primary_key()
+                key = _resolve_encrypt_key(obj, key_manager)
                 encrypted = field.encrypt_value(
                     payload_value,
                     instance=obj,
@@ -213,6 +218,30 @@ class EncryptedFieldAdminMixin:
             {"error": "Unsupported action. Use 'decrypt' or 'encrypt'."},
             status=400,
         )
+
+
+def _resolve_encrypt_key(obj: models.Model, key_manager: KeyManager) -> Any:
+    """
+    Return the instance's key when active for encryption, else the primary DEK.
+    """
+    key_id = getattr(obj, "security_key_id", None)
+    key = (
+        key_manager.get_key_by_id(key_id)
+        if key_id is not None
+        else key_manager.get_primary_key()
+    )
+    if not key.can_encrypt:
+        return key_manager.get_primary_key()
+    return key
+
+
+def _serialize_for_json(value: Any) -> Any:
+    """
+    Convert Python ``date``/``datetime`` values to ISO-8601 strings for JSON responses.
+    """
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()
+    return value
 
 
 __all__ = [

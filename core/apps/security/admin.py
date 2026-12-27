@@ -19,7 +19,7 @@ from core.apps.security.exceptions import SecurityError
 from core.apps.security.services.rotation import KeyRotationService
 from core.apps.security.utils import get_key_provider
 from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
-from core.libraries.admin_settings.utils import CoreAdminBase
+from core.utils.admin import CoreAdminBase
 
 SecurityKey = get_security_key_model()
 

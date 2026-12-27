@@ -1,8 +1,9 @@
-<div class="json-widget json-widget--encrypted"
+<div class="json-widget encrypted-widget"
      data-wrapped="{{ widget.initial_wrap|yesno:'true,false' }}"
      data-encrypted="{{ widget.is_encrypted|yesno:'true,false' }}"
      data-field-name="{{ widget.field_name }}"
-     data-toggle-url="{{ widget.toggle_url }}">
+     data-toggle-url="{{ widget.toggle_url }}"
+     data-value-type="{{ widget.value_type }}">
     <textarea name="{{ widget.name }}"
               {% include "django/forms/widgets/attrs.html" %}>{% if widget.value != None %}{{ widget.value }}{% endif %}</textarea>
     <div class="json-widget__toolbar">
@@ -17,7 +18,7 @@
         {% if widget.can_decrypt and widget.toggle_url %}
             <button type="button"
                     class="json-widget__btn json-widget__btn--accent"
-                    data-json-action="toggle-encryption">
+                    data-encrypted-action="toggle-encryption">
                 {% if widget.is_encrypted %}
                     Decrypt
                 {% else %}
@@ -26,5 +27,8 @@
             </button>
         {% endif %}
     </div>
-    <p class="json-widget__status" role="status" aria-live="polite" hidden></p>
+    <p class="encrypted-widget__status json-widget__status"
+       role="status"
+       aria-live="polite"
+       hidden></p>
 </div>

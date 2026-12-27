@@ -2,18 +2,19 @@
     "use strict";
 
     function setStatus(container, message, isError) {
-        const statusEl = container.querySelector(".json-widget__status");
+        const statusEl = container.querySelector(".encrypted-widget__status");
         if (!statusEl) {
             return;
         }
         if (!message) {
             statusEl.textContent = "";
             statusEl.hidden = true;
-            statusEl.classList.remove("json-widget__status--error");
+            statusEl.classList.remove("encrypted-widget__status--error", "json-widget__status--error");
             return;
         }
         statusEl.textContent = message;
         statusEl.hidden = false;
+        statusEl.classList.toggle("encrypted-widget__status--error", Boolean(isError));
         statusEl.classList.toggle("json-widget__status--error", Boolean(isError));
     }
 
@@ -29,9 +30,36 @@
         return "";
     }
 
-    async function handleToggleEncryption(container, textarea, button) {
+    function readPayloadValue(input, valueType) {
+        const raw = input.value;
+        if (valueType === "json") {
+            const trimmed = raw.trim();
+            if (!trimmed) {
+                return { ok: true, value: {} };
+            }
+            try {
+                return { ok: true, value: JSON.parse(trimmed) };
+            } catch (err) {
+                return { ok: false, error: "Cannot encrypt invalid JSON: " + err.message };
+            }
+        }
+        return { ok: true, value: raw === "" ? null : raw };
+    }
+
+    function formatDisplayValue(value, valueType) {
+        if (value === null || value === undefined) {
+            return "";
+        }
+        if (valueType === "json") {
+            return JSON.stringify(value, null, 2);
+        }
+        return String(value);
+    }
+
+    async function handleToggleEncryption(container, input, button) {
         const toggleUrl = container.getAttribute("data-toggle-url");
         const fieldName = container.getAttribute("data-field-name");
+        const valueType = container.getAttribute("data-value-type") || "text";
         if (!toggleUrl || !fieldName) {
             setStatus(container, "Save the record before using decrypt/encrypt.", true);
             return;
@@ -42,17 +70,12 @@
         let payloadValue = null;
 
         if (action === "encrypt") {
-            const raw = textarea.value.trim();
-            if (!raw) {
-                payloadValue = {};
-            } else {
-                try {
-                    payloadValue = JSON.parse(raw);
-                } catch (err) {
-                    setStatus(container, "Cannot encrypt invalid JSON: " + err.message, true);
-                    return;
-                }
+            const parsed = readPayloadValue(input, valueType);
+            if (!parsed.ok) {
+                setStatus(container, parsed.error, true);
+                return;
             }
+            payloadValue = parsed.value;
         }
 
         button.disabled = true;
@@ -79,10 +102,13 @@
                 return;
             }
 
-            textarea.value = JSON.stringify(data.value, null, 2);
             const nowEncrypted = data.mode === "encrypted";
+            if (valueType === "date") {
+                input.type = nowEncrypted ? "text" : "date";
+            }
+            input.value = formatDisplayValue(data.value, valueType);
             container.setAttribute("data-encrypted", String(nowEncrypted));
-            textarea.readOnly = nowEncrypted;
+            input.readOnly = nowEncrypted;
             button.textContent = nowEncrypted ? "Decrypt" : "Encrypt";
             setStatus(
                 container,
@@ -97,18 +123,18 @@
     }
 
     document.addEventListener("click", function (event) {
-        const button = event.target.closest("[data-json-action='toggle-encryption']");
+        const button = event.target.closest("[data-encrypted-action='toggle-encryption']");
         if (!button) {
             return;
         }
-        const container = button.closest(".json-widget--encrypted");
+        const container = button.closest(".encrypted-widget");
         if (!container) {
             return;
         }
-        const textarea = container.querySelector(".json-widget__textarea");
-        if (!textarea) {
+        const input = container.querySelector(".encrypted-widget__input");
+        if (!input) {
             return;
         }
-        handleToggleEncryption(container, textarea, button);
+        handleToggleEncryption(container, input, button);
     });
 })();

@@ -1,0 +1,27 @@
+<div class="encrypted-widget"
+     data-encrypted="{{ widget.is_encrypted|yesno:'true,false' }}"
+     data-field-name="{{ widget.field_name }}"
+     data-toggle-url="{{ widget.toggle_url }}"
+     data-value-type="{{ widget.value_type }}">
+    <div class="encrypted-widget__row">
+        {% block input %}
+            <input type="{{ widget.type }}" name="{{ widget.name }}" {% if widget.value != None %}value="{{ widget.value }}"{% endif %} {% include "django/forms/widgets/attrs.html" %}
+                >
+            {% endblock input %}
+            {% if widget.can_decrypt and widget.toggle_url %}
+                <button type="button"
+                        class="encrypted-widget__btn"
+                        data-encrypted-action="toggle-encryption">
+                    {% if widget.is_encrypted %}
+                        Decrypt
+                    {% else %}
+                        Encrypt
+                    {% endif %}
+                </button>
+            {% endif %}
+        </div>
+        <p class="encrypted-widget__status"
+           role="status"
+           aria-live="polite"
+           hidden></p>
+    </div>
