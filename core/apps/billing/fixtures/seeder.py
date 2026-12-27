@@ -33,10 +33,11 @@ class BillingTemplateFixtureSeeder(BaseSeeder):
         ),
     )
     loader = FileBasedLoader(
-        directory_name="billing_templates",
+        dir_name="billing_templates",
         load_method=FileBasedLoader.LOAD_COMPILED,
+        is_fixture=True,
     )
-    schemas = [settings.TENANT_TYPE_ORGANIZATION]
+    tenant_type = settings.TENANT_TYPE_ORGANIZATION
     is_fixture = True
 
     def set_template(self, value: str) -> str:

@@ -1,7 +1,7 @@
 ---
 kind: app
-status: draft
-verified-against:
+status: verified
+verified-against: 2583fb6 2026-12-28
 ---
 # Billing
 
@@ -16,7 +16,7 @@ All concrete models live in `models.py` and extend abstract classes in `models_a
 | `AbstractBillingParty` | `BILLING_PARTY_MODEL` | tenant | Reusable issuer or recipient profile; address is JSON |
 | `AbstractBillingPartyTaxId` | `BILLING_PARTY_TAX_ID_MODEL` | tenant | One tax identity per party and selected scheme |
 | `AbstractBillingTaxRate` | `BILLING_TAX_RATE_MODEL` | tenant | Effective-dated percentage for an issuer or global default |
-| `AbstractBillingInvoiceTemplate` | `BILLING_INVOICE_TEMPLATE_MODEL` | tenant | Semantic-versioned HTML/CSS template (`base_template`, `invoice`, `receipt`) |
+| `AbstractBillingInvoiceTemplate` | `BILLING_INVOICE_TEMPLATE_MODEL` | tenant | Semantic-versioned HTML template (`base_template`, `invoice`, `receipt`) with inline CSS |
 | `AbstractBillingDocumentSeries` | `BILLING_DOCUMENT_SERIES_MODEL` | tenant | Locked sequential counter for invoice or receipt |
 | `AbstractBillingInvoice` | `BILLING_INVOICE_MODEL` | tenant | Issued payload, total, render state, and stored PDF |
 | `AbstractBillingReceipt` | `BILLING_RECEIPT_MODEL` | tenant | Payment evidence, optionally linked to an invoice |
@@ -52,15 +52,23 @@ flowchart LR
 | Surface | Signature / Path | Notes |
 | --- | --- | --- |
 | Model getters | `get_party_model()`, `get_party_tax_id_model()`, `get_tax_rate_model()`, `get_invoice_template_model()`, `get_document_series_model()`, `get_invoice_model()`, `get_receipt_model()` | Exported from `core.apps.billing` |
-| Schemas | `core.apps.billing.schemas` (`InvoicePayload`, `ReceiptPayload`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) |
+| Schemas | `core.apps.billing.schemas` (`PAYLOAD_SCHEMA_REGISTRY`, `InvoicePayload`, `ReceiptPayload`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) registered via `ClassRegistry` |
 | Generator | `generate_pdf(doc_type, payload, template) -> bytes` | In `core.apps.billing.rendering.generator`; raises `InvalidPayloadError`, `TemplateRenderError`, or `RenderEngineError` |
 | Filters | `babel`-based `money`, `date`, `number` | Registered on `InvoiceTemplate.additional_jinja_filters()` |
 | Admin | Registered on `private_admin_site` via `CoreAdminBase` | Issued documents are read-only; used template source fields are read-only |
 
+## Settings
+
+| Key | Descriptor | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `TEMPLATES_DIR` | `Settings` | `str` | `""` | Optional override dir for default billing templates (defaults to `CORE_APP_DIR/billing/templates_default`) |
+| `RENDER_TIMEOUT_SECONDS` | `Settings` | `int` | `15` | Hard time limit in seconds for WeasyPrint PDF rendering |
+
 ## Gotchas
 - `DocumentSeries.allocate_number()` locks and advances its row in a transaction; saving a document with `issued_at` set and no number allocates one.
-- Call `full_clean()` before saving a document or template: `clean()` enforces document-type matching and freezes issued financial fields and used template source (`template`, `css`). Only `document`, `render_status`, `render_error`, and `sent_at` remain writable after issuance.
-- `InvoiceTemplate.interface_type` accepts `base_template`, `invoice`, or `receipt`; `base_template` defines layout blocks and shared CSS, and document templates extend `base_template::template.html`.
+- Call `full_clean()` before saving a document or template: `clean()` enforces document-type matching and freezes issued financial fields and used template source (`template`). Only `document`, `render_status`, `render_error`, and `sent_at` remain writable after issuance.
+- `InvoiceTemplate.interface_type` accepts `base_template`, `invoice`, or `receipt`; `base_template` holds inline CSS inside `<style>` and layout blocks, and document templates extend `base_template::template.html`.
+- `AbstractBillingInvoiceTemplate` inherits `(BaseTemplateModel, SoftDeletableModel)` so `objects` preserves `SemanticVersionManager.latest_qs()`.
 - `generate_pdf()` renders the pinned `template` row's source inside `environment_for_model(type(template))`, so historical invoices keep their exact template version while resolving `{% extends %}` inside the current tenant schema.
 - WeasyPrint's `url_fetcher` allows only `data:` URIs and configured static/storage assets; external URLs are rejected.
 - `TaxRate` stores a `Decimal` percentage; calculation and rounding are deferred to a separate tax-regime issue.

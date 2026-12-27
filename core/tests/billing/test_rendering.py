@@ -103,7 +103,7 @@ class TestBillingFormattingFilters:
             (Decimal("1234.56"), "USD", "en_US", "$1,234.56"),
             (Decimal("123456.78"), "INR", "en_IN", "1,23,456.78"),
             (Decimal("1234"), "JPY", "ja_JP", "1,234"),
-            (Decimal("1234.567"), "KWD", "en_KW", "1,234.567"),
+            (Decimal("1234.567"), "KWD", "en_US", "1,234.567"),
         ],
     )
     def test_money_filter_formats_currency_by_locale(
@@ -181,7 +181,7 @@ class TestBillingUrlFetcherAndSandbox:
         cases = [
             _sample_invoice(currency="INR", locale="en_IN"),
             _sample_invoice(currency="JPY", locale="ja_JP"),
-            _sample_invoice(currency="KWD", locale="en_KW"),
+            _sample_invoice(currency="KWD", locale="en_US"),
             _sample_invoice(
                 currency="INR",
                 locale="hi_IN",

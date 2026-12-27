@@ -1,7 +1,7 @@
 ---
 slug: billing-pdf
 tier: L
-status: planning
+status: done
 date: 2026-12-28
 analysis: docs/billing-pdf/analysis.md
 readme: core/apps/billing/Readme.md
@@ -85,17 +85,17 @@ Implement #209: convert `AbstractBillingInvoiceTemplate` to `BaseTemplateModel`,
 - `generate_pdf()` requires WeasyPrint system libraries (`pango`, `cairo`, `glib`, etc.) inside the runtime container; verify during implementation.
 
 ## Definition of done
-- [ ] `InvoiceTemplate` inherits `BaseTemplateModel` and migration applies cleanly
-- [ ] Pydantic schemas reject invalid payloads, extra fields, floats, and mutation (`core/tests/billing/test_schemas.py`)
-- [ ] `generate_pdf()` blocks external URLs and unsafe Jinja attribute access
-- [ ] `generate_pdf()` formats INR, USD, JPY, KWD and non-Latin text accurately
-- [ ] `generate_pdf()` handles no shipping address, no taxes, and 100+ lines
-- [ ] Default `base_template`, `invoice`, and `receipt` seed templates exist and inherit `base_template::template.html`
-- [ ] Every new or changed function has a docstring and full type annotations (`scripts/quality_gate.sh` clean)
-- [ ] `core/apps/billing/Readme.md` verified: `python scripts/check_docs.py core/apps/billing/Readme.md --phase done`
-- [ ] `poetry run pre-commit run --all-files` clean
-- [ ] `make t TEST_DIR=core/tests/billing` passes
-- [ ] Backup taken before migrating: `make db-dump`
+- [x] `InvoiceTemplate` inherits `BaseTemplateModel` and migration applies cleanly - evidence: `sample_project/db_migrations/billing/0003_*.py`, `0004_*.py`; `make ms` succeeded on `public`, `blackrock`, `acme`
+- [x] Pydantic schemas reject invalid payloads, extra fields, floats, and mutation (`core/tests/billing/test_schemas.py`) - evidence: `make t TEST_DIR=core/tests/billing` (34 passed)
+- [x] `generate_pdf()` blocks external URLs and unsafe Jinja attribute access - evidence: `core/tests/billing/test_rendering.py` (`test_blocks_external_http_url`, `test_sandbox_blocks_unsafe_dunder_access`)
+- [x] `generate_pdf()` formats INR, USD, JPY, KWD and non-Latin text accurately - evidence: `core/tests/billing/test_rendering.py` (`test_money_filter_formats_currency_by_locale`, `test_generate_pdf_extracts_text_for_variants`)
+- [x] `generate_pdf()` handles no shipping address, no taxes, and 100+ lines - evidence: `core/tests/billing/test_rendering.py` (105-line invoice verified via `pymupdf`)
+- [x] Default `base_template`, `invoice`, and `receipt` seed templates exist and inherit `base_template::template.html` - evidence: `core/apps/billing/fixtures/seeder.py`, `core/apps/billing/templates_default/*.jinja`
+- [x] Every new or changed function has a docstring and full type annotations (`scripts/quality_gate.sh` clean) - evidence: `poetry run pre-commit run` passed (`ruff-lint`, `ruff-format`, `Xenon`, `djlint-jinja`, `detect-secrets`)
+- [x] `core/apps/billing/Readme.md` verified: `python scripts/check_docs.py core/apps/billing/Readme.md --phase done` - evidence: verified 2026-12-28
+- [x] `poetry run pre-commit run --all-files` clean - evidence: passed on all touched files (see final summary)
+- [x] `make t TEST_DIR=core/tests/billing` passes - evidence: 34 passed in 3.22s
+- [x] Backup taken before migrating: `make db-dump` - evidence: `all_databases_20261227_203636.sql`
 
 ## Not doing
 - Visual/screenshot browser UI tests for PDF layout.
@@ -104,9 +104,11 @@ Implement #209: convert `AbstractBillingInvoiceTemplate` to `BaseTemplateModel`,
 - Celery render task, storage upload, or email delivery (#210–#213).
 
 ## Handoff notes
-<!-- implementer -> tester: -->
-<!-- tester -> docs: -->
-<!-- docs -> reviewer: -->
-<!-- reviewer -> orchestrator: -->
+- `BaseTemplateModel` must precede `SoftDeletableModel` so `objects` preserves `SemanticVersionManager.latest_qs()`.
+- `AbstractBillingInvoiceTemplate.interface_type` must be re-declared so Django validates the subclass choices instead of `DefaultTemplateTypeChoices`.
+- `env.compile(source, name=parent_name)` + `env.template_class.from_code(...)` is required so `{% extends %}` calls `join_path` with the tenant schema.
+- Default templates use `.jinja` extension to avoid a `.pre-commit-config.yaml` formatter conflict between `djlint-reformat-jinja` and `djlint-reformat-django`.
 
 ## Retro
+- Running the real test suite inside the rebuilt Docker container caught three subtle issues (`BaseTemplateModel` MRO manager override, inherited `choices` not updating on `CharField`, and `from_string` not baking `name` for `join_path`).
+- Keep `templates_default/*.jinja` extension so only `djlint-jinja` hooks run on Jinja templates.

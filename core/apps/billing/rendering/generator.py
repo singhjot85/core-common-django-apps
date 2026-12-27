@@ -50,8 +50,8 @@ def generate_pdf(
     env = environment_for_model(type(template))
     parent_name = f"{connection.schema_name}::{template.interface_type}::template.html"
     try:
-        compiled = env.from_string(template.template)
-        compiled.name = parent_name
+        code = env.compile(template.template, name=parent_name)
+        compiled = env.template_class.from_code(env, code, env.globals)
         html_output = compiled.render(context)
     except TemplateError as exc:
         raise TemplateRenderError(str(exc)) from exc

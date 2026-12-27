@@ -133,7 +133,7 @@ class AbstractBillingTaxRate(BaseModel):
         return super().save(*args, **kwargs)
 
 
-class AbstractBillingInvoiceTemplate(SoftDeletableModel, BaseTemplateModel):
+class AbstractBillingInvoiceTemplate(BaseTemplateModel, SoftDeletableModel):
     """
     Store a semantic-versioned HTML template (with inline CSS) for billing docs.
 
@@ -149,6 +149,10 @@ class AbstractBillingInvoiceTemplate(SoftDeletableModel, BaseTemplateModel):
     CACHABLE_FIELDS = tuple(TEMPLATE_FIELDS)
 
     name = models.CharField(max_length=100, default="default")
+    interface_type = models.CharField(
+        max_length=255,
+        choices=BillingTemplateInterfaceType.choices,
+    )
 
     class Meta(BaseTemplateModel.Meta):
         abstract = True
