@@ -1,0 +1,106 @@
+[
+  {
+    "series": { "$ref": { "doc_type": "invoice", "prefix": "INV-2026-" } },
+    "template": { "$ref": { "interface_type": "invoice", "name": "default", "version": "1.0.0" } },
+    "issuer": { "$ref": { "name": "Workspace Inc." } },
+    "recipient": { "$ref": { "name": "ACME Technologies Ltd." } },
+    "currency": "USD",
+    "status": "issued",
+    "due_date": "2027-01-26",
+    "grand_total": "1840.2500",
+    "issued_at": "2026-12-27T10:00:00Z",
+    "payload": {
+      "schema_version": 1,
+      "number": "INV-2026-0001",
+      "issued_at": "2026-12-27T10:00:00Z",
+      "due_date": "2027-01-26",
+      "currency": "USD",
+      "locale": "en_US",
+      "issuer": {
+        "name": "Workspace Inc.",
+        "legal_name": "Workspace Incorporated",
+        "email": "billing@workspace.example",
+        "phone": "+1-415-555-0100",
+        "tax_ids": [{ "scheme": "EIN", "value": "94-3829104" }],
+        "address": {
+          "line1": "548 Market Street, Suite 41200",
+          "city": "San Francisco",
+          "region": "CA",
+          "postal_code": "94104",
+          "country": "US"
+        }
+      },
+      "recipient": {
+        "name": "ACME Technologies Ltd.",
+        "email": "accounts@acme.example",
+        "address": {
+          "line1": "2200 Mission College Blvd",
+          "city": "Santa Clara",
+          "region": "CA",
+          "postal_code": "95054",
+          "country": "US"
+        }
+      },
+      "lines": [
+        {
+          "description": "Core Apps Enterprise Plan",
+          "quantity": "1",
+          "unit_price": "1200.00",
+          "taxes": [
+            {
+              "name": "Sales Tax",
+              "tax_type": "SALES_TAX",
+              "rate": "8.25",
+              "taxable_amount": "1200.00",
+              "amount": "99.00"
+            }
+          ]
+        },
+        {
+          "description": "Active Workspace Seats",
+          "quantity": "15",
+          "unit_price": "24.00",
+          "taxes": [
+            {
+              "name": "Sales Tax",
+              "tax_type": "SALES_TAX",
+              "rate": "8.25",
+              "taxable_amount": "360.00",
+              "amount": "29.70"
+            }
+          ]
+        },
+        {
+          "description": "Automated Fixture & Snapshot Storage",
+          "quantity": "1",
+          "unit_price": "140.00",
+          "taxes": [
+            {
+              "name": "Sales Tax",
+              "tax_type": "SALES_TAX",
+              "rate": "8.25",
+              "taxable_amount": "140.00",
+              "amount": "11.55"
+            }
+          ]
+        }
+      ],
+      "taxes": [
+        {
+          "name": "Sales Tax",
+          "tax_type": "SALES_TAX",
+          "rate": "8.25",
+          "taxable_amount": "1700.00",
+          "amount": "140.25"
+        }
+      ],
+      "totals": {
+        "subtotal": "1700.00",
+        "tax_total": "140.25",
+        "round_off": "0.00",
+        "grand_total": "1840.25"
+      },
+      "notes": "Please include invoice number in your wire or ACH memo. Late payments are subject to a 1.5% monthly finance charge."
+    }
+  }
+]

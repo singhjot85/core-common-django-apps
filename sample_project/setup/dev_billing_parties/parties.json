@@ -1,0 +1,30 @@
+[
+  {
+    "party_type": "issuer",
+    "name": "Workspace Inc.",
+    "legal_name": "Workspace Incorporated",
+    "email": "billing@workspace.example",
+    "phone": "+1-415-555-0100",
+    "address": {
+      "line1": "548 Market Street, Suite 41200",
+      "city": "San Francisco",
+      "region": "CA",
+      "postal_code": "94104",
+      "country": "US"
+    }
+  },
+  {
+    "party_type": "recipient",
+    "name": "ACME Technologies Ltd.",
+    "legal_name": "ACME Technologies Private Limited",
+    "email": "accounts@acme.example",
+    "phone": "+1-408-555-0199",
+    "address": {
+      "line1": "2200 Mission College Blvd",
+      "city": "Santa Clara",
+      "region": "CA",
+      "postal_code": "95054",
+      "country": "US"
+    }
+  }
+]

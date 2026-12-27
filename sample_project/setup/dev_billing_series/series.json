@@ -1,0 +1,16 @@
+[
+  {
+    "doc_type": "invoice",
+    "issuer": { "$ref": { "name": "Workspace Inc." } },
+    "prefix": "INV-2026-",
+    "suffix": "",
+    "next_value": 1
+  },
+  {
+    "doc_type": "receipt",
+    "issuer": { "$ref": { "name": "Workspace Inc." } },
+    "prefix": "REC-2026-",
+    "suffix": "",
+    "next_value": 1
+  }
+]

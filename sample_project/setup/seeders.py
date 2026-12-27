@@ -6,6 +6,14 @@ from __future__ import annotations
 
 from django.conf import settings
 
+from core.apps.billing import (
+    get_document_series_model,
+    get_invoice_model,
+    get_party_model,
+    get_receipt_model,
+    get_tax_rate_model,
+)
+from core.apps.billing.fixtures.seeder import BillingTemplateFixtureSeeder
 from core.apps.crm import (
     get_customer_address_model,
     get_customer_email_model,
@@ -21,6 +29,11 @@ Customer = get_customer_model()
 CustomerPhone = get_customer_phone_model()
 CustomerEmail = get_customer_email_model()
 CustomerAddress = get_customer_address_model()
+BillingParty = get_party_model()
+BillingTaxRate = get_tax_rate_model()
+BillingDocumentSeries = get_document_series_model()
+BillingInvoice = get_invoice_model()
+BillingReceipt = get_receipt_model()
 
 
 class UserCreationMethod(GetorCreateObject):
@@ -148,5 +161,112 @@ class DevCustomerSeeder(BaseSeeder):
             "phones",
             "emails",
             "addresses",
+        ],
+    )
+
+
+class DevBillingPartySeeder(BaseSeeder):
+    """
+    Dev seeder for reusable billing issuer and recipient parties.
+    """
+
+    execution_order: int = 3
+    loader = FileBasedLoader(
+        dir_name="dev_billing_parties",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingParty,
+        lookup_fields=["name"],
+        default_fields=["party_type", "legal_name", "email", "phone", "address"],
+    )
+
+
+class DevBillingTaxRateSeeder(BaseSeeder):
+    """
+    Dev seeder for effective-dated billing tax rates.
+    """
+
+    execution_order: int = 3
+    loader = FileBasedLoader(
+        dir_name="dev_billing_tax_rates",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingTaxRate,
+        lookup_fields=["name", "country", "valid_from"],
+        default_fields=["tax_type", "rate", "is_active"],
+    )
+
+
+class DevBillingDocumentSeriesSeeder(BaseSeeder):
+    """
+    Dev seeder for invoice and receipt numbering series.
+    """
+
+    depends_on = [DevBillingPartySeeder]
+    execution_order: int = 4
+    loader = FileBasedLoader(
+        dir_name="dev_billing_series",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingDocumentSeries,
+        lookup_fields=["doc_type", "prefix"],
+        default_fields=["issuer", "suffix", "next_value"],
+    )
+
+
+class DevBillingInvoiceSeeder(BaseSeeder):
+    """
+    Dev seeder for a sample issued invoice mirroring the invoice mockup.
+    """
+
+    depends_on = [BillingTemplateFixtureSeeder, DevBillingDocumentSeriesSeeder]
+    execution_order: int = 5
+    loader = FileBasedLoader(
+        dir_name="dev_billing_invoices",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingInvoice,
+        lookup_fields=["currency", "grand_total", "due_date"],
+        default_fields=[
+            "series",
+            "template",
+            "issuer",
+            "recipient",
+            "status",
+            "issued_at",
+            "payload",
+        ],
+    )
+
+
+class DevBillingReceiptSeeder(BaseSeeder):
+    """
+    Dev seeder for a sample payment receipt.
+    """
+
+    depends_on = [BillingTemplateFixtureSeeder, DevBillingDocumentSeriesSeeder]
+    execution_order: int = 5
+    loader = FileBasedLoader(
+        dir_name="dev_billing_receipts",
+        load_method=FileBasedLoader.LOAD_COMPILED,
+    )
+    method = GetorCreateObject(
+        model=BillingReceipt,
+        lookup_fields=["payment_ref"],
+        default_fields=[
+            "series",
+            "template",
+            "issuer",
+            "recipient",
+            "currency",
+            "amount_paid",
+            "payment_method",
+            "paid_at",
+            "issued_at",
+            "payload",
         ],
     )
