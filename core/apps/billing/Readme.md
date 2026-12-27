@@ -1,19 +1,67 @@
+---
+kind: app
+status: draft
+verified-against:
+---
 # Billing
 
-The tenant-scoped `billing` app stores saved parties, tax brackets, document numbering, and issued invoice and receipt records. Each document holds one frozen JSON payload and a stored PDF reference. Rendering, payload schemas, email delivery, and APIs belong to later billing sub-issues.
+## Purpose
+The tenant-scoped `billing` app stores reusable parties, tax brackets, document numbering series, versioned templates, and issued invoice and receipt snapshots. It validates payloads with Pydantic v2 and renders PDF bytes via a tenant-bound Jinja2 sandbox and WeasyPrint. It is registered only in `TENANT_APPS` and has no tenant column; Celery render/email tasks and APIs belong to later billing sub-issues.
 
-| Model | Purpose | Swappable key |
+## Data Model (ER)
+All concrete models live in `models.py` and extend abstract classes in `models_abstract.py`. `InvoiceTemplate` inherits `BaseTemplateModel` (semantic versioning, schema-scoped caching, and tenant-bound Jinja2 sandbox via `environment_for_model`). The other six models inherit `BaseModel`.
+
+| Model | Swappable Key | Schema | Role |
+| --- | --- | --- | --- |
+| `AbstractBillingParty` | `BILLING_PARTY_MODEL` | tenant | Reusable issuer or recipient profile; address is JSON |
+| `AbstractBillingPartyTaxId` | `BILLING_PARTY_TAX_ID_MODEL` | tenant | One tax identity per party and selected scheme |
+| `AbstractBillingTaxRate` | `BILLING_TAX_RATE_MODEL` | tenant | Effective-dated percentage for an issuer or global default |
+| `AbstractBillingInvoiceTemplate` | `BILLING_INVOICE_TEMPLATE_MODEL` | tenant | Semantic-versioned HTML/CSS template (`base_template`, `invoice`, `receipt`) |
+| `AbstractBillingDocumentSeries` | `BILLING_DOCUMENT_SERIES_MODEL` | tenant | Locked sequential counter for invoice or receipt |
+| `AbstractBillingInvoice` | `BILLING_INVOICE_MODEL` | tenant | Issued payload, total, render state, and stored PDF |
+| `AbstractBillingReceipt` | `BILLING_RECEIPT_MODEL` | tenant | Payment evidence, optionally linked to an invoice |
+
+```mermaid
+erDiagram
+    PARTY ||--o{ PARTY_TAX_ID : has
+    PARTY ||--o{ TAX_RATE : owns
+    PARTY ||--o{ DOCUMENT_SERIES : owns
+    PARTY ||--o{ INVOICE : issues_or_receives
+    PARTY ||--o{ RECEIPT : issues_or_receives
+    DOCUMENT_SERIES ||--o{ INVOICE : numbers
+    DOCUMENT_SERIES ||--o{ RECEIPT : numbers
+    INVOICE_TEMPLATE ||--o{ INVOICE : renders
+    INVOICE_TEMPLATE ||--o{ RECEIPT : renders
+    INVOICE ||--o{ RECEIPT : settles
+```
+
+## Flows
+PDF generation validates a JSON payload against Pydantic v2 schemas, renders the pinned template (inheriting `base_template::template.html` inside the tenant sandbox), and converts HTML + CSS to PDF bytes using WeasyPrint with a strict `url_fetcher` and hard timeout.
+
+```mermaid
+flowchart LR
+    Payload["JSON Payload"] --> Validate["Pydantic Schema Validation"]
+    Validate --> Context["build_context(payload, locale)"]
+    Context --> Jinja["BaseTemplateModel Sandbox"]
+    Jinja --> Weasy["WeasyPrint + url_fetcher + timeout"]
+    Weasy --> PDF["PDF bytes"]
+```
+
+## Public Interface
+
+| Surface | Signature / Path | Notes |
 | --- | --- | --- |
-| `Party` | Reusable issuer or recipient profile; address is JSON | `BILLING_PARTY_MODEL` |
-| `PartyTaxId` | One tax identity per party and selected scheme | `BILLING_PARTY_TAX_ID_MODEL` |
-| `TaxRate` | Effective-dated percentage for an issuer or a global default | `BILLING_TAX_RATE_MODEL` |
-| `InvoiceTemplate` | Versioned HTML and CSS for one document type | `BILLING_INVOICE_TEMPLATE_MODEL` |
-| `DocumentSeries` | Separate, locked number counter for invoice or receipt | `BILLING_DOCUMENT_SERIES_MODEL` |
-| `Invoice` | Issued payload, total, render state, and PDF | `BILLING_INVOICE_MODEL` |
-| `Receipt` | Payment evidence, optionally linked to an invoice | `BILLING_RECEIPT_MODEL` |
+| Model getters | `get_party_model()`, `get_party_tax_id_model()`, `get_tax_rate_model()`, `get_invoice_template_model()`, `get_document_series_model()`, `get_invoice_model()`, `get_receipt_model()` | Exported from `core.apps.billing` |
+| Schemas | `core.apps.billing.schemas` (`InvoicePayload`, `ReceiptPayload`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) |
+| Generator | `generate_pdf(doc_type, payload, template) -> bytes` | In `core.apps.billing.rendering.generator`; raises `InvalidPayloadError`, `TemplateRenderError`, or `RenderEngineError` |
+| Filters | `babel`-based `money`, `date`, `number` | Registered on `InvoiceTemplate.additional_jinja_filters()` |
+| Admin | Registered on `private_admin_site` via `CoreAdminBase` | Issued documents are read-only; used template source fields are read-only |
 
-All seven concrete models extend abstract classes in `models_abstract.py` and ultimately inherit `BaseModel`. `AbstractBillingFinancialDocument` shares fields and issuance rules between Invoice and Receipt. The app is registered only in `TENANT_APPS` and has no tenant column. Host projects may substitute concrete models through the keys above and the getters exported from `core.apps.billing`.
-
-`DocumentSeries.allocate_number()` locks and advances its row. Saving a document with `issued_at` set and no number allocates a number. Call `full_clean()` before saving a document or template: their `clean()` methods check document types and freeze financial or template source content after use. Only `document`, `render_status`, `render_error`, and `sent_at` may then change on an issued document. Django does not call `clean()` on `save()`; the future API must validate before every write. The admin uses `CoreAdminBase` and makes issued documents read-only.
-
-TaxRate stores a Decimal percentage but does not calculate tax. The future tax calculation flow will choose applicable rates and define when and how amounts are rounded. Existing rate brackets keep their percentage and identity; end-date the old row and create a new one. Party tax ID schemes are listed in `constants.py`. Address and payload JSON default to separate empty dictionaries and use Django's JSON encoder with the standard decoder; schema validation will be added with the Pydantic schemas in #209. The sample host routes the initial migration to `sample_project/db_migrations/billing/`.
+## Gotchas
+- `DocumentSeries.allocate_number()` locks and advances its row in a transaction; saving a document with `issued_at` set and no number allocates one.
+- Call `full_clean()` before saving a document or template: `clean()` enforces document-type matching and freezes issued financial fields and used template source (`template`, `css`). Only `document`, `render_status`, `render_error`, and `sent_at` remain writable after issuance.
+- `InvoiceTemplate.interface_type` accepts `base_template`, `invoice`, or `receipt`; `base_template` defines layout blocks and shared CSS, and document templates extend `base_template::template.html`.
+- `generate_pdf()` renders the pinned `template` row's source inside `environment_for_model(type(template))`, so historical invoices keep their exact template version while resolving `{% extends %}` inside the current tenant schema.
+- WeasyPrint's `url_fetcher` allows only `data:` URIs and configured static/storage assets; external URLs are rejected.
+- `TaxRate` stores a `Decimal` percentage; calculation and rounding are deferred to a separate tax-regime issue.
+- Sample host migrations live in `sample_project/db_migrations/billing/`.
