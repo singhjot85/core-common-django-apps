@@ -12,6 +12,7 @@ from core.apps.crm import (
     get_customer_model,
     get_customer_phone_model,
 )
+from core.apps.security.fixtures.seeder import SecurityKeyFixtureSeeder
 from core.apps.users import get_user_model
 from core.libraries.seeder import BaseSeeder, FileBasedLoader, GetorCreateObject
 
@@ -125,7 +126,7 @@ class DevCustomerSeeder(BaseSeeder):
     Dev root seeder for customers, coordinating nested attributes via ``related_seeder_map``.
     """
 
-    depends_on = [DevUserSeeder]
+    depends_on = [SecurityKeyFixtureSeeder, DevUserSeeder]
     execution_order: int = 2
     loader = FileBasedLoader(
         dir_name="dev_customer",

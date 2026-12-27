@@ -12,15 +12,34 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from core.apps.crm import get_customer_preference_type_model
-from core.apps.tenants.factories import TenantFactory
 from core.apps.users.factories import UserFactory
 from core.libraries.seeder.views import (
     discover_development_files,
     discover_fixture_files,
 )
+from core.tests.conftest import (
+    _provision_tenant,
+    other_tenant_host,
+    other_tenant_schema_name,
+    tenant_host,
+    tenant_schema_name,
+)
 from core.utils.database import core_schema_context
 
 CustomerPreferenceType = get_customer_preference_type_model()
+
+
+@pytest.fixture(scope="session")
+def fixture_test_tenants(django_db_setup, django_db_blocker):
+    """
+    Reuse the shared test and secondary tenant schemas once per session.
+
+    Avoids running full schema migrations per test inside fixture-view tests.
+    """
+    with django_db_blocker.unblock():
+        primary = _provision_tenant(tenant_schema_name, tenant_host)
+        secondary = _provision_tenant(other_tenant_schema_name, other_tenant_host)
+        return primary, secondary
 
 
 @pytest.fixture
@@ -181,20 +200,21 @@ class TestFixtureManagementView:
         assert response.status_code == 400
         assert response.json()["status"] == "error"
 
-    def test_post_loads_selected_production_fixture(self, admin_client):
+    def test_post_loads_selected_production_fixture(
+        self, admin_client, fixture_test_tenants
+    ):
         """
         Load a selected production fixture from its chosen source into the database.
         """
+        tenant_a, tenant_b = fixture_test_tenants
         entries = {e["key"]: e for e in discover_fixture_files()}
         dark_mode = entries["customer_preference_type/dark_mode.json"]
         source_id = dark_mode["sources"][0]["id"]
 
-        tenant_a = TenantFactory(schema_name="fm_tenant_a", is_active=True)
-        tenant_b = TenantFactory(schema_name="fm_tenant_b", is_active=True)
-        tenant_a.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)
-        tenant_b.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)
+        with core_schema_context(tenant_b.schema_name):
+            CustomerPreferenceType.objects.filter(code="dark_mode").delete()
 
-        with core_schema_context("fm_tenant_a"):
+        with core_schema_context(tenant_a.schema_name):
             admin_client.force_login(UserFactory(is_staff=True, is_superuser=True))
             CustomerPreferenceType.objects.filter(code="dark_mode").delete()
             response = admin_client.post(
@@ -218,17 +238,19 @@ class TestFixtureManagementView:
         assert payload["status"] == "ok"
         assert len(payload["loaded"]) == 1
 
-        with core_schema_context("fm_tenant_a"):
+        with core_schema_context(tenant_a.schema_name):
             assert CustomerPreferenceType.objects.filter(code="dark_mode").exists()
-        with core_schema_context("fm_tenant_b"):
+
+        with core_schema_context(tenant_b.schema_name):
             assert not CustomerPreferenceType.objects.filter(code="dark_mode").exists()
 
     def test_post_loads_host_override_source_when_selected(
-        self, admin_client, tmp_path, monkeypatch
+        self, admin_client, fixture_test_tenants, tmp_path, monkeypatch
     ):
         """
         Loading a host-repo source uses that file instead of the core file.
         """
+        tenant, _ = fixture_test_tenants
         host_pkg = tmp_path / "host_crm"
         host_fixture = (
             host_pkg / "fixtures" / "customer_preference_type" / "dark_mode.json"
@@ -247,9 +269,6 @@ class TestFixtureManagementView:
             encoding="utf-8",
         )
 
-        tenant = TenantFactory(schema_name="fm_host_override", is_active=True)
-        tenant.create_schema(check_if_exists=True, sync_schema=True, verbosity=0)
-
         fake_app_cfg = type("FakeAppConfig", (), {"path": str(host_pkg)})()
         real_get_app_configs = __import__(
             "django.apps", fromlist=["apps"]
@@ -267,7 +286,7 @@ class TestFixtureManagementView:
             if src["path"] == pathlib.Path(host_fixture).resolve()
         )
 
-        with core_schema_context("fm_host_override"):
+        with core_schema_context(tenant.schema_name):
             CustomerPreferenceType.objects.update_or_create(
                 code="dark_mode",
                 defaults={
@@ -295,6 +314,6 @@ class TestFixtureManagementView:
             )
 
         assert response.status_code == 200
-        with core_schema_context("fm_host_override"):
+        with core_schema_context(tenant.schema_name):
             pref = CustomerPreferenceType.objects.get(code="dark_mode")
             assert pref.label == "Host Override Dark Mode"

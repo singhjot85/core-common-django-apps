@@ -3,10 +3,16 @@
 from types import SimpleNamespace
 
 import pytest
-from django.test import RequestFactory
+from django.conf import settings
+from django.test import RequestFactory, override_settings
 
+from core.apps.tenants import get_domain_model, get_tenant_model
+from core.apps.tenants.constants import TenantStatus
 from core.apps.tenants.factories import TenantFactory
-from core.apps.tenants.recievers import add_tenant_admin_context
+from core.apps.tenants.recievers import (
+    add_tenant_admin_context,
+    ensure_public_tenant_and_domain,
+)
 from core.libraries.admin_settings.sites import TenantAdminSite
 
 
@@ -69,3 +75,37 @@ class TestAddTenantAdminContext:
         )
 
         assert context["site_header"] == "blank_label_schema"
+
+
+@pytest.mark.django_db
+class TestEnsurePublicTenantAndDomain:
+    def test_creates_public_tenant_and_base_url_domain_idempotently(
+        self, public_schema
+    ):
+        """Running the receiver creates public tenant (READY) and BASE_URL domain once."""
+        Tenant = get_tenant_model()
+        Domain = get_domain_model()
+
+        with override_settings(BASE_URL="core.localhost"):
+            ensure_public_tenant_and_domain(sender=None)
+            ensure_public_tenant_and_domain(sender=None)
+
+        tenant = Tenant.objects.get(schema_name="public")
+        assert tenant.type == settings.TENANT_TYPE_PUBLIC
+        assert tenant.status == TenantStatus.READY
+        assert (
+            Domain.objects.filter(domain="core.localhost", tenant=tenant).count() == 1
+        )
+
+    def test_skips_when_not_on_public_schema(self):
+        """Receiver does nothing when invoked inside a tenant schema."""
+        Domain = get_domain_model()
+        initial_count = Domain.objects.filter(domain="tenant-only.localhost").count()
+
+        with override_settings(BASE_URL="tenant-only.localhost"):
+            ensure_public_tenant_and_domain(sender=None)
+
+        assert (
+            Domain.objects.filter(domain="tenant-only.localhost").count()
+            == initial_count
+        )

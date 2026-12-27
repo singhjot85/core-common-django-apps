@@ -120,7 +120,6 @@ class TestPeriodicTaskConfigTargeting:
         assert target_schemas == ["sel_ready"]
 
     def test_run_in_public_flag_controls_public_schema_inclusion(self):
-        TenantFactory(schema_name="public", is_active=True, status=TenantStatus.READY)
         TenantFactory(schema_name="tenant_x", is_active=True, status=TenantStatus.READY)
         schedule = IntervalSchedule.objects.create(
             every=10, period=IntervalSchedule.SECONDS

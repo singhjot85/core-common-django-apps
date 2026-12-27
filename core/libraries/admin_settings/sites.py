@@ -5,11 +5,15 @@ Provide public and tenant admin sites with scoped dashboard contributions.
 import typing
 from functools import partial
 from typing import Any
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth import REDIRECT_FIELD_NAME, logout as auth_logout
 from django.shortcuts import redirect
 from django.urls import path
 
+from core.config.middlewares.jwt_cookie_auth import JWTCookieAuthenticationMiddleware
 from core.libraries.admin_settings.admin_stats import AdminStatsInput, AdminStatsOutput
 from core.libraries.admin_settings.admin_stats.views import refresh_stat
 from core.libraries.admin_settings.dashboard import AdminShortcut
@@ -21,6 +25,7 @@ from core.libraries.admin_settings.registry import (
     admin_stat_tenant_registry,
 )
 from core.libraries.admin_settings.signals import admin_context_ready, admin_urls_ready
+from core.utils.views.template import is_safe_redirect_url
 
 if typing.TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
@@ -37,6 +42,7 @@ class CoreAdminSite(admin.AdminSite):
     """
 
     index_template = "admin_settings/index.html"
+    app_index_template = "admin_settings/app_index.html"
     admin_stat_registry: "ClassRegistry"
     quick_action_registry: "ClassRegistry"
 
@@ -235,12 +241,51 @@ class CoreAdminSite(admin.AdminSite):
         self, request: "HttpRequest", extra_context: dict[str, Any] | None = None
     ) -> "HttpResponse":
         """
-        Redirect authenticated staff to the dashboard; show other users login.
+        Redirect authenticated staff to the dashboard and unauthenticated users to LOGIN_URL.
+
+        Authenticated non-staff users stay on Django's login view to avoid a redirect loop
+        when ``next`` points back to the admin.
         """
         if request.user.is_authenticated and request.user.is_staff:
             return redirect(f"{self.name}:index")
 
-        return super().login(request, extra_context=extra_context)
+        if request.user.is_authenticated:
+            return super().login(request, extra_context=extra_context)
+
+        return redirect(self._build_default_login_url(request))
+
+    @staticmethod
+    def _build_default_login_url(request: "HttpRequest") -> str:
+        """
+        Build the default login redirect URL, preserving a safe ``next`` parameter.
+        """
+        login_url = settings.LOGIN_URL
+        next_url = (
+            request.GET.get(REDIRECT_FIELD_NAME)
+            or request.POST.get(REDIRECT_FIELD_NAME)
+            or ""
+        ).strip()
+
+        if next_url and is_safe_redirect_url(request, next_url, same_hosts_only=True):
+            return f"{login_url}?{urlencode({REDIRECT_FIELD_NAME: next_url})}"
+
+        return login_url
+
+    def logout(
+        self, request: "HttpRequest", extra_context: dict[str, Any] | None = None
+    ) -> "HttpResponse":
+        """
+        Invalidate the session, clear session and JWT auth cookies, and redirect to root.
+        """
+        auth_logout(request)
+        response = redirect("/")
+        response.delete_cookie(
+            settings.SESSION_COOKIE_NAME,
+            path=settings.SESSION_COOKIE_PATH,
+            domain=settings.SESSION_COOKIE_DOMAIN,
+            samesite=settings.SESSION_COOKIE_SAMESITE,
+        )
+        return JWTCookieAuthenticationMiddleware.clear_auth_cookies(response)
 
 
 class PublicAdminSite(CoreAdminSite):

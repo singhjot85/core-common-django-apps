@@ -94,6 +94,7 @@ addopts = [
 ]
 markers = [
     "e2e: end-to-end API flows (select with -m e2e)",
+    "sample_project: tests under sample_project/ (skip with -m 'not sample_project')",
 ]
 
 [tool.coverage.run]
