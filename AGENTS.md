@@ -46,7 +46,7 @@ Everything runs in Docker via `make`. Only `pre-commit` runs on the host. Target
 core/libraries/   core libraries (swappable_settings, seeder, app_resolver)
 core/utils/       small cross-cutting helpers: error_handling, generators, models, serializers, registry, routers.py
 core/config/      settings, logging, api_exception_handler, urls
-core/apps/        tenants, scheduling (celery + TenantDatabaseScheduler), users, crm, invoices, integrations (+email/sms/payments)
+core/apps/        tenants, scheduling (celery + TenantDatabaseScheduler), users, crm, billing, integrations (+email/sms/payments)
 core/templates/   Jinja2 UI
 sample_project/   reference host (compose, settings, db_migrations)
 docs/             agent planning & handoff records (docs/<slug>/analysis.md, handoff.md), kept after merge
@@ -55,7 +55,7 @@ docs/             agent planning & handoff records (docs/<slug>/analysis.md, han
 
 - **Libraries vs utils:** new reusable, self-contained building blocks go in `core/libraries/`. `core/utils/` is for small helpers. When unsure, ask.
 
-App order (each depends only on those above it): `tenants`/`integrations` → `swappable_settings` → `users` → `crm` → `invoices`.
+App order (each depends only on those above it): `tenants`/`integrations` → `swappable_settings` → `users` → `crm` → `billing`.
 
 | App | Schema | Role |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ App order (each depends only on those above it): `tenants`/`integrations` → `s
 | scheduling | public | `TenantAwareCeleryApp`, `TenantDatabaseScheduler`, `PeriodicTaskConfig`, Beat/Results admins |
 | users | both | accounts, OTP, lockout, Google login |
 | crm | tenant | customers, contacts, KYC, OCR pipeline |
-| invoices | tenant | billing orgs, parties, invoices, items, fees |
+| billing | tenant | parties, tax rates, document series, invoices, receipts |
 | integrations | tenant | provider credentials; email/SMS/payment logs |
 
 ## 6. Rules (each has a reason; if the reason doesn't apply, ask)
@@ -127,5 +127,5 @@ Module `Readme.md` first (every app and util has one; the `integrations/{email,s
 
 - Tenant-isolation coverage and e2e flows are incomplete (see `docs/test-refactor/report.md`). Backfill when you touch untested code (`backend-pytest`, backfill mode).
 - No CI history yet (workflow added in `.github/workflows/tests.yml`; `fail_under` in `pyproject.toml` starts at `0`).
-- Existing violations (do not copy): concrete imports in `tenants/api/views.py` and `core/tests/invoices/test_views.py`.
+- Existing violations (do not copy): concrete imports in `tenants/api/views.py`.
 - Existing UI template gaps: `core/templates/core/views/auth_view.jinja` loads Google Fonts from CDN and has English default fallbacks; `users_template_label.json` lacks `hi` despite `hi` being in `DEFAULT_SUPPORTED_LANGUAGES`.

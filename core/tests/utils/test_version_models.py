@@ -3,7 +3,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from core.apps.invoices import get_invoice_template_model
 from core.libraries.swappable_settings import get_configuration_model
 from core.utils.models import BaseSemanticVersionModel, BaseTemplateModel
 from core.utils.models.version import (
@@ -13,7 +12,6 @@ from core.utils.models.version import (
 )
 
 Configuration = get_configuration_model()
-InvoiceTemplate = get_invoice_template_model()
 
 
 class TestValidateVersion:
@@ -426,15 +424,3 @@ class TestBaseTemplateModel:
                 {"name": "Alice"},
                 backend="unsupported",
             )
-
-    def test_template_model_fields_and_cache_key(self):
-        """Ensure BaseTemplateModel declares template field and cache_key property."""
-        template = InvoiceTemplate(
-            name="Standard Invoice",
-            template="Invoice for {{ client }}",
-            interface_type="base_template",
-            version="1.0.0",
-        )
-        assert template.template == "Invoice for {{ client }}"
-        assert template.interface_type == "base_template"
-        assert "base_template" in template.cache_key

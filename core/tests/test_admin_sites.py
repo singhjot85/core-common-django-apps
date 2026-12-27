@@ -3,7 +3,6 @@ from django.contrib.auth.models import AnonymousUser
 from django_tenants.utils import get_public_schema_name
 
 from core.apps.crm import get_customer_model
-from core.apps.invoices import get_billing_organization_model, get_invoice_model
 from core.apps.tenants import get_domain_model, get_tenant_model
 from core.apps.tenants.factories import TenantFactory
 from core.libraries.admin_settings import get_admin_settings_model
@@ -38,23 +37,17 @@ class TestAdminSitesRegistration:
 
         # Tenant-private models should NOT be in public_admin_site
         Customer = get_customer_model()
-        Invoice = get_invoice_model()
         assert Customer not in public_admin_site._registry
-        assert Invoice not in public_admin_site._registry
         assert Configuration not in public_admin_site._registry
         assert ConfigurationSchema not in public_admin_site._registry
 
     def test_private_admin_site_registered_models(self):
         """Verify tenant schema models are registered under private_admin_site."""
         Customer = get_customer_model()
-        Invoice = get_invoice_model()
-        BillingOrganization = get_billing_organization_model()
         Configuration = get_configuration_model()
         ConfigurationSchema = get_configuration_schema_model()
 
         assert Customer in private_admin_site._registry
-        assert Invoice in private_admin_site._registry
-        assert BillingOrganization in private_admin_site._registry
         assert Configuration in private_admin_site._registry
         assert ConfigurationSchema in private_admin_site._registry
 

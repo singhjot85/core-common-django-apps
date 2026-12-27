@@ -21,7 +21,6 @@ MIGRATION_MODULES = {
     "crm": f"{PROJECT_MIGRATION_PATH}.crm",
     "integrations": f"{PROJECT_MIGRATION_PATH}.integrations",
     "communications": f"{PROJECT_MIGRATION_PATH}.communications",
-    "invoices": f"{PROJECT_MIGRATION_PATH}.invoices",
     "billing": f"{PROJECT_MIGRATION_PATH}.billing",
     "scheduling": f"{PROJECT_MIGRATION_PATH}.scheduling",
     "security": f"{PROJECT_MIGRATION_PATH}.security",

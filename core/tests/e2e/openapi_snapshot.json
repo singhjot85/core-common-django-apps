@@ -29,7 +29,7 @@
             "$ref": "#/components/schemas/CustomerTypeEnum"
           },
           "date_of_birth": {
-            "format": "date",
+            "maxLength": 512,
             "nullable": true,
             "type": "string"
           },
@@ -164,7 +164,7 @@
             "readOnly": true
           },
           "date_of_birth": {
-            "format": "date",
+            "maxLength": 512,
             "nullable": true,
             "readOnly": true,
             "type": "string"

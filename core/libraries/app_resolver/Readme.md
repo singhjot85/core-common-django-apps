@@ -38,6 +38,5 @@ INSTALLED_APPS, SHARED_APPS, TENANT_APPS = resolve_apps(
 | :--- | :--- |
 | `$bundle_core_base` | `core.apps.tenants`, `core.libraries.swappable_settings`, `core.apps.users` |
 | `$bundle_crm` | `core.libraries.swappable_settings`, `core.apps.users`, `core.apps.crm` |
-| `$bundle_invoices` | `core.libraries.swappable_settings`, `core.apps.users`, `core.apps.crm`, `core.apps.invoices` |
 | `$bundle_integrations` | `core.apps.integrations`, `core.apps.integrations.email`, `core.apps.integrations.sms` |
 | `$bundle_all_core` | All core modular applications |

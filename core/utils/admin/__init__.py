@@ -1,5 +1,4 @@
 from .base import CoreAdminBase
-from .readonly import ReadOnlyAdmin
 from .sites import (
     PublicAdminSite,
     TenantAdminSite,
@@ -9,7 +8,6 @@ from .sites import (
 
 __all__ = [
     "CoreAdminBase",
-    "ReadOnlyAdmin",
     "PublicAdminSite",
     "TenantAdminSite",
     "public_admin_site",

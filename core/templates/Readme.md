@@ -18,7 +18,6 @@ This module defines the template-driven frontend architecture for the core frame
 │                       Domain App Template Bundles                      │
 │   core/apps/crm/templates/crm/...                                      │
 │   core/apps/tenants/templates/tenants/...                              │
-│   core/apps/invoices/templates/invoices/...                            │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ relies on
 ┌───────────────────────────────────▼────────────────────────────────────┐

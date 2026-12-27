@@ -49,16 +49,7 @@ The goal of this initiative is to:
    - `CustomerIdentificationFactory`: `customer` (SubFactory), `identification_type="passport"`, `identification_number` (Sequence), `status="unverified"`.
    - `CustomerPreferenceTypeFactory`: `name` (Sequence), `code` (Sequence), `data_type="boolean"`.
    - `CustomerPreferenceFactory`: `customer` (SubFactory), `preference_type` (SubFactory), `value="true"`.
-5. **`core.apps.invoices.factories`**:
-   - `BillingOrganizationFactory`: `name` (Sequence), `tax_id` (Sequence), `currency="USD"`.
-   - `InvoicePartyFactory`: `name` (Sequence), `party_type="client"`, `billing_organization` (SubFactory).
-   - `InvoicePartyEmailFactory`: `party` (SubFactory), `email` (Sequence), `is_primary=True`.
-   - `InvoicePartyPhoneFactory`: `party` (SubFactory), `phone` (Sequence), `is_primary=True`.
-   - `InvoicePartyAddressFactory`: `party` (SubFactory), `address_line_1` (Faker), `city` (Faker), `country="US"`.
-   - `InvoiceTemplateFactory`: `template` (Faker), `interface_type="invoice"`, `version="1.0.0"`.
-   - `InvoiceFactory`: `billing_organization` (SubFactory), `party` (SubFactory), `invoice_number` (Sequence: `INV-{n}`), `status="draft"`.
-   - `InvoiceItemFactory`: `invoice` (SubFactory), `description` (Faker), `quantity=1`, `unit_price=Decimal("100.00")`, `amount=Decimal("100.00")`.
-6. **`core.apps.integrations.factories`**:
+5. **`core.apps.integrations.factories`**:
    - `IntegrationFactory`: `label` (Sequence: `integration_{n}`), `integration_key="email"`, `mock=True`, `active=True`.
    - `CredentialsManagerFactory`: `integration` (SubFactory), `key="api_key"`.
    - `EmailLogFactory`: `recipient` (Faker), `subject` (Faker), `status="success"`, `backend="ConsoleEmailBackend"`.
