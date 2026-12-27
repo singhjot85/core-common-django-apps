@@ -15,6 +15,16 @@ class BillingDocumentType(models.TextChoices):
     RECEIPT = "receipt", _("Receipt")
 
 
+class BillingTemplateInterfaceType(models.TextChoices):
+    """
+    Identify whether a billing template is a base layout, invoice, or receipt.
+    """
+
+    BASE_TEMPLATE = "base_template", _("Base Template")
+    INVOICE = "invoice", _("Invoice")
+    RECEIPT = "receipt", _("Receipt")
+
+
 class BillingPartyType(models.TextChoices):
     """
     Hint which role a saved party is commonly used for.

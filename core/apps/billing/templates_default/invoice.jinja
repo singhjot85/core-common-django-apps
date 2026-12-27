@@ -1,0 +1,148 @@
+{% extends "base_template::template.html" %}
+
+{% block header_meta %}
+    <div class="doc-title-row">
+        {% if due_date %}<span class="doc-badge">Due {{ due_date | date(locale) }}</span>{% endif %}
+        <h1 class="doc-title">INVOICE</h1>
+    </div>
+    {% if number %}
+        <p class="meta-line">
+            <span class="meta-label">Invoice No:</span> <span class="meta-value">{{ number }}</span>
+        </p>
+    {% endif %}
+    {% if issued_at %}
+        <p class="meta-line">
+            <span class="meta-label">Issue Date:</span> <span class="meta-value">{{ issued_at | date(locale) }}</span>
+        </p>
+    {% endif %}
+    {% if due_date %}
+        <p class="meta-line">
+            <span class="meta-label">Due Date:</span> <span class="meta-value">{{ due_date | date(locale) }}</span>
+        </p>
+    {% endif %}
+    <p class="meta-line">
+        <span class="meta-label">Currency:</span> <span class="meta-value">{{ currency }}</span>
+    </p>
+{% endblock header_meta %}
+{% block parties %}
+    <section class="parties-grid">
+        <div class="party-col">
+            <p class="section-label">Bill To</p>
+            <p class="party-name">{{ recipient.name }}</p>
+            <div class="meta-text">
+                {% if recipient.legal_name %}<p>{{ recipient.legal_name }}</p>{% endif %}
+                <p>
+                    {{ recipient.address.line1 }}
+                    {% if recipient.address.line2 %}, {{ recipient.address.line2 }}{% endif %}
+                </p>
+                <p>
+                    {% if recipient.address.city %}{{ recipient.address.city }}{% endif %}
+                    {% if recipient.address.region %}, {{ recipient.address.region }}{% endif %}
+                    {% if recipient.address.postal_code %}{{ recipient.address.postal_code }}{% endif %}
+                    , {{ recipient.address.country }}
+                </p>
+                {% if recipient.email %}<p>{{ recipient.email }}</p>{% endif %}
+                {% if recipient.phone %}<p>{{ recipient.phone }}</p>{% endif %}
+                {% if recipient.tax_ids %}
+                    <p>
+                        {% for tid in recipient.tax_ids %}
+                            {{ tid.scheme }}: {{ tid.value }}
+                            {% if not loop.last %}·{% endif %}
+                        {% endfor %}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+        {% if shipping_address %}
+            <div class="party-col party-col-right">
+                <p class="section-label">Ship To</p>
+                <div class="meta-text">
+                    <p>
+                        {{ shipping_address.line1 }}
+                        {% if shipping_address.line2 %}, {{ shipping_address.line2 }}{% endif %}
+                    </p>
+                    <p>
+                        {% if shipping_address.city %}{{ shipping_address.city }}{% endif %}
+                        {% if shipping_address.region %}, {{ shipping_address.region }}{% endif %}
+                        {% if shipping_address.postal_code %}{{ shipping_address.postal_code }}{% endif %}
+                        , {{ shipping_address.country }}
+                    </p>
+                </div>
+            </div>
+        {% endif %}
+    </section>
+{% endblock parties %}
+{% block body %}
+    <section class="line-items-wrap">
+        <table class="line-items">
+            <thead>
+                <tr>
+                    <th>Item &amp; Description</th>
+                    <th class="text-right">Qty</th>
+                    <th class="text-right">Unit Price</th>
+                    <th class="text-right">Taxes</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in lines %}
+                    <tr>
+                        <td>
+                            <p class="item-title">{{ line.description }}</p>
+                            {% if line.hsn_code %}<p class="item-sub">HSN/SAC: {{ line.hsn_code }}</p>{% endif %}
+                        </td>
+                        <td class="text-right">{{ line.quantity | number(locale) }}</td>
+                        <td class="text-right">{{ line.unit_price | money(currency, locale) }}</td>
+                        <td class="text-right">
+                            {% if line.taxes %}
+                                {% for tax in line.taxes %}
+                                    {{ tax.name }} ({{ tax.rate | number(locale) }}%)
+                                    {% if not loop.last %},{% endif %}
+                                {% endfor %}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+{% endblock body %}
+{% block summary %}
+    <section class="summary-grid">
+        <div class="notes-col">
+            {% if notes %}
+                <p class="section-label">Notes &amp; Terms</p>
+                <div class="notes-box">{{ notes }}</div>
+            {% endif %}
+        </div>
+        <div class="totals-col">
+            <div class="total-row">
+                <span>Subtotal</span>
+                <span class="total-row-value">{{ totals.subtotal | money(currency, locale) }}</span>
+            </div>
+            {% for tax in taxes %}
+                <div class="total-row">
+                    <span>{{ tax.name }} ({{ tax.rate | number(locale) }}%)</span>
+                    <span class="total-row-value">{{ tax.amount | money(currency, locale) }}</span>
+                </div>
+            {% endfor %}
+            {% if totals.tax_total %}
+                <div class="total-row">
+                    <span>Tax Total</span>
+                    <span class="total-row-value">{{ totals.tax_total | money(currency, locale) }}</span>
+                </div>
+            {% endif %}
+            {% if totals.round_off %}
+                <div class="total-row">
+                    <span>Round Off</span>
+                    <span class="total-row-value">{{ totals.round_off | money(currency, locale) }}</span>
+                </div>
+            {% endif %}
+            <div class="grand-total-row">
+                <span class="grand-total-label">Total Due</span>
+                <span class="grand-total-value">{{ totals.grand_total | money(currency, locale) }}</span>
+            </div>
+        </div>
+    </section>
+{% endblock summary %}

@@ -59,14 +59,14 @@ class InvoiceTemplateAdmin(CoreAdminBase):
     Manage unused template versions and inspect used ones.
     """
 
-    list_display = ("name", "doc_type", "version", "is_active")
+    list_display = ("name", "interface_type", "version", "is_active")
 
     def get_readonly_fields(self, request, obj=None):
         """
         Lock source fields after a document references this version.
         """
         if obj and (obj.invoices.exists() or obj.receipts.exists()):
-            return (*super().get_readonly_fields(request, obj), "html", "css")
+            return (*super().get_readonly_fields(request, obj), "template")
         return super().get_readonly_fields(request, obj)
 
 
