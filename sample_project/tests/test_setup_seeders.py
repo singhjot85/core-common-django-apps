@@ -7,6 +7,8 @@ import pathlib
 
 import pytest
 
+pytestmark = pytest.mark.sample_project
+
 SETUP_DIR = pathlib.Path(__file__).resolve().parents[1] / "setup"
 
 
