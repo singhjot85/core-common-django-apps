@@ -10,6 +10,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models, transaction
 from django.db.models import F, Q
 
+from core.apps.security.database import EncryptedCharField, EncryptedFieldModelMixin
 from core.utils.models import BaseModel
 
 from .constants import (
@@ -54,7 +55,7 @@ class AbstractBillingParty(BaseModel):
         return self.name
 
 
-class AbstractBillingPartyTaxId(BaseModel):
+class AbstractBillingPartyTaxId(EncryptedFieldModelMixin, BaseModel):
     """
     Store one tax identity for each scheme on a saved party.
 
@@ -65,7 +66,7 @@ class AbstractBillingPartyTaxId(BaseModel):
         settings.BILLING_PARTY_MODEL, on_delete=models.CASCADE, related_name="tax_ids"
     )
     scheme = models.CharField(max_length=20, choices=BillingTaxIdScheme.choices)
-    value = models.CharField(max_length=64)
+    value = EncryptedCharField()
 
     class Meta:
         abstract = True

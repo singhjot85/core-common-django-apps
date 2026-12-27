@@ -19,6 +19,25 @@ class BaseSMSService(BaseService):
     INPUT_CONTRACT = SMSInput
     OUTPUT_CONTRACT = SMSOutput
 
+    def get_backend_init_kwargs(
+        self,
+        backend_class: type["BaseSMSBackend"],
+        **kwargs: typing.Any,
+    ) -> dict[str, typing.Any]:
+        """
+        Supply freshly decrypted integration credentials to the SMS backend.
+
+        Returns an empty dict when no integration is attached to the service.
+
+        Args:
+            backend_class (type[BaseSMSBackend]): Resolved SMS backend class.
+            **kwargs (Any): Explicit kwargs passed to ``_build_backend()``.
+
+        Returns:
+            dict[str, Any]: Decrypted credential kwargs for backend construction.
+        """
+        return self.get_credentials()
+
     def send(
         self,
         input_data: SMSInput,

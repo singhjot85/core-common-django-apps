@@ -20,7 +20,7 @@ from core.libraries.admin_settings import get_admin_settings_model
 from core.libraries.admin_settings.factories import AdminSettingsFactory
 from core.libraries.admin_settings.mixins import ReadOnlyMixin
 from core.libraries.admin_settings.sites import private_admin_site
-from core.libraries.admin_settings.utils import CoreAdminBase
+from core.utils.admin import CoreAdminBase
 
 AdminSettings = get_admin_settings_model()
 Customer = get_customer_model()

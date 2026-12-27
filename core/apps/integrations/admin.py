@@ -9,9 +9,8 @@ displays encrypted ciphertext by default and only users holding
 from django.contrib import admin
 
 from core.apps.integrations import get_credentials_manager_model, get_integration_model
-from core.apps.security.admin_mixins import EncryptedFieldAdminMixin
 from core.libraries.admin_settings.sites import private_admin_site
-from core.libraries.admin_settings.utils import CoreAdminBase
+from core.utils.admin import CoreAdminBase
 
 Integration = get_integration_model()
 CredentialsManager = get_credentials_manager_model()
@@ -36,7 +35,7 @@ class IntegrationAdmin(CoreAdminBase):
 
 
 @admin.register(CredentialsManager, site=private_admin_site)
-class CredentialsManagerAdmin(EncryptedFieldAdminMixin, CoreAdminBase):
+class CredentialsManagerAdmin(CoreAdminBase):
     """
     Admin configuration for the CredentialsManager model on the private tenant site.
     """

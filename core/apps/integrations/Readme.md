@@ -6,7 +6,7 @@ verified-against: f37c1bf 2026-12-25
 # Integrations
 
 ## Purpose
-`core.apps.integrations` stores each tenant's provider configuration and encrypted credentials, and houses provider-specific clients (`SendGridEmailBackend`, `TwilioSMSBackend`). Email and SMS templates, delivery logs, and application-facing send helpers belong to [communications](../communications/Readme.md); reusable delivery workflows belong to [services](../../services/Readme.md). All credential encryption, key selection, and rotation are delegated to [security](../security/Readme.md).
+`core.apps.integrations` stores each tenant's provider configuration and encrypted credentials, and houses provider-specific clients (`TwilioSMSBackend`). Email and SMS templates, delivery logs, and application-facing send helpers belong to [communications](../communications/Readme.md); reusable delivery workflows belong to [services](../../services/Readme.md). All credential encryption, key selection, and rotation are delegated to [security](../security/Readme.md).
 
 ## Data Model (ER)
 | Model | Swappable Key | Schema | Role |
@@ -50,9 +50,8 @@ An `Integration` references a `CredentialsManager` through a nullable foreign ke
 | Choices | `IntegrationKeyChoices` / `CredentialsNameChoices` | `LazyDynamicChoices` registries seeded with built-in defaults so hosts can contribute custom entries |
 | Setting | `app_settings` | Access `IntegrationsSettings` |
 | Factory | `IntegrationFactory`, `CredentialsManagerFactory` | Create integration models in development and tests |
-| Facade | `core.apps.integrations.utils.send_email` / `send_sms` | Compatibility imports forwarding to communications helpers |
 
-Provider implementations live under `providers/email/sendgrid.py` (`SendGridEmailBackend`) and `providers/sms/twilio.py` (`TwilioSMSBackend`). There are no HTTP endpoints or scheduled tasks in this root app. The old `integrations.email` and `integrations.sms` Django apps have been removed; the optional [payments app](./payments/Readme.md) remains separate.
+Provider implementations live under `providers/sms/twilio.py` (`TwilioSMSBackend`). Email backends use Django/anymail configured via `core.apps.communications` (`SMTP_MAIL`). There are no HTTP endpoints or scheduled tasks in this root app. The old `integrations.email` and `integrations.sms` Django apps have been removed; the optional [payments app](./payments/Readme.md) remains separate.
 
 ## Gotchas
 - **Secrets handling:** `CredentialsManagerAdmin` uses `CoreAdminBase` and excludes plaintext `details` from display/list views; `__str__` never includes credential values or decrypted secrets.

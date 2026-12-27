@@ -14,6 +14,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 
+from core.apps.security.database import EncryptedFieldModelMixin, EncryptedJSONField
 from core.apps.users import app_settings
 from core.apps.users.constants import (
     OTPChannelChoices,
@@ -161,7 +162,7 @@ class AbstractUser(DjangoAbstractUser, BaseModel):
         return cls.get_system_user()
 
 
-class AbstractSocialAccount(BaseModel):
+class AbstractSocialAccount(EncryptedFieldModelMixin, BaseModel):
     """
     Abstract model linking third-party identity providers to a user.
 
@@ -188,7 +189,7 @@ class AbstractSocialAccount(BaseModel):
         max_length=255,
         verbose_name=_("Provider UID"),
     )
-    extra_data = models.JSONField(
+    extra_data = EncryptedJSONField(
         default=dict,
         blank=True,
         verbose_name=_("Extra Data"),

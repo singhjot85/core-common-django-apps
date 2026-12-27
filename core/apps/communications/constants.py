@@ -57,21 +57,23 @@ class EmailTemplateInterfaceTypeChoices(models.TextChoices):
 
 class CommunicationIntegrationKeyChoices(models.TextChoices):
     """
-    Email integration capability keys contributed by ``core.apps.communications``.
+    Communication integration capability keys contributed by ``core.apps.communications``.
 
     Registered into ``core.apps.integrations.constants.IntegrationKeyChoices``
     during ``CommunicationsConfig.ready()``.
     """
 
     SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
+    TWILIO_SMS = "twilio_sms", _("Twilio SMS")
 
 
 class CommunicationCredentialsNameChoices(models.TextChoices):
     """
-    Email credential provider names contributed by ``core.apps.communications``.
+    Communication credential provider names contributed by ``core.apps.communications``.
 
     Registered into ``core.apps.integrations.constants.CredentialsNameChoices``
     during ``CommunicationsConfig.ready()``.
     """
 
     SMTP_MAIL = "smtp_mail", _("SMTP e-Mail")
+    TWILIO_SMS = "twilio_sms", _("Twilio SMS")

@@ -1,5 +1,6 @@
 """Tests for admin JSONWidget, EncryptedJSONWidget, and decrypt permission gating."""
 
+import datetime
 import json
 
 import pytest
@@ -13,15 +14,31 @@ from core.apps.integrations.admin import CredentialsManagerAdmin
 from core.apps.integrations.factories import CredentialsManagerFactory
 from core.apps.security import get_security_key_model
 from core.apps.security.admin import SecurityKeyAdmin
-from core.apps.security.admin_mixins import DECRYPT_PERMISSION
+from core.apps.security.admin_mixins import (
+    DECRYPT_PERMISSION,
+    EncryptedFieldAdminMixin,
+    _serialize_for_json,
+)
 from core.apps.security.constants import KeyProviderType, KeyStatus
+from core.apps.security.database.fields import (
+    EncryptedCharField,
+    EncryptedDateField,
+    EncryptedJSONField,
+    EncryptedTextField,
+)
 from core.apps.security.services.encryption import EncryptionService
 from core.apps.security.services.key_manager import KeyManager
-from core.apps.security.widgets import EncryptedJSONWidget
+from core.apps.security.widgets import (
+    EncryptedCharWidget,
+    EncryptedDateWidget,
+    EncryptedJSONWidget,
+    EncryptedTextWidget,
+    resolve_encrypted_widget,
+)
 from core.apps.users.factories import UserFactory
 from core.libraries.admin_settings.sites import private_admin_site
-from core.libraries.admin_settings.utils import CoreAdminBase
 from core.libraries.admin_settings.widgets import JSONWidget
+from core.utils.admin import CoreAdminBase
 
 CredentialsManager = get_credentials_manager_model()
 
@@ -30,7 +47,8 @@ class TestJSONAndEncryptedWidgets:
     """Verify JSONWidget, CoreAdminBase default, and EncryptedJSONWidget rendering."""
 
     def test_core_admin_base_defaults_json_field_to_json_widget(self) -> None:
-        """CoreAdminBase maps models.JSONField to JSONWidget by default."""
+        """CoreAdminBase includes EncryptedFieldAdminMixin and JSONWidget default."""
+        assert issubclass(CoreAdminBase, EncryptedFieldAdminMixin)
         override = CoreAdminBase.formfield_overrides[models.JSONField]
         assert override["widget"] is JSONWidget
 
@@ -62,7 +80,7 @@ class TestJSONAndEncryptedWidgets:
 
         assert 'data-json-action="format"' in html
         assert 'data-json-action="wrap"' in html
-        assert 'data-json-action="toggle-encryption"' not in html
+        assert 'data-encrypted-action="toggle-encryption"' not in html
         assert "readonly" in html
 
     def test_encrypted_widget_shows_decrypt_button_with_permission(self) -> None:
@@ -75,12 +93,46 @@ class TestJSONAndEncryptedWidgets:
         )
         html = widget.render("details", {"api_key": "enc:v1:..."})
 
-        assert 'data-json-action="toggle-encryption"' in html
+        assert 'data-encrypted-action="toggle-encryption"' in html
         assert "Decrypt" in html
         assert "admin_settings/js/json_widget.js" in JSONWidget().media._js
-        assert "security/js/encrypted_json_widget.js" not in JSONWidget().media._js
+        assert "security/js/encrypted_widget.js" not in JSONWidget().media._js
         assert "admin_settings/js/json_widget.js" in widget.media._js
-        assert "security/js/encrypted_json_widget.js" in widget.media._js
+        assert "security/js/encrypted_widget.js" in widget.media._js
+
+    def test_resolve_encrypted_widget_covers_all_shipped_fields(self) -> None:
+        """Every shipped encrypted field resolves to its dedicated widget."""
+        assert resolve_encrypted_widget(EncryptedCharField()) is EncryptedCharWidget
+        assert resolve_encrypted_widget(EncryptedDateField()) is EncryptedDateWidget
+        assert resolve_encrypted_widget(EncryptedTextField()) is EncryptedTextWidget
+        assert resolve_encrypted_widget(EncryptedJSONField()) is EncryptedJSONWidget
+
+    def test_char_date_and_text_encrypted_widgets_render_dry_controls(self) -> None:
+        """Char, Date, and Text widgets share toggle markup, readonly, and media."""
+        url = "/admin/crm/customer/1/field-encryption/"
+        for widget_cls, expected_type, expected_tag in (
+            (EncryptedCharWidget, "text", "<input"),
+            (EncryptedDateWidget, "date", "<input"),
+            (EncryptedTextWidget, "text", "<textarea"),
+        ):
+            widget = widget_cls(
+                can_decrypt=True,
+                toggle_url=url,
+                field_name="secret",
+                is_encrypted=True,
+            )
+            html = widget.render("secret", "enc:v1:fernet:k1:AAAA")
+
+            assert expected_tag in html
+            assert f'data-value-type="{expected_type}"' in html
+            assert 'data-encrypted-action="toggle-encryption"' in html
+            assert "encrypted-widget__input" in html
+            assert "readonly" in html
+            assert "security/js/encrypted_widget.js" in widget.media._js
+            assert "security/css/encrypted_widget.css" in widget.media._css["all"]
+
+        assert _serialize_for_json(datetime.date(1995, 7, 19)) == "1995-07-19"
+        assert _serialize_for_json("plain") == "plain"
 
 
 @pytest.mark.django_db

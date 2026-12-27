@@ -10,6 +10,7 @@ from core.apps.crm import (
     get_customer_preference_type_model,
 )
 from core.libraries.admin_settings.sites import private_admin_site
+from core.utils.admin import CoreAdminBase
 
 Customer = get_customer_model()
 CustomerAddress = get_customer_address_model()
@@ -77,7 +78,7 @@ class CustomerPreferenceInline(admin.TabularInline):
 
 
 @admin.register(Customer, site=private_admin_site)
-class CustomerAdmin(admin.ModelAdmin):
+class CustomerAdmin(CoreAdminBase):
     """Admin configuration for Customer profiles."""
 
     dashboard_shortcut_order = 10
@@ -178,7 +179,7 @@ class CustomerAddressAdmin(admin.ModelAdmin):
 
 
 @admin.register(CustomerIdentification, site=private_admin_site)
-class CustomerIdentificationAdmin(admin.ModelAdmin):
+class CustomerIdentificationAdmin(CoreAdminBase):
     """Admin configuration for CustomerIdentification records."""
 
     dashboard_shortcut_order = 20

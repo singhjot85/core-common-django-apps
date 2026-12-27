@@ -22,7 +22,4 @@ class PaymentGatewayChoices(models.TextChoices):
     Standard payment gateway provider options.
     """
 
-    STRIPE = "stripe", _("Stripe")
-    PAYPAL = "paypal", _("PayPal")
-    MOCK = "mock", _("Mock Gateway")
-    CUSTOM = "custom", _("Custom Gateway")
+    TEST = "test", _("Test")

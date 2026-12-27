@@ -6,7 +6,28 @@ class SocialProviderChoices(models.TextChoices):
     """Supported third-party OAuth providers."""
 
     GOOGLE = "google", _("Google")
-    APPLE = "apple", _("Apple")
+
+
+class UsersIntegrationKeyChoices(models.TextChoices):
+    """
+    Social authentication integration keys contributed by ``core.apps.users``.
+
+    Registered into ``core.apps.integrations.constants.IntegrationKeyChoices``
+    during ``UsersConfig.ready()``.
+    """
+
+    GOOGLE_AUTH = "google_auth", _("Google Auth")
+
+
+class UsersCredentialsNameChoices(models.TextChoices):
+    """
+    Social authentication credential provider names contributed by ``core.apps.users``.
+
+    Registered into ``core.apps.integrations.constants.CredentialsNameChoices``
+    during ``UsersConfig.ready()``.
+    """
+
+    GOOGLE_AUTH = "google_auth", _("Google Auth")
 
 
 class OTPChannelChoices(models.TextChoices):

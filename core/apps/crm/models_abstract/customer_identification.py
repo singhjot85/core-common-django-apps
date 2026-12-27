@@ -3,12 +3,12 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models
 from django.utils.translation import gettext_lazy as _
 from model_utils.fields import StatusField
 
 from core.apps.crm.constants import IdentityStatusChoices, IdentityTypeChoices
+from core.apps.security.database import EncryptedFieldModelMixin, EncryptedJSONField
 from core.utils.models import BaseModel
 
 
@@ -24,7 +24,7 @@ def crm_identity_document_path(instance: AbstractCustomerIdentification, filenam
     return path
 
 
-class AbstractCustomerIdentification(BaseModel):
+class AbstractCustomerIdentification(EncryptedFieldModelMixin, BaseModel):
     """
     Abstract model for Customer KYC and Identification records.
     Supports Generic Foreign Key (GFK) to attach identity verification details or document instances.
@@ -69,7 +69,7 @@ class AbstractCustomerIdentification(BaseModel):
     object_id = models.CharField(max_length=255, null=True, blank=True)
     attribute = GenericForeignKey("content_type", "object_id")
 
-    details = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    details = EncryptedJSONField(default=dict, blank=True)
 
     class Meta:
         abstract = True

@@ -11,10 +11,12 @@ import uuid
 
 from django.db import models, transaction
 
+from core.apps.security.database.mixin import EncryptedModelManager
 
-class CustomerManager(models.Manager):
+
+class CustomerManager(EncryptedModelManager):
     """
-    Manager for Customer models.
+    Manager for Customer models with encrypted-field bulk-write guards.
     """
 
 

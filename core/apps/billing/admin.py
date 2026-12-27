@@ -13,8 +13,7 @@ from core.apps.billing import (
     get_receipt_model,
     get_tax_rate_model,
 )
-from core.libraries.admin_settings.utils import CoreAdminBase
-from core.utils.admin import private_admin_site
+from core.utils.admin import CoreAdminBase, private_admin_site
 
 Party = get_party_model()
 PartyTaxId = get_party_tax_id_model()
@@ -38,11 +37,11 @@ class PartyAdmin(CoreAdminBase):
 @admin.register(PartyTaxId, site=private_admin_site)
 class PartyTaxIdAdmin(CoreAdminBase):
     """
-    Manage identifiers attached to saved parties.
+    Manage encrypted identifiers attached to saved parties.
     """
 
-    list_display = ("party", "scheme", "value")
-    search_fields = ("scheme", "value")
+    list_display = ("party", "scheme", "security_key")
+    search_fields = ("scheme",)
 
 
 @admin.register(TaxRate, site=private_admin_site)

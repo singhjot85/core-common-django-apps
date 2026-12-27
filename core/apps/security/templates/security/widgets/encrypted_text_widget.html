@@ -1,0 +1,6 @@
+{% extends "security/widgets/encrypted_field_widget.html" %}
+
+{% block input %}
+    <textarea name="{{ widget.name }}"
+              {% include "django/forms/widgets/attrs.html" %}>{% if widget.value != None %}{{ widget.value }}{% endif %}</textarea>
+{% endblock input %}

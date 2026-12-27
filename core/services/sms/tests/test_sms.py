@@ -136,3 +136,14 @@ class TestSMSService:
             backend = TwilioSMSBackend()
             with pytest.raises(ImproperlyConfigured, match="twilio package"):
                 backend.send_sms("+1888", "OTP")
+
+    def test_get_backend_init_kwargs_returns_credentials(self):
+        """BaseSMSService forwards decrypted integration credentials to backends."""
+        service = SMSService()
+        creds = {
+            "account_sid": "AC123",
+            "auth_token": "tok",
+        }  # pragma: allowlist secret
+        with patch.object(service, "get_credentials", return_value=creds) as mock_get:
+            assert service.get_backend_init_kwargs(StubSMSBackend) == creds
+            mock_get.assert_called_once_with()
