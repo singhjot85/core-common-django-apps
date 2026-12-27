@@ -1,11 +1,14 @@
 """Unit and DB tests for Encrypted* fields and EncryptedFieldModelMixin."""
 
+import datetime
+
 import pytest
 
 from core.apps.integrations import get_credentials_manager_model
 from core.apps.integrations.factories import CredentialsManagerFactory
 from core.apps.security.database.fields import (
     EncryptedCharField,
+    EncryptedDateField,
     EncryptedJSONField,
     EncryptedTextField,
 )
@@ -81,6 +84,62 @@ class TestEncryptedFieldDeclarations:
 
         with pytest.raises(DecryptionError):
             field.decrypt_value("plain", instance=instance, key=key)
+
+    def test_date_field_round_trip_and_validation(self, monkeypatch) -> None:
+        """EncryptedDateField encrypts dates/ISO strings and rejects invalid inputs."""
+        field = EncryptedDateField()
+        field.name = "date_of_birth"
+        assert field.max_length == 512
+        assert field.is_encrypted_field is True
+
+        key = SecurityKeyFactory.build()
+        instance = CredentialsManagerFactory.build(security_key=key)
+
+        captured: list[str] = []
+
+        def fake_encrypt_leaf(plaintext: str, **kwargs) -> str:
+            captured.append(plaintext)
+            return f"enc:v1:fernet:k1:{plaintext}"
+
+        def fake_decrypt_leaf(envelope: str, **kwargs) -> str:
+            return envelope.removeprefix("enc:v1:fernet:k1:")
+
+        monkeypatch.setattr(
+            "core.apps.security.database.fields.date_field.encrypt_leaf",
+            fake_encrypt_leaf,
+        )
+        monkeypatch.setattr(
+            "core.apps.security.database.fields.date_field.decrypt_leaf",
+            fake_decrypt_leaf,
+        )
+
+        assert field.encrypt_value(None, instance=instance, key=key) is None
+        assert field.decrypt_value(None, instance=instance, key=key) is None
+
+        envelope = field.encrypt_value(
+            datetime.date(1995, 7, 19), instance=instance, key=key
+        )
+        assert captured[-1] == "1995-07-19"
+        assert field.encrypt_value(envelope, instance=instance, key=key) == envelope
+        assert field.decrypt_value(
+            envelope, instance=instance, key=key
+        ) == datetime.date(1995, 7, 19)
+
+        str_envelope = field.encrypt_value("2000-01-02", instance=instance, key=key)
+        assert field.decrypt_value(
+            str_envelope, instance=instance, key=key
+        ) == datetime.date(2000, 1, 2)
+
+        with pytest.raises(EncryptionError):
+            field.encrypt_value(
+                datetime.datetime(1995, 7, 19, 12, 0), instance=instance, key=key
+            )
+        with pytest.raises(EncryptionError):
+            field.encrypt_value("not-a-date", instance=instance, key=key)
+        with pytest.raises(DecryptionError):
+            field.decrypt_value("1995-07-19", instance=instance, key=key)
+        with pytest.raises(DecryptionError):
+            field.decrypt_value("enc:v1:fernet:k1:invalid", instance=instance, key=key)
 
 
 @pytest.mark.django_db

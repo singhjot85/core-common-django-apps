@@ -4,6 +4,7 @@ Encrypted model mixin and field exports.
 
 from core.apps.security.database.fields import (
     EncryptedCharField,
+    EncryptedDateField,
     EncryptedFieldMixin,
     EncryptedJSONField,
     EncryptedTextField,
@@ -17,6 +18,7 @@ from core.apps.security.database.mixin import (
 
 __all__ = [
     "EncryptedCharField",
+    "EncryptedDateField",
     "EncryptedFieldMixin",
     "EncryptedFieldModelMixin",
     "EncryptedJSONField",

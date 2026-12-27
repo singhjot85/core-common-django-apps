@@ -1,7 +1,6 @@
 import typing
 
 from django.conf import settings
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 
 from core.apps.crm.constants import (
@@ -9,6 +8,11 @@ from core.apps.crm.constants import (
     CustomerTypeChoices,
 )
 from core.apps.crm.managers import CustomerManager
+from core.apps.security.database import (
+    EncryptedDateField,
+    EncryptedFieldModelMixin,
+    EncryptedJSONField,
+)
 from core.utils.models import AbstractParty, BaseModel
 
 if typing.TYPE_CHECKING:
@@ -19,7 +23,7 @@ if typing.TYPE_CHECKING:
     )
 
 
-class AbstractCustomer(BaseModel, AbstractParty):
+class AbstractCustomer(EncryptedFieldModelMixin, BaseModel, AbstractParty):
     """
     Abstract Customer model for onboarding and managing customers.
     """
@@ -35,8 +39,8 @@ class AbstractCustomer(BaseModel, AbstractParty):
         default=CustomerStatusChoices.ONBOARDING,
     )
     is_active = models.BooleanField(null=False, blank=False, default=True)
-    date_of_birth = models.DateField(null=True, blank=True)
-    details = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    date_of_birth = EncryptedDateField(null=True, blank=True)
+    details = EncryptedJSONField(default=dict, blank=True)
     user = models.ForeignKey(
         to=settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
     )

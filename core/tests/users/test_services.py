@@ -289,17 +289,69 @@ class TestSocialAuthServices:
         assert last == "Wonderland"
         assert extra["picture"] == "https://example.com/alice.jpg"
 
+    @patch(
+        "core.apps.users.services.social.google._get_google_client_id",
+        return_value="client-id-123",
+    )
     @patch("core.apps.users.services.social.google.google_id_token.verify_oauth2_token")
-    def test_google_verify_token_success_and_failure(self, mock_verify):
+    def test_google_verify_token_success_and_failure(self, mock_verify, mock_client_id):
         mock_verify.return_value = {"sub": "123", "email": "alice@gmail.com"}
         service = GoogleAuthService()
         assert service.verify_token("valid-token")["sub"] == "123"
+        mock_client_id.assert_called()
 
         mock_verify.side_effect = Exception("Signature expired")
         with pytest.raises(
             ValidationError, match="Invalid Google authentication token"
         ):
             service.verify_token("invalid-token")
+
+    def test_google_verify_token_fails_closed_without_integration(self):
+        from unittest.mock import MagicMock  # noqa: PLC0415
+
+        service = GoogleAuthService()
+        missing_model = MagicMock()
+        missing_model.objects.get.side_effect = LookupError("missing")
+        with (
+            patch(
+                "core.apps.users.services.social.google.get_integration_model",
+                return_value=missing_model,
+            ),
+            pytest.raises(ValidationError, match="not configured"),
+        ):
+            service.verify_token("valid-token")
+
+    def test_provider_choices_and_registry_contributions(self):
+        from core.apps.communications.constants import (  # noqa: PLC0415
+            CommunicationCredentialsNameChoices,
+            CommunicationIntegrationKeyChoices,
+        )
+        from core.apps.integrations.constants import (  # noqa: PLC0415
+            CredentialsNameChoices,
+            IntegrationKeyChoices,
+        )
+        from core.apps.integrations.payments.constants import (  # noqa: PLC0415
+            PaymentGatewayChoices,
+        )
+        from core.apps.users.constants import (  # noqa: PLC0415
+            UsersCredentialsNameChoices,
+            UsersIntegrationKeyChoices,
+        )
+
+        assert [choice[0] for choice in SocialProviderChoices.choices] == ["google"]
+        assert [choice[0] for choice in PaymentGatewayChoices.choices] == ["test"]
+        assert UsersIntegrationKeyChoices.GOOGLE_AUTH in dict(
+            IntegrationKeyChoices.choices
+        )
+        assert UsersCredentialsNameChoices.GOOGLE_AUTH in dict(
+            CredentialsNameChoices.choices
+        )
+        assert CommunicationIntegrationKeyChoices.TWILIO_SMS in dict(
+            IntegrationKeyChoices.choices
+        )
+        assert CommunicationCredentialsNameChoices.TWILIO_SMS in dict(
+            CredentialsNameChoices.choices
+        )
 
     def test_social_auth_service_factory(self):
         assert isinstance(
