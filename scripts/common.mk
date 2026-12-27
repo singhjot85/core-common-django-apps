@@ -68,8 +68,8 @@ start-app: docker-start-new-app
 
 docker-dev-setup:
 	@echo "⌛ Running complete development setup...\n"
-	make rund
 	make m
+	make rund
 	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} seed_development_data
 	$(TEMP_DJANGO_CONTAINER) python ${PATH_TO_MANAGE} seed_fixtures
 setup: docker-dev-setup
@@ -84,7 +84,7 @@ clean-setup: docker-dev-clean-setup
 # --------------------------
 # 		Builds
 # --------------------------
-.PHONY: build, rebuild, clean, cbr, run, run-d, vscode-debug, db-destroy
+.PHONY: build, rebuild, clean, cbr, run, run-d, stop, vscode-debug, db-destroy
 
 docker-build:
 	@echo "⌛ Starting build process...\n"
@@ -120,6 +120,11 @@ docker-detached-run:
 	@echo "⌛ Starting containers...\n"
 	${COMPOSE_COMMAND} up -d
 rund: docker-detached-run
+
+docker-stop:
+	@echo "⌛ Stopping containers...\n"
+	${COMPOSE_COMMAND} stop
+stop: docker-stop
 
 docker-debugpy-vscode-debug:
 	@echo "⌛ Running containers and attaching debugpy...\n"
