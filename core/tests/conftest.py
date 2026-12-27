@@ -12,6 +12,9 @@ from django_tenants.utils import (
 )
 from rest_framework.test import APIClient
 
+from core.apps.security import get_security_key_model
+from core.apps.security.constants import KeyStatus
+from core.apps.security.factories import SecurityKeyFactory
 from core.apps.users.factories import (
     UserFactory,  # adjust if the factory lives elsewhere
 )
@@ -88,6 +91,23 @@ def tenant_schema(request):
             yield
     else:
         yield
+
+
+@pytest.fixture(autouse=True)
+def active_security_key(request, tenant_schema):
+    """Ensure an active primary SecurityKey exists in the test tenant schema."""
+    if "django_db" not in request.keywords and "db" not in request.fixturenames:
+        return None
+    path_parts = request.path.parts
+    if "security" in path_parts or request.path.name == "test_security_lifecycle.py":
+        return None
+    SecurityKey = get_security_key_model()
+    existing = SecurityKey.objects.filter(
+        status=KeyStatus.ACTIVE, is_primary=True
+    ).first()
+    if existing is not None:
+        return existing
+    return SecurityKeyFactory()
 
 
 @pytest.fixture(autouse=True)

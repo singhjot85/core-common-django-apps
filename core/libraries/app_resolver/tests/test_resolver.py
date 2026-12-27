@@ -139,7 +139,7 @@ class TestAppResolverUnits:
     def test_topological_sort_reorders_dependents(self):
         """Prerequisites are sorted ahead of dependents."""
         apps = [
-            "core.apps.invoices",
+            "core.apps.crm",
             "core.apps.tenants",
             "core.libraries.swappable_settings",
         ]
@@ -148,7 +148,7 @@ class TestAppResolverUnits:
             "core.libraries.swappable_settings"
         )
         assert resolved.index("core.libraries.swappable_settings") < resolved.index(
-            "core.apps.invoices"
+            "core.apps.crm"
         )
 
     def test_dependency_cycle_raises_error(self):

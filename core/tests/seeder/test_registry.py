@@ -53,13 +53,6 @@ class TestSeederRegistry:
             "dev_customer_phone_seeder",
             "dev_customer_email_seeder",
             "dev_customer_address_seeder",
-            "dev_billing_organization_seeder",
-            "dev_organization_email_seeder",
-            "dev_organization_phone_seeder",
-            "dev_invoice_party_seeder",
-            "dev_invoice_party_email_seeder",
-            "dev_invoice_party_phone_seeder",
-            "dev_invoice_item_seeder",
         }
         registered_keys = set(registry.keys())
         missing = expected_dev_keys - registered_keys
