@@ -139,3 +139,19 @@ class TestAdminDashboard:
         assert [shortcut.order for shortcut in shortcuts] == sorted(
             shortcut.order for shortcut in shortcuts
         )
+
+    def test_app_index_uses_modern_dashboard_template(self, rf):
+        """
+        Render /admin/<app>/ with the modern admin_settings app index template and CSS.
+        """
+        request = rf.get(reverse("private_admin:app_list", kwargs={"app_label": "crm"}))
+        request.user = UserFactory(is_staff=True, is_superuser=True)
+        request.tenant = TenantFactory.build()
+
+        response = private_admin_site.app_index(request, app_label="crm").render()
+
+        assert response.template_name == "admin_settings/app_index.html"
+        assert b"dashboard.css" in response.content
+        assert b'id="model-groups-container"' in response.content
+        assert b'id="model-filter-input"' in response.content
+        assert b'id="nav-sidebar"' not in response.content

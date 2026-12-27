@@ -1,0 +1,32 @@
+{% extends "admin/base_site.html" %}
+
+{% load i18n static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/variables.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'admin_settings/css/dashboard.css' %}">
+{% endblock extrastyle %}
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'admin_settings/js/model_filter.js' %}" defer></script>
+{% endblock extrahead %}
+{% block bodyclass %}
+    {{ block.super }} core-admin-dashboard
+{% endblock bodyclass %}
+{% block nav-sidebar %}
+{% endblock nav-sidebar %}
+{% block content_title %}
+    {% for app in app_list %}
+        <h1>{% blocktranslate with name=app.name %}{{ name }} administration{% endblocktranslate %}</h1>
+    {% empty %}
+        {{ block.super }}
+    {% endfor %}
+{% endblock content_title %}
+{% block content %}
+    <div class="core-dashboard-main">
+        {% include "admin_settings/model_directory.html" %}
+
+    </div>
+{% endblock content %}

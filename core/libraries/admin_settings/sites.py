@@ -42,6 +42,7 @@ class CoreAdminSite(admin.AdminSite):
     """
 
     index_template = "admin_settings/index.html"
+    app_index_template = "admin_settings/app_index.html"
     admin_stat_registry: "ClassRegistry"
     quick_action_registry: "ClassRegistry"
 
