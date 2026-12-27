@@ -21,7 +21,6 @@ CORE_APP_BUNDLES: Dict[str, List[str]] = {
         "core.libraries.swappable_settings",
         "core.apps.users",
         "core.apps.crm",
-        "core.apps.invoices",
     ],
     "$bundle_billing": [
         "core.apps.users",
@@ -36,7 +35,6 @@ CORE_APP_BUNDLES: Dict[str, List[str]] = {
         "core.libraries.swappable_settings",
         "core.apps.users",
         "core.apps.crm",
-        "core.apps.invoices",
         "core.apps.billing",
         "core.apps.integrations",
         "core.apps.communications",

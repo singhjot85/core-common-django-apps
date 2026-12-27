@@ -42,23 +42,6 @@ CRM_CUSTOMER_IDENTIFICATION_MODEL = "crm.CustomerIdentification"
 CRM_CUSTOMER_PREFERENCE_TYPE_MODEL = "crm.CustomerPreferenceType"
 CRM_CUSTOMER_PREFERENCE_MODEL = "crm.CustomerPreference"
 
-# Invoice App
-INVOICES_APP = "core.apps.invoices"
-INVOICES_INVOICE_MODEL = "invoices.Invoice"
-INVOICES_INVOICE_ADDRESS_MODEL = "invoices.InvoiceAddress"
-INVOICES_INVOICE_TEMPLATE_MODEL = "invoices.InvoiceTemplate"
-INVOICES_BILLING_ORGANIZATION_MODEL = "invoices.BillingOrganization"
-INVOICES_ORGANIZATION_EMAIL_MODEL = "invoices.OrganizationEmail"
-INVOICES_ORGANIZATION_PHONE_MODEL = "invoices.OrganizationPhone"
-INVOICES_ORGANIZATION_FINANCIALS_MODEL = "invoices.OrganizationFinancials"
-INVOICES_ORGANIZATION_ASSETS_MODEL = "invoices.OrganizationAssets"
-INVOICES_INVOICE_PARTY_MODEL = "invoices.InvoiceParty"
-INVOICES_INVOICE_PARTY_CATEGORY_MODEL = "invoices.InvoicePartyCategory"
-INVOICES_INVOICE_PARTY_EMAIL_MODEL = "invoices.InvoicePartyEmail"
-INVOICES_INVOICE_PARTY_PHONE_MODEL = "invoices.InvoicePartyPhone"
-INVOICES_INVOICE_ITEM_MODEL = "invoices.InvoiceItem"
-INVOICES_INVOICE_ITEM_ENTRY_MODEL = "invoices.InvoiceItemEntry"
-INVOICES_INVOICE_ITEM_FEE_MODEL = "invoices.InvoiceItemFee"
 
 # Billing App
 BILLING_APP = "core.apps.billing"
@@ -133,13 +116,11 @@ PROJECT_APPS = [
     SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
     CRM_APP,
-    INVOICES_APP,
     BILLING_APP,
     USERS_APP,
     INTEGRATIONS_APP,
     COMMUNICATIONS_APP,
     # INTEGRATIONS_PAYMENTS_APP,
-    # "apps.notifications",
 ]
 
 
@@ -169,13 +150,11 @@ DJANGO_TENANT_PRIVATE_APPS = [
     CRM_APP,
     SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
-    INVOICES_APP,
     BILLING_APP,
     USERS_APP,
     INTEGRATIONS_APP,
     COMMUNICATIONS_APP,
     # INTEGRATIONS_PAYMENTS_APP,
-    # "apps.notifications",
 ]
 
 # -----------------------------

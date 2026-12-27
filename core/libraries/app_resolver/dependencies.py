@@ -11,11 +11,6 @@ CORE_APP_DEPENDENCIES: Dict[str, List[str]] = {
     "core.libraries.swappable_settings": ["core.apps.tenants"],
     "core.apps.users": ["core.apps.tenants", "core.libraries.swappable_settings"],
     "core.apps.crm": ["core.libraries.swappable_settings", "core.apps.users"],
-    "core.apps.invoices": [
-        "core.libraries.swappable_settings",
-        "core.apps.users",
-        "core.apps.crm",
-    ],
     "core.apps.billing": ["core.apps.users"],
     "core.apps.integrations": ["core.libraries.swappable_settings"],
     "core.apps.communications": ["core.libraries.swappable_settings"],
