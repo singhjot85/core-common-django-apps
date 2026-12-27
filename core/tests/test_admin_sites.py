@@ -1,10 +1,14 @@
 import pytest
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.urls import reverse
 from django_tenants.utils import get_public_schema_name
 
 from core.apps.crm import get_customer_model
 from core.apps.tenants import get_domain_model, get_tenant_model
 from core.apps.tenants.factories import TenantFactory
+from core.apps.users.factories import UserFactory
 from core.libraries.admin_settings import get_admin_settings_model
 from core.libraries.admin_settings.signals import admin_context_ready
 from core.libraries.admin_settings.sites import private_admin_site, public_admin_site
@@ -204,3 +208,86 @@ class TestAdminSiteContext:
 
         assert context["site_header"] == "Host console"
         assert context["site_title"] == "north"
+
+
+def _attach_session(request):
+    """Attach a real persisted Django session to a RequestFactory request."""
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.session.save()
+    return request
+
+
+@pytest.mark.django_db
+class TestAdminSiteAuth:
+    @pytest.mark.parametrize("site", [public_admin_site, private_admin_site])
+    def test_unauthenticated_login_redirects_to_default_login_url(self, rf, site):
+        """Unauthenticated visitors to admin login are redirected to settings.LOGIN_URL."""
+        request = _attach_session(rf.get("/admin/login/"))
+        request.user = AnonymousUser()
+
+        response = site.login(request)
+
+        assert response.status_code == 302
+        assert response.url == settings.LOGIN_URL
+
+    def test_unauthenticated_login_preserves_safe_next(self, rf):
+        """Safe next query parameter is preserved when redirecting to default login."""
+        request = _attach_session(rf.get("/admin/login/?next=/admin/users/"))
+        request.user = AnonymousUser()
+
+        response = private_admin_site.login(request)
+
+        assert response.status_code == 302
+        assert response.url == f"{settings.LOGIN_URL}?next=%2Fadmin%2Fusers%2F"
+
+    def test_unauthenticated_login_rejects_external_next(self, rf):
+        """External next parameter is dropped to prevent open redirects."""
+        request = _attach_session(rf.get("/admin/login/?next=https://evil.com/phish"))
+        request.user = AnonymousUser()
+
+        response = private_admin_site.login(request)
+
+        assert response.status_code == 302
+        assert response.url == settings.LOGIN_URL
+
+    def test_authenticated_staff_login_redirects_to_index(self, rf):
+        """Authenticated staff users hitting admin login go straight to the dashboard."""
+        request = _attach_session(rf.get("/admin/login/"))
+        request.user = UserFactory(is_staff=True)
+
+        response = private_admin_site.login(request)
+
+        assert response.status_code == 302
+        assert response.url == reverse("private_admin:index")
+
+    def test_authenticated_non_staff_login_does_not_redirect_to_login_url(self, rf):
+        """Authenticated non-staff users stay on Django's error page instead of looping."""
+        request = _attach_session(rf.get("/admin/login/?next=/admin/"))
+        request.user = UserFactory(is_staff=False)
+
+        response = private_admin_site.login(request)
+
+        assert response.status_code == 200
+
+    @pytest.mark.parametrize("site", [public_admin_site, private_admin_site])
+    @pytest.mark.parametrize("method", ["get", "post"])
+    def test_logout_flushes_session_clears_cookies_and_redirects_to_root(
+        self, rf, site, method
+    ):
+        """Admin logout invalidates the session, clears session/JWT cookies, and redirects to /."""
+        user = UserFactory(is_staff=True)
+        request = _attach_session(getattr(rf, method)("/admin/logout/"))
+        request.user = user
+        request.session["_auth_user_id"] = str(user.pk)
+        request.session.save()
+        original_session_key = request.session.session_key
+
+        response = site.logout(request)
+
+        assert response.status_code == 302
+        assert response.url == "/"
+        assert request.session.session_key != original_session_key
+        assert "_auth_user_id" not in request.session
+        assert response.cookies[settings.SESSION_COOKIE_NAME].value == ""
+        assert response.cookies[settings.ACCESS_TOKEN_COOKIE_NAME].value == ""
+        assert response.cookies[settings.REFRESH_TOKEN_COOKIE_NAME].value == ""
