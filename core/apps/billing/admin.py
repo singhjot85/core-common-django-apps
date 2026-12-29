@@ -16,7 +16,8 @@ from core.apps.billing import (
 )
 from core.apps.billing.constants import BillingRenderStatus
 from core.apps.billing.rendering import BillingRenderError, generate_pdf
-from core.utils.admin import CoreAdminBase, private_admin_site
+from core.libraries.admin_settings.sites import private_admin_site
+from core.utils.admin import CoreAdminBase
 
 Party = get_party_model()
 PartyTaxId = get_party_tax_id_model()
@@ -128,6 +129,13 @@ class IssuedDocumentAdmin(CoreAdminBase):
                 level=messages.ERROR,
             )
 
+    @admin.display(description="Document")
+    def document_download_link(self, obj) -> str:
+        """
+        Link to the permission-gated admin download view instead of raw MEDIA_URL.
+        """
+        return self.render_file_download_link(obj, "document", label="Download PDF")
+
     def has_change_permission(self, request, obj=None):
         """
         Prevent editing an issued document through the admin.
@@ -161,8 +169,9 @@ class InvoiceAdmin(IssuedDocumentAdmin):
         "issued_at",
         "grand_total",
         "render_status",
-        "document",
+        "document_download_link",
     )
+    readonly_fields = ("document_download_link",)
     search_fields = ("number",)
 
 
@@ -178,6 +187,7 @@ class ReceiptAdmin(IssuedDocumentAdmin):
         "amount_paid",
         "payment_ref",
         "render_status",
-        "document",
+        "document_download_link",
     )
+    readonly_fields = ("document_download_link",)
     search_fields = ("number", "payment_ref")

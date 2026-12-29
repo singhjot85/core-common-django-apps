@@ -347,6 +347,7 @@ class AbstractBillingInvoice(AbstractBillingFinancialDocument):
     class Meta(AbstractBillingFinancialDocument.Meta):
         abstract = True
         indexes = [models.Index(fields=["status", "issued_at"])]
+        permissions = [("can_download_document", "Can download documents")]
 
 
 class AbstractBillingReceipt(AbstractBillingFinancialDocument):
