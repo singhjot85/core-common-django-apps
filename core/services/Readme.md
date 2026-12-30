@@ -37,7 +37,8 @@ Standalone, domain-agnostic operational services usable from any core app or hos
 | :--- | :--- | :--- | :--- |
 | **Base** | — | Shared `BaseService` (`__new__` routing & credentials) | — |
 | **OCR** | `get_ocr_service()` | `OCRInput`, `OCRResult`, `DocumentData` | None |
-| **Email** | `get_email_service()` | `EmailInput`, `EmailOutput` | `communications.emaillog` |
+| **Email** | `get_email_service()` | `EmailInput`, `EmailAttachment`, `EmailOutput` | `communications.emaillog` |
+| **Billing** | `get_billing_service()` | `BillingInput`, `BillingOutput`, `BillingRecipient`, `BillingDeliveryOptions`, `BillingHooks`, `BillingDocumentResult`, `BillingDeliveryResult` | None |
 | **SMS** | `get_sms_service()` | `SMSInput`, `SMSOutput` | `communications.smslog` |
 | **Payments** | `core.services.payments`: `get_payment_charge_service()`, `get_payment_refund_service()` | `PaymentChargeInput`, `PaymentChargeOutput`, `PaymentRefundInput`, `PaymentRefundOutput` | None; can opt into `payments.paymentlog` when installed |
 | **Auth Lockout** | `get_auth_lockout_service()` | `AuthLockoutAttemptInput`, `AuthLockoutAttemptOutput`, `AuthUnlockInput`, `AuthUnlockOutput` | None (used by password/non-OTP auth flows) |

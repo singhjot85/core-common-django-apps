@@ -13,6 +13,24 @@
         ],
         "type": "string"
       },
+      "BillingStatusResponse": {
+        "description": "Describe status responses returned by PDF download and rerender actions.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "render_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "type": "object"
+      },
       "BlankEnum": {
         "enum": [
           ""
@@ -500,6 +518,62 @@
         ],
         "type": "string"
       },
+      "DocTypeEnum": {
+        "description": "* `invoice` - Invoice\n* `receipt` - Receipt",
+        "enum": [
+          "invoice",
+          "receipt"
+        ],
+        "type": "string"
+      },
+      "DocumentSeries": {
+        "description": "Serialize sequential numbering series for invoices and receipts.\n\nRead-only fields: ``id``, ``created``, ``modified``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocTypeEnum"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "next_value": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "prefix": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "suffix": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "doc_type",
+          "id",
+          "modified"
+        ],
+        "type": "object"
+      },
       "EmailOTPLogin": {
         "description": "Authenticate an existing active user via verified Email OTP passcode.\n\nRequires an existing registered ``email`` and matching ``otp_code``.\nUpdates ``is_email_verified`` on the user record if not already marked.\n\nValidation rules:\n- ``email`` is required and must belong to an existing active account.\n- ``otp_code`` must match the active code stored in cache.",
         "properties": {
@@ -585,10 +659,521 @@
         ],
         "type": "string"
       },
+      "InterfaceTypeEnum": {
+        "description": "* `base_template` - Base Template\n* `invoice` - Invoice\n* `receipt` - Receipt",
+        "enum": [
+          "base_template",
+          "invoice",
+          "receipt"
+        ],
+        "type": "string"
+      },
+      "InvoiceCreate": {
+        "description": "Validate request payloads for issuing an invoice.\n\n``issuer`` and ``recipient`` accept either ``{\"party_id\": \"<uuid>\"}`` or\nan inline ``PartySnapshot`` JSON object.",
+        "properties": {
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "issuer": {},
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineInput"
+            },
+            "type": "array"
+          },
+          "locale": {
+            "default": "en-IN",
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "recipient": {},
+          "series": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "shipping_address": {
+            "nullable": true
+          },
+          "template": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "issuer",
+          "lines",
+          "recipient",
+          "series",
+          "template"
+        ],
+        "type": "object"
+      },
+      "InvoiceDetail": {
+        "description": "Serialize full invoice details including the frozen JSON ``payload``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "grand_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "number": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "payload": {
+            "readOnly": true
+          },
+          "recipient": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_error": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RenderStatusEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "series": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Status874Enum"
+              }
+            ],
+            "readOnly": true
+          },
+          "template": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "currency",
+          "due_date",
+          "grand_total",
+          "id",
+          "issued_at",
+          "issuer",
+          "modified",
+          "number",
+          "payload",
+          "recipient",
+          "render_error",
+          "render_status",
+          "sent_at",
+          "series",
+          "status",
+          "template"
+        ],
+        "type": "object"
+      },
+      "InvoiceLineInput": {
+        "description": "Validate a single billable line item submitted when issuing a document.",
+        "properties": {
+          "description": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "hsn_code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "quantity": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "type": "string"
+          },
+          "tax_rate_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unit_price": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ],
+        "type": "object"
+      },
+      "InvoiceList": {
+        "description": "Serialize invoice summary fields for list responses.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "grand_total": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "number": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "recipient": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_error": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RenderStatusEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "series": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Status874Enum"
+              }
+            ],
+            "readOnly": true
+          },
+          "template": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "currency",
+          "due_date",
+          "grand_total",
+          "id",
+          "issued_at",
+          "issuer",
+          "modified",
+          "number",
+          "recipient",
+          "render_error",
+          "render_status",
+          "sent_at",
+          "series",
+          "status",
+          "template"
+        ],
+        "type": "object"
+      },
+      "InvoiceTemplate": {
+        "description": "Serialize semantic-versioned billing HTML templates.\n\nRead-only fields: ``id``, ``created``, ``modified``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "interface_type": {
+            "$ref": "#/components/schemas/InterfaceTypeEnum"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "default": "default",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "template": {
+            "nullable": true,
+            "title": "Text Template content",
+            "type": "string"
+          },
+          "version": {
+            "default": "1.0.0",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "interface_type",
+          "modified"
+        ],
+        "type": "object"
+      },
       "NullEnum": {
         "enum": [
           null
         ]
+      },
+      "Party": {
+        "description": "Serialize reusable issuer and recipient party profiles.\n\nValidation:\n- ``address`` must satisfy the ``Address`` schema (``line1``, ISO ``country``).\n\nRead-only fields: ``id``, ``tax_ids``, ``created``, ``modified``.",
+        "properties": {
+          "address": {},
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "oneOf": [
+              {
+                "format": "email",
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "legal_name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "party_type": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartyTypeEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "tax_ids": {
+            "items": {
+              "$ref": "#/components/schemas/PartyTaxId"
+            },
+            "readOnly": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "modified",
+          "name",
+          "tax_ids"
+        ],
+        "type": "object"
+      },
+      "PartyTaxId": {
+        "description": "Serialize encrypted tax identifiers attached to a billing party.\n\nRead-only fields: ``id``, ``party``, ``created``, ``modified``.",
+        "properties": {
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "party": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "scheme": {
+            "$ref": "#/components/schemas/SchemeEnum"
+          },
+          "value": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "id",
+          "modified",
+          "party",
+          "scheme",
+          "value"
+        ],
+        "type": "object"
+      },
+      "PartyTypeEnum": {
+        "description": "* `issuer` - Issuer\n* `recipient` - Recipient\n* `both` - Both",
+        "enum": [
+          "issuer",
+          "recipient",
+          "both"
+        ],
+        "type": "string"
       },
       "PasswordChange": {
         "properties": {
@@ -698,6 +1283,129 @@
           "password",
           "username"
         ],
+        "type": "object"
+      },
+      "PatchedParty": {
+        "description": "Serialize reusable issuer and recipient party profiles.\n\nValidation:\n- ``address`` must satisfy the ``Address`` schema (``line1``, ISO ``country``).\n\nRead-only fields: ``id``, ``tax_ids``, ``created``, ``modified``.",
+        "properties": {
+          "address": {},
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "oneOf": [
+              {
+                "format": "email",
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "legal_name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "party_type": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartyTypeEnum"
+              },
+              {
+                "$ref": "#/components/schemas/BlankEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "phone": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "tax_ids": {
+            "items": {
+              "$ref": "#/components/schemas/PartyTaxId"
+            },
+            "readOnly": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PatchedTaxRate": {
+        "description": "Serialize dated flat-percentage tax rate brackets.\n\nValidation:\n- On PATCH, immutable fields (``issuer``, ``name``, ``tax_type``, ``rate``,\n  ``country``, ``valid_from``) cannot be modified and return HTTP 400.\n- ``valid_to`` must not precede ``valid_from``.\n\nRead-only fields: ``id``, ``created``, ``modified``.",
+        "properties": {
+          "country": {
+            "maxLength": 2,
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "rate": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,3}(?:\\.\\d{0,4})?$",
+            "type": "string"
+          },
+          "tax_type": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "valid_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "valid_to": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PatchedUserDetails": {
@@ -863,6 +1571,342 @@
         ],
         "type": "string"
       },
+      "ReceiptCreate": {
+        "description": "Validate request payloads for issuing a receipt.\n\nWhen ``invoice`` is supplied, party snapshots, currency, and invoice\nreference are auto-populated from the linked invoice and ``lines`` must\nbe empty or omitted.",
+        "properties": {
+          "amount_paid": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invoice": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "issuer": {
+            "nullable": true
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineInput"
+            },
+            "type": "array"
+          },
+          "locale": {
+            "default": "en-IN",
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payment_method": {
+            "maxLength": 50,
+            "nullable": true,
+            "type": "string"
+          },
+          "payment_ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "recipient": {
+            "nullable": true
+          },
+          "series": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "template": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paid",
+          "paid_at",
+          "payment_ref",
+          "series",
+          "template"
+        ],
+        "type": "object"
+      },
+      "ReceiptDetail": {
+        "description": "Serialize full receipt details including the frozen JSON ``payload``.",
+        "properties": {
+          "amount_paid": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "invoice": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "number": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "payload": {
+            "readOnly": true
+          },
+          "payment_method": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "payment_ref": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "recipient": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_error": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RenderStatusEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "series": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "template": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paid",
+          "created",
+          "currency",
+          "id",
+          "invoice",
+          "issued_at",
+          "issuer",
+          "modified",
+          "number",
+          "paid_at",
+          "payload",
+          "payment_method",
+          "payment_ref",
+          "recipient",
+          "render_error",
+          "render_status",
+          "sent_at",
+          "series",
+          "template"
+        ],
+        "type": "object"
+      },
+      "ReceiptList": {
+        "description": "Serialize receipt summary fields for list responses.",
+        "properties": {
+          "amount_paid": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,16}(?:\\.\\d{0,4})?$",
+            "readOnly": true,
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "currency": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "invoice": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "number": {
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "paid_at": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "payment_method": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "payment_ref": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "recipient": {
+            "format": "uuid",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_error": {
+            "readOnly": true,
+            "type": "string"
+          },
+          "render_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RenderStatusEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "readOnly": true,
+            "type": "string"
+          },
+          "series": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "template": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paid",
+          "created",
+          "currency",
+          "id",
+          "invoice",
+          "issued_at",
+          "issuer",
+          "modified",
+          "number",
+          "paid_at",
+          "payment_method",
+          "payment_ref",
+          "recipient",
+          "render_error",
+          "render_status",
+          "sent_at",
+          "series",
+          "template"
+        ],
+        "type": "object"
+      },
+      "RenderStatusEnum": {
+        "description": "* `pending` - Pending\n* `ready` - Ready\n* `failed` - Failed",
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
+      },
       "RestAuthDetail": {
         "properties": {
           "detail": {
@@ -875,6 +1919,17 @@
         ],
         "type": "object"
       },
+      "SchemeEnum": {
+        "description": "* `GSTIN` - GSTIN\n* `PAN` - PAN\n* `VAT` - VAT\n* `EIN` - EIN\n* `OTHER` - Other",
+        "enum": [
+          "GSTIN",
+          "PAN",
+          "VAT",
+          "EIN",
+          "OTHER"
+        ],
+        "type": "string"
+      },
       "Status4f2Enum": {
         "description": "* `onboarding` - Onboarding\n* `verified` - Verified\n* `suspended` - Suspended",
         "enum": [
@@ -883,6 +1938,80 @@
           "suspended"
         ],
         "type": "string"
+      },
+      "Status874Enum": {
+        "description": "* `draft` - Draft\n* `issued` - Issued\n* `void` - Void",
+        "enum": [
+          "draft",
+          "issued",
+          "void"
+        ],
+        "type": "string"
+      },
+      "TaxRate": {
+        "description": "Serialize dated flat-percentage tax rate brackets.\n\nValidation:\n- On PATCH, immutable fields (``issuer``, ``name``, ``tax_type``, ``rate``,\n  ``country``, ``valid_from``) cannot be modified and return HTTP 400.\n- ``valid_to`` must not precede ``valid_from``.\n\nRead-only fields: ``id``, ``created``, ``modified``.",
+        "properties": {
+          "country": {
+            "maxLength": 2,
+            "type": "string"
+          },
+          "created": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "readOnly": true,
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "modified": {
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "rate": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,3}(?:\\.\\d{0,4})?$",
+            "type": "string"
+          },
+          "tax_type": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "valid_from": {
+            "format": "date",
+            "type": "string"
+          },
+          "valid_to": {
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "created",
+          "id",
+          "modified",
+          "name",
+          "rate",
+          "tax_type",
+          "valid_from"
+        ],
+        "type": "object"
       },
       "TokenBlacklist": {
         "properties": {
@@ -1029,6 +2158,1487 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/billing/invoices/": {
+      "get": {
+        "description": "List invoices with explicit status, party, number, and date filters.",
+        "operationId": "api_billing_invoices_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "issued_after",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recipient",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceList"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Issue a new invoice or return the matching existing one on idempotent retry.",
+        "operationId": "api_billing_invoices_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "404": {
+            "description": "Referenced resource not found."
+          },
+          "409": {
+            "description": "Idempotency conflict."
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/": {
+      "get": {
+        "description": "Issue and retrieve immutable invoices, and manage their PDF rendering.\n\nPermissions: authenticated users (``rerender`` requires staff).\nPUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- POST ``/api/billing/invoices/``\n    - **201**: Invoice issued and PDF render queued.\n    - **200**: Identical idempotent retry with matching client ``id``.\n    - **400**: Invalid payload, series/template type, or tax rate rule.\n    - **404**: Referenced series, template, party, or tax rate not found.\n    - **409**: Conflicting payload for an existing client ``id``.\n- GET ``/api/billing/invoices/``\n    - **200**: List invoices.\n- GET ``/api/billing/invoices/{id}/``\n    - **200**: Full invoice detail including ``payload``.",
+        "operationId": "api_billing_invoices_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/pdf/": {
+      "get": {
+        "description": "Serve the rendered PDF or report its current asynchronous render state.\n\nReturns ``302`` to ``storage.url()`` for non-local storages, streams a\n``FileResponse`` attachment for local ``FileSystemStorage``, returns\n``202`` with ``Retry-After`` when pending or re-queued for a missing\nfile, and returns ``409`` when rendering failed.",
+        "operationId": "api_billing_invoices_pdf_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF attachment (local FileSystemStorage)."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "302": {
+            "description": "Redirect to storage URL (external storage)."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/rerender/": {
+      "post": {
+        "description": "Re-queue PDF rendering for a failed or missing-file document (staff only).\n\nNever re-renders a document that is already ``ready`` with an existing\nfile in storage.",
+        "operationId": "api_billing_invoices_rerender_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "Staff privileges required."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/invoices/{id}/send/": {
+      "post": {
+        "description": "Queue email delivery for a document whose PDF is already ``ready``.\n\nReturns ``409`` if the PDF is not ready or its stored file is missing.",
+        "operationId": "api_billing_invoices_send_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/parties/": {
+      "get": {
+        "description": "List active billing parties with optional type and search filters.",
+        "operationId": "api_billing_parties_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "party_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Party"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_billing_parties_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/parties/{id}/": {
+      "delete": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_billing_parties_destroy",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "get": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_billing_parties_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_billing_parties_partial_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/parties/{party_pk}/tax-ids/": {
+      "get": {
+        "description": "List and add encrypted tax identifiers nested under a billing party.\n\nPermissions: authenticated users.\n\nAPI details:\n- GET ``/api/billing/parties/{party_pk}/tax-ids/``\n    - **200**: Tax IDs belonging to the party.\n    - **404**: Parent party not found.\n- POST ``/api/billing/parties/{party_pk}/tax-ids/``\n    - **201**: Tax ID created.\n    - **400**: Invalid scheme or value.\n    - **404**: Parent party not found.\n    - **409**: Duplicate scheme for this party.",
+        "operationId": "api_billing_parties_tax_ids_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyTaxId"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Create a tax ID on the parent party, returning 409 on duplicate scheme.",
+        "operationId": "api_billing_parties_tax_ids_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyTaxId"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/receipts/": {
+      "get": {
+        "description": "List receipts with explicit invoice, party, payment reference, and date filters.",
+        "operationId": "api_billing_receipts_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "invoice",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_after",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payment_ref",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recipient",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptList"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Issue a new receipt or return the matching existing one on idempotent retry.",
+        "operationId": "api_billing_receipts_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "404": {
+            "description": "Referenced resource not found."
+          },
+          "409": {
+            "description": "Idempotency or payment_ref conflict."
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/receipts/{id}/": {
+      "get": {
+        "description": "Issue and retrieve immutable receipts, and manage their PDF rendering.\n\nPermissions: authenticated users (``rerender`` requires staff).\nPUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- POST ``/api/billing/receipts/``\n    - **201**: Receipt issued and PDF render queued.\n    - **200**: Identical idempotent retry with matching client ``id``.\n    - **400**: Invalid payload or standalone lines with linked invoice.\n    - **404**: Referenced series, template, invoice, or party not found.\n    - **409**: Conflicting client ``id`` or duplicate ``payment_ref``.\n- GET ``/api/billing/receipts/``\n    - **200**: List receipts.\n- GET ``/api/billing/receipts/{id}/``\n    - **200**: Full receipt detail including ``payload``.",
+        "operationId": "api_billing_receipts_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/receipts/{id}/pdf/": {
+      "get": {
+        "description": "Serve the rendered PDF or report its current asynchronous render state.\n\nReturns ``302`` to ``storage.url()`` for non-local storages, streams a\n``FileResponse`` attachment for local ``FileSystemStorage``, returns\n``202`` with ``Retry-After`` when pending or re-queued for a missing\nfile, and returns ``409`` when rendering failed.",
+        "operationId": "api_billing_receipts_pdf_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF attachment (local FileSystemStorage)."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "302": {
+            "description": "Redirect to storage URL (external storage)."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/receipts/{id}/rerender/": {
+      "post": {
+        "description": "Re-queue PDF rendering for a failed or missing-file document (staff only).\n\nNever re-renders a document that is already ``ready`` with an existing\nfile in storage.",
+        "operationId": "api_billing_receipts_rerender_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "Staff privileges required."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/receipts/{id}/send/": {
+      "post": {
+        "description": "Queue email delivery for a document whose PDF is already ``ready``.\n\nReturns ``409`` if the PDF is not ready or its stored file is missing.",
+        "operationId": "api_billing_receipts_send_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/series/": {
+      "get": {
+        "description": "List numbering series with optional ``doc_type`` and ``issuer`` filters.",
+        "operationId": "api_billing_series_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doc_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSeries"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "List and create sequential document numbering series.\n\nPermissions: authenticated users.\n\nAPI details:\n- GET ``/api/billing/series/``\n    - **200**: List numbering series (filters: ``doc_type``, ``issuer``).\n- POST ``/api/billing/series/``\n    - **201**: Numbering series created.",
+        "operationId": "api_billing_series_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSeries"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/tax-rates/": {
+      "get": {
+        "description": "List tax rates with optional country, issuer, active, and type filters.",
+        "operationId": "api_billing_tax_rates_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tax_type",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaxRate"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_billing_tax_rates_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/tax-rates/{id}/": {
+      "get": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_billing_tax_rates_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this tax rate.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_billing_tax_rates_partial_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this tax rate.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/templates/": {
+      "get": {
+        "description": "List billing templates with optional type, name, and active filters.",
+        "operationId": "api_billing_templates_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doc_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceTemplate"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "List, create, and retrieve immutable billing template versions.\n\nPermissions: authenticated users. PUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- GET ``/api/billing/templates/``\n    - **200**: List templates (filters: ``doc_type``, ``name``, ``is_active``).\n- POST ``/api/billing/templates/``\n    - **201**: New template version created.\n- GET ``/api/billing/templates/{id}/``\n    - **200**: Template details.",
+        "operationId": "api_billing_templates_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTemplate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/billing/templates/{id}/": {
+      "get": {
+        "description": "List, create, and retrieve immutable billing template versions.\n\nPermissions: authenticated users. PUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- GET ``/api/billing/templates/``\n    - **200**: List templates (filters: ``doc_type``, ``name``, ``is_active``).\n- POST ``/api/billing/templates/``\n    - **201**: New template version created.\n- GET ``/api/billing/templates/{id}/``\n    - **200**: Template details.",
+        "operationId": "api_billing_templates_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice template.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTemplate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
     "/api/customers/v1/customer-preference-types/": {
       "get": {
         "description": "ViewSet for managing customer preference type schemas and allowed values.\n\nProvides a standalone catalog of preference definitions (e.g. language, notification channels).",
@@ -2539,6 +5149,1487 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/invoices/": {
+      "get": {
+        "description": "List invoices with explicit status, party, number, and date filters.",
+        "operationId": "api_protected_billing_invoices_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "issued_after",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recipient",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceList"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Issue a new invoice or return the matching existing one on idempotent retry.",
+        "operationId": "api_protected_billing_invoices_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "404": {
+            "description": "Referenced resource not found."
+          },
+          "409": {
+            "description": "Idempotency conflict."
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/invoices/{id}/": {
+      "get": {
+        "description": "Issue and retrieve immutable invoices, and manage their PDF rendering.\n\nPermissions: authenticated users (``rerender`` requires staff).\nPUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- POST ``/api/billing/invoices/``\n    - **201**: Invoice issued and PDF render queued.\n    - **200**: Identical idempotent retry with matching client ``id``.\n    - **400**: Invalid payload, series/template type, or tax rate rule.\n    - **404**: Referenced series, template, party, or tax rate not found.\n    - **409**: Conflicting payload for an existing client ``id``.\n- GET ``/api/billing/invoices/``\n    - **200**: List invoices.\n- GET ``/api/billing/invoices/{id}/``\n    - **200**: Full invoice detail including ``payload``.",
+        "operationId": "api_protected_billing_invoices_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/invoices/{id}/pdf/": {
+      "get": {
+        "description": "Serve the rendered PDF or report its current asynchronous render state.\n\nReturns ``302`` to ``storage.url()`` for non-local storages, streams a\n``FileResponse`` attachment for local ``FileSystemStorage``, returns\n``202`` with ``Retry-After`` when pending or re-queued for a missing\nfile, and returns ``409`` when rendering failed.",
+        "operationId": "api_protected_billing_invoices_pdf_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF attachment (local FileSystemStorage)."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "302": {
+            "description": "Redirect to storage URL (external storage)."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/invoices/{id}/rerender/": {
+      "post": {
+        "description": "Re-queue PDF rendering for a failed or missing-file document (staff only).\n\nNever re-renders a document that is already ``ready`` with an existing\nfile in storage.",
+        "operationId": "api_protected_billing_invoices_rerender_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "Staff privileges required."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/invoices/{id}/send/": {
+      "post": {
+        "description": "Queue email delivery for a document whose PDF is already ``ready``.\n\nReturns ``409`` if the PDF is not ready or its stored file is missing.",
+        "operationId": "api_protected_billing_invoices_send_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/parties/": {
+      "get": {
+        "description": "List active billing parties with optional type and search filters.",
+        "operationId": "api_protected_billing_parties_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "party_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Party"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_protected_billing_parties_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Party"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/parties/{id}/": {
+      "delete": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_protected_billing_parties_destroy",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "get": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_protected_billing_parties_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Manage reusable billing parties within the active tenant schema.\n\nPermissions: authenticated users. ``DELETE`` performs a soft delete.\n\nAPI details:\n- GET ``/api/billing/parties/``\n    - **200**: List parties (filters: ``party_type``, ``search``).\n- POST ``/api/billing/parties/``\n    - **201**: Party created.\n    - **400**: Invalid payload or address schema.\n- GET ``/api/billing/parties/{id}/``\n    - **200**: Party details including tax IDs.\n    - **404**: Party not found.\n- PATCH ``/api/billing/parties/{id}/``\n    - **200**: Party updated.\n- DELETE ``/api/billing/parties/{id}/``\n    - **204**: Party soft-deleted.",
+        "operationId": "api_protected_billing_parties_partial_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this party.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedParty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Party"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/parties/{party_pk}/tax-ids/": {
+      "get": {
+        "description": "List and add encrypted tax identifiers nested under a billing party.\n\nPermissions: authenticated users.\n\nAPI details:\n- GET ``/api/billing/parties/{party_pk}/tax-ids/``\n    - **200**: Tax IDs belonging to the party.\n    - **404**: Parent party not found.\n- POST ``/api/billing/parties/{party_pk}/tax-ids/``\n    - **201**: Tax ID created.\n    - **400**: Invalid scheme or value.\n    - **404**: Parent party not found.\n    - **409**: Duplicate scheme for this party.",
+        "operationId": "api_protected_billing_parties_tax_ids_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PartyTaxId"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Create a tax ID on the parent party, returning 409 on duplicate scheme.",
+        "operationId": "api_protected_billing_parties_tax_ids_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "party_pk",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyTaxId"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartyTaxId"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/receipts/": {
+      "get": {
+        "description": "List receipts with explicit invoice, party, payment reference, and date filters.",
+        "operationId": "api_protected_billing_receipts_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "invoice",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_after",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issued_before",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "payment_ref",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "recipient",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReceiptList"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Issue a new receipt or return the matching existing one on idempotent retry.",
+        "operationId": "api_protected_billing_receipts_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "404": {
+            "description": "Referenced resource not found."
+          },
+          "409": {
+            "description": "Idempotency or payment_ref conflict."
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/receipts/{id}/": {
+      "get": {
+        "description": "Issue and retrieve immutable receipts, and manage their PDF rendering.\n\nPermissions: authenticated users (``rerender`` requires staff).\nPUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- POST ``/api/billing/receipts/``\n    - **201**: Receipt issued and PDF render queued.\n    - **200**: Identical idempotent retry with matching client ``id``.\n    - **400**: Invalid payload or standalone lines with linked invoice.\n    - **404**: Referenced series, template, invoice, or party not found.\n    - **409**: Conflicting client ``id`` or duplicate ``payment_ref``.\n- GET ``/api/billing/receipts/``\n    - **200**: List receipts.\n- GET ``/api/billing/receipts/{id}/``\n    - **200**: Full receipt detail including ``payload``.",
+        "operationId": "api_protected_billing_receipts_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/receipts/{id}/pdf/": {
+      "get": {
+        "description": "Serve the rendered PDF or report its current asynchronous render state.\n\nReturns ``302`` to ``storage.url()`` for non-local storages, streams a\n``FileResponse`` attachment for local ``FileSystemStorage``, returns\n``202`` with ``Retry-After`` when pending or re-queued for a missing\nfile, and returns ``409`` when rendering failed.",
+        "operationId": "api_protected_billing_receipts_pdf_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF attachment (local FileSystemStorage)."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "302": {
+            "description": "Redirect to storage URL (external storage)."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/receipts/{id}/rerender/": {
+      "post": {
+        "description": "Re-queue PDF rendering for a failed or missing-file document (staff only).\n\nNever re-renders a document that is already ``ready`` with an existing\nfile in storage.",
+        "operationId": "api_protected_billing_receipts_rerender_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "description": "Staff privileges required."
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/receipts/{id}/send/": {
+      "post": {
+        "description": "Queue email delivery for a document whose PDF is already ``ready``.\n\nReturns ``409`` if the PDF is not ready or its stored file is missing.",
+        "operationId": "api_protected_billing_receipts_send_create",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this receipt.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Document not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/series/": {
+      "get": {
+        "description": "List numbering series with optional ``doc_type`` and ``issuer`` filters.",
+        "operationId": "api_protected_billing_series_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doc_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentSeries"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "List and create sequential document numbering series.\n\nPermissions: authenticated users.\n\nAPI details:\n- GET ``/api/billing/series/``\n    - **200**: List numbering series (filters: ``doc_type``, ``issuer``).\n- POST ``/api/billing/series/``\n    - **201**: Numbering series created.",
+        "operationId": "api_protected_billing_series_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentSeries"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSeries"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/tax-rates/": {
+      "get": {
+        "description": "List tax rates with optional country, issuer, active, and type filters.",
+        "operationId": "api_protected_billing_tax_rates_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "issuer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tax_type",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaxRate"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_protected_billing_tax_rates_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/tax-rates/{id}/": {
+      "get": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_protected_billing_tax_rates_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this tax rate.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "patch": {
+        "description": "Manage dated flat-percentage tax rate brackets.\n\nPermissions: authenticated users. Only ``valid_to`` and ``is_active`` may\nbe updated on PATCH; immutable fields return HTTP 400.\n\nAPI details:\n- GET ``/api/billing/tax-rates/``\n    - **200**: List tax rates (filters: ``country``, ``issuer``, ``is_active``, ``tax_type``).\n- POST ``/api/billing/tax-rates/``\n    - **201**: Tax rate created.\n- GET ``/api/billing/tax-rates/{id}/``\n    - **200**: Tax rate details.\n- PATCH ``/api/billing/tax-rates/{id}/``\n    - **200**: Updated ``valid_to`` or ``is_active``.\n    - **400**: Attempted to modify an immutable field or invalid date range.",
+        "operationId": "api_protected_billing_tax_rates_partial_update",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this tax rate.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedTaxRate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/templates/": {
+      "get": {
+        "description": "List billing templates with optional type, name, and active filters.",
+        "operationId": "api_protected_billing_templates_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "doc_type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceTemplate"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      },
+      "post": {
+        "description": "List, create, and retrieve immutable billing template versions.\n\nPermissions: authenticated users. PUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- GET ``/api/billing/templates/``\n    - **200**: List templates (filters: ``doc_type``, ``name``, ``is_active``).\n- POST ``/api/billing/templates/``\n    - **201**: New template version created.\n- GET ``/api/billing/templates/{id}/``\n    - **200**: Template details.",
+        "operationId": "api_protected_billing_templates_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceTemplate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTemplate"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "api"
+        ]
+      }
+    },
+    "/api/protected/billing/templates/{id}/": {
+      "get": {
+        "description": "List, create, and retrieve immutable billing template versions.\n\nPermissions: authenticated users. PUT, PATCH, and DELETE return HTTP 405.\n\nAPI details:\n- GET ``/api/billing/templates/``\n    - **200**: List templates (filters: ``doc_type``, ``name``, ``is_active``).\n- POST ``/api/billing/templates/``\n    - **201**: New template version created.\n- GET ``/api/billing/templates/{id}/``\n    - **200**: Template details.",
+        "operationId": "api_protected_billing_templates_retrieve",
+        "parameters": [
+          {
+            "description": "A UUID string identifying this invoice template.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceTemplate"
                 }
               }
             },

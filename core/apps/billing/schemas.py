@@ -9,6 +9,7 @@ floating-point inputs.
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal
+from uuid import UUID
 
 import pydantic
 
@@ -192,3 +193,80 @@ class ReceiptPayload(BillingSchema):
         if self.invoice_ref is not None and self.lines:
             raise ValueError("Receipt lines are allowed only when invoice_ref is null.")
         return self
+
+
+class PartyRefInput(BillingSchema):
+    """
+    Reference an existing saved billing party by UUID.
+    """
+
+    party_id: UUID
+
+
+class PaymentInfo(BillingSchema):
+    """
+    Generic payment input used by callers (such as a payments app) to issue receipts.
+
+    ``payer`` becomes the receipt recipient and ``payee`` becomes the issuer.
+    """
+
+    payment_ref: str = pydantic.Field(min_length=1)
+    amount: StrictDecimal
+    currency: ISOCurrency
+    paid_at: datetime
+    payment_method: str | None = None
+    payer: PartyRefInput | PartySnapshot | None = None
+    payee: PartyRefInput | PartySnapshot | None = None
+    invoice_id: UUID | None = None
+    lines: tuple[dict[str, object], ...] = ()
+    series: UUID
+    template: UUID | None = None
+    locale: str | None = None
+    notes: str | None = None
+
+    @pydantic.field_validator("amount")
+    @classmethod
+    def _require_positive_amount(cls, value: Decimal) -> Decimal:
+        """
+        Reject zero or negative payment amounts.
+        """
+        if value <= 0:
+            raise ValueError("Payment amount must be greater than zero.")
+        return value
+
+    @pydantic.model_validator(mode="after")
+    def _validate_invoice_or_parties(self) -> "PaymentInfo":
+        """
+        Require payer/payee when standalone and forbid lines when linked to an invoice.
+        """
+        if self.invoice_id is not None and self.lines:
+            raise ValueError("Receipt lines are allowed only when invoice_id is null.")
+        if self.invoice_id is None and (self.payer is None or self.payee is None):
+            raise ValueError("payer and payee are required when invoice_id is null.")
+        return self
+
+    def to_service_payload(self) -> dict[str, object]:
+        """
+        Convert ``PaymentInfo`` into the dictionary shape accepted by ``issue_receipt``.
+        """
+        data: dict[str, object] = {
+            "payment_ref": self.payment_ref,
+            "amount_paid": self.amount,
+            "currency": self.currency,
+            "paid_at": self.paid_at,
+            "payment_method": self.payment_method or "",
+            "series": self.series,
+            "locale": self.locale or "en-IN",
+            "notes": self.notes or "",
+        }
+        if self.template is not None:
+            data["template"] = self.template
+        if self.invoice_id is not None:
+            data["invoice"] = self.invoice_id
+        if self.payee is not None:
+            data["issuer"] = self.payee.model_dump(mode="json", exclude_none=True)
+        if self.payer is not None:
+            data["recipient"] = self.payer.model_dump(mode="json", exclude_none=True)
+        if self.lines:
+            data["lines"] = list(self.lines)
+        return data
