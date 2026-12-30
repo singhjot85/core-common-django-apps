@@ -1,7 +1,7 @@
 ---
 slug: billing-apis
 tier: L
-status: planning
+status: implementing
 date: 2026-12-31
 analysis: docs/billing-apis/analysis.md
 readme: core/apps/billing/Readme.md
@@ -93,6 +93,11 @@ Add tenant-scoped DRF REST APIs for billing parties (and nested tax IDs), tax ra
 
 ## Handoff notes
 <!-- implementer -> tester: -->
+- Implemented Section A (`core/apps/billing/services.py`) and Section B (`core/apps/billing/api/`, `core/apps/billing/urls.py`, `core/config/urls/api/api_path_mapping.py`) with 0 `ruff check --config ruff.gate.toml` findings (via Docker `ruff`).
+- `TaxRate` PATCH rejects changes to all `BILLING_TAX_RATE_IMMUTABLE_FIELDS` (`issuer`, `name`, `tax_type`, `rate`, `country`, `valid_from`) with `400`; `docs` should align `core/apps/billing/Readme.md` (currently claims `name` is mutable).
+- `issue_invoice()` / `issue_receipt()` allocate the series number inside `transaction.atomic()` before final payload validation so `doc.payload["number"]` matches `doc.number`; duplicate client `id` compares canonicalized payload (`200` match, `409` mismatch) and duplicate `payment_ref` returns `409`.
+- `BaseDocumentViewSet` handles `pdf` (`302` external storage, `FileResponse` local `FileSystemStorage`, `202` pending/missing-requeue with `Retry-After`, `409` failed) and staff-only `rerender` (`202` failed/missing, `409` ready); `rerender`/missing-file re-queue pass a timestamped `idempotency_key` so prior cache guards do not block re-queuing.
+- `drf-spectacular` generates billing endpoints cleanly with zero billing warnings/errors (pre-existing errors/warnings are in `users` and `PhoneTypeEnum`/`status`).
 <!-- tester -> docs: -->
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->

@@ -6,6 +6,7 @@ Declarative API URL path mappings for core tenant and public schemas.
 core_tenant_url_mapping = (
     ("core.apps.users.urls", "users"),
     ("core.apps.crm.urls", "customers"),
+    ("core.apps.billing.urls", "billing"),
 )
 
 core_public_url_mapping = (("core.apps.users.urls", "users"),)
