@@ -25,6 +25,18 @@ class BillingTemplateInterfaceType(models.TextChoices):
     RECEIPT = "receipt", _("Receipt")
 
 
+class BillingEmailTemplateInterfaceTypeChoices(models.TextChoices):
+    """
+    Email template interface types contributed by ``core.apps.billing``.
+
+    Registered into ``core.apps.communications.constants.EmailTemplateInterfaceTypeChoices``
+    during ``BillingConfig.ready()``.
+    """
+
+    INVOICE = "invoice", _("Invoice")
+    RECEIPT = "receipt", _("Receipt")
+
+
 class BillingPartyType(models.TextChoices):
     """
     Hint which role a saved party is commonly used for.

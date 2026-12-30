@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 
 from core.apps.communications import get_email_template_model, get_sms_template_model
@@ -46,6 +47,10 @@ def _load_template_file(seeder_label: str, raw_value: str | None) -> str | None:
     candidates = [
         Path(settings.BASE_DIR) / "fixtures_templates" / raw_value,
         FIXTURES_DIR / raw_value,
+        *(
+            Path(config.path) / "fixtures" / raw_value
+            for config in apps.get_app_configs()
+        ),
     ]
     source_path = next((p for p in candidates if p.is_file()), None)
     if source_path is None:

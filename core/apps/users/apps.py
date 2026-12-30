@@ -19,6 +19,25 @@ class UsersConfig(AppConfig):
         post_migrate.connect(create_system_user_callback, sender=self)
         service_log_registry.register(get_otp_log_model(), key="users.otplog")
         self.contribute_to_integration_choices()
+        self.contribute_to_template_choices()
+
+    def contribute_to_template_choices(self) -> None:
+        """
+        Register user email and SMS template interface types into communications registries.
+        """
+        from core.apps.communications.constants import (  # noqa: PLC0415
+            EmailTemplateInterfaceTypeChoices,
+            SMSTemplateInterfaceTypeChoices,
+        )
+        from core.apps.users.constants import (  # noqa: PLC0415
+            UsersEmailTemplateInterfaceTypeChoices,
+            UsersSMSTemplateInterfaceTypeChoices,
+        )
+
+        EmailTemplateInterfaceTypeChoices.contribute(
+            UsersEmailTemplateInterfaceTypeChoices
+        )
+        SMSTemplateInterfaceTypeChoices.contribute(UsersSMSTemplateInterfaceTypeChoices)
 
     def contribute_to_integration_choices(self) -> None:
         """

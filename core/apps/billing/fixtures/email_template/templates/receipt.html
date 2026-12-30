@@ -1,0 +1,76 @@
+{% extends "base_template::html_template.html" %}
+
+{% block title %}
+    Receipt {{ number }}
+{% endblock title %}
+{% block header_meta %}
+    Receipt #{{ number }}
+{% endblock header_meta %}
+{% block content %}
+    <h1 style="margin:0 0 12px 0;
+               font-size:20px;
+               font-weight:700;
+               color:#191c1e">Payment received</h1>
+    <p style="margin:0 0 20px 0;
+              font-size:14px;
+              line-height:22px;
+              color:#41484c">
+        Hello
+        {% if recipient_name | default("") %}{{ recipient_name }}{% endif %}
+        ,
+        <br />
+        Thank you for your payment. Your receipt <strong>{{ number }}</strong> is attached for your records.
+    </p>
+    <table role="presentation"
+           width="100%"
+           cellpadding="0"
+           cellspacing="0"
+           border="0"
+           style="margin:0 0 24px 0;
+                  background-color:#f8fafc;
+                  border:1px solid #e2e8f0;
+                  border-radius:8px">
+        <tr>
+            <td style="padding:14px 16px;
+                       font-size:13px;
+                       color:#64748b;
+                       border-bottom:1px solid #eef2f6">Receipt Number</td>
+            <td align="right"
+                style="padding:14px 16px;
+                       font-size:13px;
+                       font-weight:600;
+                       color:#191c1e;
+                       border-bottom:1px solid #eef2f6">{{ number }}</td>
+        </tr>
+        <tr>
+            <td style="padding:14px 16px; font-size:13px; color:#64748b;">Amount Paid</td>
+            <td align="right"
+                style="padding:14px 16px;
+                       font-size:14px;
+                       font-weight:700;
+                       color:#255d76">{{ currency }} {{ total }}</td>
+        </tr>
+    </table>
+    {% if download_url | default("") %}
+        <table role="presentation"
+               cellpadding="0"
+               cellspacing="0"
+               border="0"
+               style="margin:0 0 20px 0">
+            <tr>
+                <td style="border-radius:6px; background-color:#255d76;">
+                    <a href="{{ download_url }}"
+                       style="display:inline-block;
+                              padding:11px 22px;
+                              font-size:14px;
+                              font-weight:600;
+                              color:#ffffff;
+                              text-decoration:none">Download Receipt PDF</a>
+                </td>
+            </tr>
+        </table>
+    {% endif %}
+    <p style="margin:0; font-size:12px; line-height:18px; color:#64748b;">
+        Please keep this receipt for your accounting records.
+    </p>
+{% endblock content %}

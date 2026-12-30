@@ -1,0 +1,7 @@
+{
+    "interface_type": "base_template",
+    "is_active": true,
+    "subject": "{{ subject | default('Workspace') }}",
+    "template": "email_template/templates/base_template.txt",
+    "html_template": "email_template/templates/base_template.html"
+}

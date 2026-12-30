@@ -1,0 +1,4 @@
+{% block content %}{% endblock %}
+
+--
+{{ brand_name | default("Workspace") }}

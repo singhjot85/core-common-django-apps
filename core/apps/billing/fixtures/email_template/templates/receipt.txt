@@ -1,0 +1,8 @@
+Hello{% if recipient_name | default("") %} {{ recipient_name }}{% endif %},
+
+Thank you for your payment. Your receipt {{ number }} is ready.
+Amount Paid: {{ currency }} {{ total }}
+{% if download_url | default("") %}
+Download PDF: {{ download_url }}
+{% endif %}
+Please keep this receipt for your accounting records.
