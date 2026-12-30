@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+{% set html_lang = locale | default("en") %}
+<html lang="{{ html_lang }}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+        <meta name="description" content="Transactional email notification" />
+        <meta name="keywords" content="email, notification, workspace" />
+        <title>
+            {% block title %}
+                {{ brand_name | default("Workspace") }}
+            {% endblock title %}
+        </title>
+        <style>
+            body {
+                margin: 0;
+                padding: 0;
+                background-color: #f7f9fb;
+                color: #191c1e;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                -webkit-font-smoothing: antialiased;
+            }
+
+            table {
+                border-collapse: collapse;
+                mso-table-lspace: 0pt;
+                mso-table-rspace: 0pt;
+            }
+
+            a {
+                color: #255d76;
+                text-decoration: none;
+            }
+
+            a:hover {
+                text-decoration: underline;
+            }
+        </style>
+    </head>
+    <body style="margin:0; padding:0; background-color:#f7f9fb;">
+        <!-- Outer Email Wrapper -->
+        <table role="presentation"
+               width="100%"
+               cellpadding="0"
+               cellspacing="0"
+               border="0"
+               style="background-color:#f7f9fb;
+                      width:100%">
+            <tr>
+                <td align="center" style="padding:24px 16px;">
+                    <!-- Main 600px Email Container -->
+                    <table role="presentation"
+                           width="600"
+                           cellpadding="0"
+                           cellspacing="0"
+                           border="0"
+                           style="width:100%;
+                                  max-width:600px;
+                                  background-color:#ffffff;
+                                  border:1px solid #e2e8f0;
+                                  border-radius:12px;
+                                  overflow:hidden;
+                                  box-shadow:0 4px 16px -2px rgba(15,23,42,0.05)">
+                        <!-- Top Accent Bar -->
+                        <tr>
+                            <td style="height:4px;
+                                       background-color:#255d76;
+                                       font-size:0;
+                                       line-height:0">&nbsp;</td>
+                        </tr>
+                        <!-- Email Header -->
+                        <tr>
+                            <td style="padding:24px 32px; border-bottom:1px solid #eef2f6;">
+                                <table role="presentation"
+                                       width="100%"
+                                       cellpadding="0"
+                                       cellspacing="0"
+                                       border="0">
+                                    <tr>
+                                        <td align="left" valign="middle">
+                                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                                <tr>
+                                                    <td valign="middle" style="padding-right:10px;">
+                                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                                             viewBox="0 0 64 64"
+                                                             width="28"
+                                                             height="28"
+                                                             fill="none"
+                                                             style="display:block">
+                                                            <rect x="10" y="10" width="20" height="20" rx="5.5" fill="#d49b00" />
+                                                            <rect x="34" y="10" width="20" height="20" rx="5.5" fill="#00668a" />
+                                                            <rect x="10" y="34" width="20" height="20" rx="5.5" fill="#345f75" />
+                                                            <rect x="34" y="34" width="20" height="20" rx="5.5" fill="#345f75" fill-opacity="0.45" />
+                                                        </svg>
+                                                    </td>
+                                                    <td valign="middle">
+                                                        <span style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                                                                     font-size:17px;
+                                                                     font-weight:700;
+                                                                     color:#191c1e;
+                                                                     letter-spacing:-0.015em">{{ brand_name | default("Workspace") }}</span>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td align="right"
+                                            valign="middle"
+                                            style="font-size:12px;
+                                                   font-weight:500;
+                                                   color:#64748b">
+                                            {% block header_meta %}
+                                            {% endblock header_meta %}
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                        <!-- Email Body -->
+                        <tr>
+                            <td style="padding:32px;">
+                                {% block content %}
+                                {% endblock content %}
+                            </td>
+                        </tr>
+                        <!-- Email Footer -->
+                        <tr>
+                            <td style="padding:20px 32px 24px 32px;
+                                       background-color:#f8fafc;
+                                       border-top:1px solid #eef2f6">
+                                <table role="presentation"
+                                       width="100%"
+                                       cellpadding="0"
+                                       cellspacing="0"
+                                       border="0">
+                                    <tr>
+                                        <td align="left" style="font-size:12px; line-height:18px; color:#64748b;">
+                                            © {{ year | default(2026) }} {{ brand_name | default("Workspace") }}. All rights reserved.
+                                        </td>
+                                        <td align="right" style="font-size:12px; line-height:18px; color:#64748b">
+                                            {% block footer_links %}
+                                                {% if preferences_url | default("") %}
+                                                    <a href="{{ preferences_url }}"
+                                                       style="color:#41484c;
+                                                              text-decoration:none">Preferences</a>
+                                                    <span style="color:#cbd5e1; padding:0 6px;">·</span>
+                                                {% endif %}
+                                                {% if unsubscribe_url | default("") %}
+                                                    <a href="{{ unsubscribe_url }}"
+                                                       style="color:#41484c;
+                                                              text-decoration:none">Unsubscribe</a>
+                                                    <span style="color:#cbd5e1; padding:0 6px;">·</span>
+                                                {% endif %}
+                                                {% if privacy_url | default("") %}
+                                                    <a href="{{ privacy_url }}" style="color:#41484c; text-decoration:none;">Privacy</a>
+                                                {% endif %}
+                                            {% endblock footer_links %}
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>

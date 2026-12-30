@@ -1,6 +1,28 @@
-<p>Your verification code is:</p>
-<p>
-    <strong>{{ code }}</strong>
-</p>
-<p>Enter this code to complete verification. It expires in {{ expiry_minutes }} minutes.</p>
-<p>If you did not request this code, you can safely ignore this email.</p>
+{% extends "base_template::html_template.html" %}
+
+{% block title %}
+    Your verification code
+{% endblock title %}
+{% block header_meta %}
+    Verification
+{% endblock header_meta %}
+{% block content %}
+    <p style="margin:0 0 12px 0;
+              font-size:14px;
+              line-height:22px;
+              color:#41484c">Your verification code is:</p>
+    <p style="margin:0 0 16px 0;
+              font-size:28px;
+              font-weight:700;
+              letter-spacing:4px;
+              color:#255d76">
+        <strong>{{ code }}</strong>
+    </p>
+    <p style="margin:0 0 12px 0;
+              font-size:14px;
+              line-height:22px;
+              color:#41484c">Enter this code to complete verification. It expires in {{ expiry_minutes }} minutes.</p>
+    <p style="margin:0; font-size:12px; line-height:18px; color:#64748b;">
+        If you did not request this code, you can safely ignore this email.
+    </p>
+{% endblock content %}

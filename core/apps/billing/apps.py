@@ -14,3 +14,18 @@ class BillingConfig(AppConfig):
     name = "core.apps.billing"
     label = "billing"
     verbose_name = "Billing"
+
+    def ready(self) -> None:
+        """
+        Register billing email template interface types into communications registries.
+        """
+        from core.apps.billing.constants import (  # noqa: PLC0415
+            BillingEmailTemplateInterfaceTypeChoices,
+        )
+        from core.apps.communications.constants import (  # noqa: PLC0415
+            EmailTemplateInterfaceTypeChoices,
+        )
+
+        EmailTemplateInterfaceTypeChoices.contribute(
+            BillingEmailTemplateInterfaceTypeChoices
+        )

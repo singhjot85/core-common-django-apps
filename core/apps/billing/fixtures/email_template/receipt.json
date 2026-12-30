@@ -1,0 +1,7 @@
+{
+    "interface_type": "receipt",
+    "is_active": true,
+    "subject": "Receipt {{ number }} — Payment received",
+    "template": "email_template/templates/receipt.txt",
+    "html_template": "email_template/templates/receipt.html"
+}

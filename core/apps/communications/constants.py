@@ -5,6 +5,8 @@ Enumerations and choices for SMS delivery statuses and template categories.
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from core.libraries.swappable_settings import LazyDynamicChoices
+
 EMAIL_LOG_REGISTRY_KEY = "communications.emaillog"
 SMS_LOG_REGISTRY_KEY = "communications.smslog"
 
@@ -20,17 +22,6 @@ class SMSLogStatusChoices(models.TextChoices):
     FAILED = "failed", _("Failed")
 
 
-class SMSTemplateInterfaceTypeChoices(models.TextChoices):
-    """
-    Template interface categories for SMS messages.
-    """
-
-    GENERAL = "general", _("General")
-    OTP = "otp", _("OTP Verification")
-    OTP_SEND = "otp_send", _("OTP Send")
-    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
-
-
 class EmailLogStatusChoices(models.TextChoices):
     """
     Delivery status choices for email dispatch logs.
@@ -42,17 +33,45 @@ class EmailLogStatusChoices(models.TextChoices):
     FAILED = "failed", _("Failed")
 
 
-class EmailTemplateInterfaceTypeChoices(models.TextChoices):
+class DefaultSMSTemplateInterfaceTypeChoices(models.TextChoices):
     """
-    Template interface categories for email templates.
+    Default template interface categories owned by ``core.apps.communications``.
     """
 
     GENERAL = "general", _("General")
-    OTP_SEND = "otp_send", _("OTP Send")
-    OTP_VERIFICATION = "otp_verification", _("OTP Verification")
-    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
+
+
+class DefaultEmailTemplateInterfaceTypeChoices(models.TextChoices):
+    """
+    Default template interface categories owned by ``core.apps.communications``.
+    """
+
+    BASE_TEMPLATE = "base_template", _("Base Template")
+    GENERAL = "general", _("General")
     NOTIFICATION = "notification", _("Notification")
-    INVOICE = "invoice", _("Invoice")
+
+
+SMSTemplateInterfaceTypeChoices = LazyDynamicChoices()
+EmailTemplateInterfaceTypeChoices = LazyDynamicChoices()
+
+# Seed defaults eagerly so class-level declarations see them immediately, while
+# consuming apps contribute their own template types in AppConfig.ready().
+SMSTemplateInterfaceTypeChoices.contribute(DefaultSMSTemplateInterfaceTypeChoices)
+EmailTemplateInterfaceTypeChoices.contribute(DefaultEmailTemplateInterfaceTypeChoices)
+
+
+def get_sms_template_interface_type_choices() -> list[tuple]:
+    """
+    Return runtime SMS template interface choices from ``SMSTemplateInterfaceTypeChoices``.
+    """
+    return SMSTemplateInterfaceTypeChoices.choices
+
+
+def get_email_template_interface_type_choices() -> list[tuple]:
+    """
+    Return runtime email template interface choices from ``EmailTemplateInterfaceTypeChoices``.
+    """
+    return EmailTemplateInterfaceTypeChoices.choices
 
 
 class CommunicationIntegrationKeyChoices(models.TextChoices):

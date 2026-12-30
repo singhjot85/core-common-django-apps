@@ -27,7 +27,7 @@ class AbstractEmailTemplate(BaseTemplateModel):
         html_template (str): HTML formatted email template body.
     """
 
-    INTERFACE_TYPE_CHOICES = EmailTemplateInterfaceTypeChoices.choices
+    INTERFACE_TYPE_CHOICES = EmailTemplateInterfaceTypeChoices
     TEMPLATE_FIELDS = BaseTemplateModel.TEMPLATE_FIELDS | {
         "subject": "txt",
         "html_template": "html",
@@ -197,7 +197,7 @@ class AbstractSMSTemplate(BaseTemplateModel):
     Inherits schema-level caching and versioning via ``BaseTemplateModel``.
     """
 
-    INTERFACE_TYPE_CHOICES = SMSTemplateInterfaceTypeChoices.choices
+    INTERFACE_TYPE_CHOICES = SMSTemplateInterfaceTypeChoices
 
     @classmethod
     def render_sms_template(cls, template_name: str, rendering_context: dict) -> str:

@@ -30,6 +30,32 @@ class UsersCredentialsNameChoices(models.TextChoices):
     GOOGLE_AUTH = "google_auth", _("Google Auth")
 
 
+class UsersEmailTemplateInterfaceTypeChoices(models.TextChoices):
+    """
+    Email template interface types contributed by ``core.apps.users``.
+
+    Registered into ``core.apps.communications.constants.EmailTemplateInterfaceTypeChoices``
+    during ``UsersConfig.ready()``.
+    """
+
+    OTP_SEND = "otp_send", _("OTP Send")
+    OTP_VERIFICATION = "otp_verification", _("OTP Verification")
+    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
+
+
+class UsersSMSTemplateInterfaceTypeChoices(models.TextChoices):
+    """
+    SMS template interface types contributed by ``core.apps.users``.
+
+    Registered into ``core.apps.communications.constants.SMSTemplateInterfaceTypeChoices``
+    during ``UsersConfig.ready()``.
+    """
+
+    OTP = "otp", _("OTP Verification")
+    OTP_SEND = "otp_send", _("OTP Send")
+    ACCOUNT_UNLOCK = "account_unlock", _("Account Unlock")
+
+
 class OTPChannelChoices(models.TextChoices):
     """Delivery channels for OTP codes."""
 

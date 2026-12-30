@@ -1,0 +1,7 @@
+{
+    "interface_type": "invoice",
+    "is_active": true,
+    "subject": "Invoice {{ number }} from {{ issuer_name | default(brand_name | default('Workspace')) }}",
+    "template": "email_template/templates/invoice.txt",
+    "html_template": "email_template/templates/invoice.html"
+}
