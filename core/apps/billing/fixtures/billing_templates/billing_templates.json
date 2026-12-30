@@ -1,0 +1,23 @@
+[
+  {
+    "interface_type": "base_template",
+    "name": "default",
+    "version": "1.0.0",
+    "template": "base_template.jinja",
+    "is_active": true
+  },
+  {
+    "interface_type": "invoice",
+    "name": "default",
+    "version": "1.0.0",
+    "template": "invoice.jinja",
+    "is_active": true
+  },
+  {
+    "interface_type": "receipt",
+    "name": "default",
+    "version": "1.0.0",
+    "template": "receipt.jinja",
+    "is_active": true
+  }
+]

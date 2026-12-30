@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="description" content="Billing document" />
+        <meta name="keywords" content="invoice,receipt,billing" />
+        <title>
+            {% block title %}
+                {{ doc_type | title }}
+                {% if number %}{{ number }}{% endif %}
+            {% endblock title %}
+        </title>
+        <style>
+            @page {
+                size: A4;
+                margin: 12mm;
+            }
+
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+
+            body {
+                background: #ffffff;
+                color: #191c1e;
+                font-family: "Noto Sans", "Noto Sans Devanagari", sans-serif;
+                font-size: 12px;
+                line-height: 1.45;
+            }
+
+            .invoice-sheet {
+                width: 100%;
+                max-width: 768px;
+                margin: 0 auto;
+                background: #ffffff;
+                border: 1px solid #c0c7cd;
+                border-radius: 10px;
+                overflow: hidden;
+            }
+
+            .brand-accent {
+                height: 6px;
+                width: 100%;
+                background: #255d76;
+            }
+
+            .sheet-body {
+                padding: 28px 32px;
+            }
+
+            .doc-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 24px;
+                padding-bottom: 22px;
+                border-bottom: 1px solid #e2e8f0;
+            }
+
+            .issuer-block {
+                max-width: 56%;
+            }
+
+            .brand-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 8px;
+            }
+
+            .brand-logo {
+                display: block;
+                width: 32px;
+                height: 32px;
+            }
+
+            .brand-name {
+                font-size: 18px;
+                font-weight: 700;
+                color: #191c1e;
+            }
+
+            .meta-text {
+                font-size: 11px;
+                line-height: 1.5;
+                color: #41484c;
+            }
+
+            .doc-meta-block {
+                text-align: right;
+            }
+
+            .doc-title-row {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 8px;
+                margin-bottom: 8px;
+            }
+
+            .doc-badge {
+                display: inline-block;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-size: 9px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                background: #fef3c7;
+                color: #92400e;
+                border: 1px solid #fde68a;
+            }
+
+            .doc-badge-paid {
+                background: #ecfdf5;
+                color: #065f46;
+                border-color: #a7f3d0;
+            }
+
+            .doc-title {
+                font-size: 22px;
+                font-weight: 700;
+                color: #255d76;
+                letter-spacing: -0.02em;
+            }
+
+            .meta-line {
+                font-size: 11px;
+                color: #41484c;
+                margin-top: 2px;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .meta-label {
+                color: #64748b;
+            }
+
+            .meta-value {
+                color: #191c1e;
+                font-weight: 600;
+            }
+
+            .parties-grid {
+                display: flex;
+                justify-content: space-between;
+                gap: 20px;
+                margin-top: 22px;
+                padding: 16px 18px;
+                background: #f7f9fb;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+            }
+
+            .party-col {
+                width: 48%;
+            }
+
+            .party-col-right {
+                text-align: right;
+            }
+
+            .section-label {
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                color: #64748b;
+                margin-bottom: 4px;
+            }
+
+            .party-name {
+                font-size: 13px;
+                font-weight: 700;
+                color: #191c1e;
+                margin-bottom: 2px;
+            }
+
+            .line-items-wrap {
+                margin-top: 22px;
+            }
+
+            table.line-items {
+                width: 100%;
+                border-collapse: collapse;
+                text-align: left;
+            }
+
+            table.line-items thead {
+                display: table-header-group;
+            }
+
+            table.line-items tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            table.line-items th {
+                padding: 10px 8px;
+                border-bottom: 1px solid #cbd5e1;
+                font-size: 10px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #64748b;
+            }
+
+            table.line-items td {
+                padding: 10px 8px;
+                border-bottom: 1px solid #f1f5f9;
+                font-size: 11px;
+                vertical-align: top;
+                color: #41484c;
+            }
+
+            .item-title {
+                font-weight: 600;
+                color: #191c1e;
+            }
+
+            .item-sub {
+                font-size: 10px;
+                color: #64748b;
+                margin-top: 2px;
+            }
+
+            .text-right {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .summary-grid {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 24px;
+                margin-top: 22px;
+                padding-top: 18px;
+                border-top: 1px solid #e2e8f0;
+            }
+
+            .notes-col {
+                width: 55%;
+            }
+
+            .notes-box {
+                margin-top: 6px;
+                padding: 12px 14px;
+                background: #f7f9fb;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                font-size: 11px;
+                color: #41484c;
+                white-space: pre-wrap;
+            }
+
+            .totals-col {
+                width: 40%;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .total-row {
+                display: flex;
+                justify-content: space-between;
+                padding: 4px 0;
+                font-size: 12px;
+                color: #41484c;
+            }
+
+            .total-row-value {
+                font-weight: 600;
+                color: #191c1e;
+            }
+
+            .grand-total-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                margin-top: 8px;
+                padding-top: 10px;
+                border-top: 1px solid #cbd5e1;
+            }
+
+            .grand-total-label {
+                font-size: 14px;
+                font-weight: 700;
+                color: #191c1e;
+            }
+
+            .grand-total-value {
+                font-size: 18px;
+                font-weight: 700;
+                color: #255d76;
+            }
+
+            .doc-footer {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 24px;
+                padding-top: 14px;
+                border-top: 1px solid #f1f5f9;
+                font-size: 10px;
+                color: #64748b;
+            }
+
+            .footer-link {
+                color: #255d76;
+                font-weight: 600;
+            }
+
+            @media print {
+                .invoice-sheet {
+                    border: none;
+                    border-radius: 0;
+                }
+            }
+        </style>
+        {% block extra_head %}
+        {% endblock extra_head %}
+    </head>
+    <body>
+        <div class="invoice-sheet">
+            <div class="brand-accent"></div>
+            <div class="sheet-body">
+                <header class="doc-header">
+                    <div class="issuer-block">
+                        <div class="brand-row">
+                            {% block brand_logo %}
+                                <img src="{{ static('billing/logo.svg') }}"
+                                     alt=""
+                                     width="32"
+                                     height="32"
+                                     class="brand-logo" />
+                            {% endblock brand_logo %}
+                            <span class="brand-name">
+                                {% block brand_name %}
+                                    {{ issuer.name }}
+                                {% endblock brand_name %}
+                            </span>
+                        </div>
+                        <div class="meta-text">
+                            {% block header_issuer %}
+                                {% if issuer.legal_name %}<p>{{ issuer.legal_name }}</p>{% endif %}
+                                <p>
+                                    {{ issuer.address.line1 }}
+                                    {% if issuer.address.line2 %}, {{ issuer.address.line2 }}{% endif %}
+                                </p>
+                                <p>
+                                    {% if issuer.address.city %}{{ issuer.address.city }}{% endif %}
+                                    {% if issuer.address.region %}, {{ issuer.address.region }}{% endif %}
+                                    {% if issuer.address.postal_code %}{{ issuer.address.postal_code }}{% endif %}
+                                    , {{ issuer.address.country }}
+                                </p>
+                                {% if issuer.email or issuer.phone %}
+                                    <p>
+                                        {% if issuer.email %}{{ issuer.email }}{% endif %}
+                                        {% if issuer.email and issuer.phone %}·{% endif %}
+                                        {% if issuer.phone %}{{ issuer.phone }}{% endif %}
+                                    </p>
+                                {% endif %}
+                                {% if issuer.tax_ids %}
+                                    <p>
+                                        {% for tid in issuer.tax_ids %}
+                                            {{ tid.scheme }}: {{ tid.value }}
+                                            {% if not loop.last %}·{% endif %}
+                                        {% endfor %}
+                                    </p>
+                                {% endif %}
+                            {% endblock header_issuer %}
+                        </div>
+                    </div>
+                    <div class="doc-meta-block">
+                        {% block header_meta %}
+                        {% endblock header_meta %}
+                    </div>
+                </header>
+                {% block parties %}
+                {% endblock parties %}
+                {% block body %}
+                {% endblock body %}
+                {% block summary %}
+                {% endblock summary %}
+                <footer class="doc-footer">
+                    {% block footer %}
+                        <p>Thank you for your business.</p>
+                        {% if issuer.email %}
+                            <p>
+                                Questions? Contact <span class="footer-link">{{ issuer.email }}</span>
+                            </p>
+                        {% endif %}
+                    {% endblock footer %}
+                </footer>
+            </div>
+        </div>
+    </body>
+</html>

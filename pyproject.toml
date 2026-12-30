@@ -32,6 +32,9 @@ dependencies = [
     "django-jsonform (>=2.23.2,<3.0.0)",
     "cryptography (>=44.0.0)",
     "django-environ (>=0.14.0,<0.15.0)",
+    "pydantic (>=2.10.0,<3.0.0)",
+    "weasyprint (>=63.0,<66.0)",
+    "babel (>=2.16.0,<3.0.0)",
 ]
 
 

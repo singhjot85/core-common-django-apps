@@ -69,16 +69,16 @@ class TaxRateFactory(factory.django.DjangoModelFactory):
 
 class InvoiceTemplateFactory(factory.django.DjangoModelFactory):
     """
-    Create an unused invoice or receipt template version.
+    Create an unused invoice, receipt, or base template version.
     """
 
     class Meta:
         model = InvoiceTemplate
 
     name = factory.Sequence(lambda n: f"Template {n}")
-    doc_type = "invoice"
-    version = 1
-    html = "<p>{{ number }}</p>"
+    interface_type = "invoice"
+    version = "1.0.0"
+    template = "<p>{{ number }}</p>"
 
 
 class DocumentSeriesFactory(factory.django.DjangoModelFactory):
@@ -120,7 +120,7 @@ class ReceiptFactory(factory.django.DjangoModelFactory):
     series = factory.SubFactory(
         DocumentSeriesFactory, doc_type="receipt", prefix="REC-"
     )
-    template = factory.SubFactory(InvoiceTemplateFactory, doc_type="receipt")
+    template = factory.SubFactory(InvoiceTemplateFactory, interface_type="receipt")
     currency = "INR"
     payload = {"schema_version": 1}
     issued_at = factory.LazyFunction(timezone.now)

@@ -1,0 +1,18 @@
+[
+  {
+    "name": "GST 18%",
+    "tax_type": "GST",
+    "rate": "18.0000",
+    "country": "IN",
+    "valid_from": "2026-01-01",
+    "is_active": true
+  },
+  {
+    "name": "US Sales Tax 8.25%",
+    "tax_type": "SALES_TAX",
+    "rate": "8.2500",
+    "country": "US",
+    "valid_from": "2026-01-01",
+    "is_active": true
+  }
+]

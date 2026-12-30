@@ -1,0 +1,110 @@
+{% extends "base_template::template.html" %}
+
+{% block header_meta %}
+    <div class="doc-title-row">
+        <span class="doc-badge doc-badge-paid">Paid</span>
+        <h1 class="doc-title">RECEIPT</h1>
+    </div>
+    {% if number %}
+        <p class="meta-line">
+            <span class="meta-label">Receipt No:</span> <span class="meta-value">{{ number }}</span>
+        </p>
+    {% endif %}
+    <p class="meta-line">
+        <span class="meta-label">Paid Date:</span> <span class="meta-value">{{ paid_at | date(locale) }}</span>
+    </p>
+    <p class="meta-line">
+        <span class="meta-label">Payment Ref:</span> <span class="meta-value">{{ payment_ref }}</span>
+    </p>
+    {% if payment_method %}
+        <p class="meta-line">
+            <span class="meta-label">Method:</span> <span class="meta-value">{{ payment_method }}</span>
+        </p>
+    {% endif %}
+    {% if invoice_ref %}
+        <p class="meta-line">
+            <span class="meta-label">Invoice:</span> <span class="meta-value">{{ invoice_ref.number }}</span>
+        </p>
+    {% endif %}
+{% endblock header_meta %}
+{% block parties %}
+    <section class="parties-grid">
+        <div class="party-col">
+            <p class="section-label">Received From</p>
+            <p class="party-name">{{ recipient.name }}</p>
+            <div class="meta-text">
+                {% if recipient.legal_name %}<p>{{ recipient.legal_name }}</p>{% endif %}
+                <p>
+                    {{ recipient.address.line1 }}
+                    {% if recipient.address.line2 %}, {{ recipient.address.line2 }}{% endif %}
+                </p>
+                <p>
+                    {% if recipient.address.city %}{{ recipient.address.city }}{% endif %}
+                    {% if recipient.address.region %}, {{ recipient.address.region }}{% endif %}
+                    {% if recipient.address.postal_code %}{{ recipient.address.postal_code }}{% endif %}
+                    , {{ recipient.address.country }}
+                </p>
+                {% if recipient.email %}<p>{{ recipient.email }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="party-col party-col-right">
+            <p class="section-label">Payment Summary</p>
+            <div class="meta-text">
+                <p>
+                    Currency: <span class="meta-value">{{ currency }}</span>
+                </p>
+                <p>
+                    Paid At: <span class="meta-value">{{ paid_at | date(locale) }}</span>
+                </p>
+                {% if invoice_ref %}
+                    <p>
+                        Invoice Total: <span class="meta-value">{{ invoice_ref.grand_total | money(currency, locale) }}</span>
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+{% endblock parties %}
+{% block body %}
+    {% if lines %}
+        <section class="line-items-wrap">
+            <table class="line-items">
+                <thead>
+                    <tr>
+                        <th>Item &amp; Description</th>
+                        <th class="text-right">Qty</th>
+                        <th class="text-right">Unit Price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for line in lines %}
+                        <tr>
+                            <td>
+                                <p class="item-title">{{ line.description }}</p>
+                                {% if line.hsn_code %}<p class="item-sub">HSN/SAC: {{ line.hsn_code }}</p>{% endif %}
+                            </td>
+                            <td class="text-right">{{ line.quantity | number(locale) }}</td>
+                            <td class="text-right">{{ line.unit_price | money(currency, locale) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% endif %}
+{% endblock body %}
+{% block summary %}
+    <section class="summary-grid">
+        <div class="notes-col">
+            {% if notes %}
+                <p class="section-label">Notes</p>
+                <div class="notes-box">{{ notes }}</div>
+            {% endif %}
+        </div>
+        <div class="totals-col">
+            <div class="grand-total-row">
+                <span class="grand-total-label">Amount Paid</span>
+                <span class="grand-total-value">{{ amount_paid | money(currency, locale) }}</span>
+            </div>
+        </div>
+    </section>
+{% endblock summary %}

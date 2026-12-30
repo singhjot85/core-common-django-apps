@@ -1,0 +1,55 @@
+[
+  {
+    "series": { "$ref": { "doc_type": "receipt", "prefix": "REC-2026-" } },
+    "template": { "$ref": { "interface_type": "receipt", "name": "default", "version": "1.0.0" } },
+    "issuer": { "$ref": { "name": "Workspace Inc." } },
+    "recipient": { "$ref": { "name": "ACME Technologies Ltd." } },
+    "currency": "USD",
+    "amount_paid": "1840.2500",
+    "payment_ref": "DEMO-ACH-2026-0001",
+    "payment_method": "ACH / Wire Transfer",
+    "paid_at": "2026-12-28T09:30:00Z",
+    "issued_at": "2026-12-28T09:30:00Z",
+    "payload": {
+      "schema_version": 1,
+      "number": "REC-2026-0001",
+      "issued_at": "2026-12-28T09:30:00Z",
+      "currency": "USD",
+      "locale": "en_US",
+      "amount_paid": "1840.25",
+      "payment_ref": "DEMO-ACH-2026-0001",
+      "payment_method": "ACH / Wire Transfer",
+      "paid_at": "2026-12-28T09:30:00Z",
+      "issuer": {
+        "name": "Workspace Inc.",
+        "legal_name": "Workspace Incorporated",
+        "email": "billing@workspace.example",
+        "phone": "+1-415-555-0100",
+        "address": {
+          "line1": "548 Market Street, Suite 41200",
+          "city": "San Francisco",
+          "region": "CA",
+          "postal_code": "94104",
+          "country": "US"
+        }
+      },
+      "recipient": {
+        "name": "ACME Technologies Ltd.",
+        "email": "accounts@acme.example",
+        "address": {
+          "line1": "2200 Mission College Blvd",
+          "city": "Santa Clara",
+          "region": "CA",
+          "postal_code": "95054",
+          "country": "US"
+        }
+      },
+      "invoice_ref": {
+        "number": "INV-2026-0001",
+        "grand_total": "1840.25"
+      },
+      "lines": [],
+      "notes": "Thank you for your payment."
+    }
+  }
+]

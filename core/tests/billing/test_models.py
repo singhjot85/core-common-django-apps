@@ -76,7 +76,7 @@ class TestBillingModels:
         """
         invoice = InvoiceFactory()
         template = invoice.template
-        template.html = "<p>changed</p>"
+        template.template = "<p>changed</p>"
 
         with pytest.raises(ValidationError, match="used template"):
             template.full_clean()
@@ -86,12 +86,12 @@ class TestBillingModels:
         Allow editing a template that has no document references.
         """
         template = InvoiceTemplateFactory()
-        template.css = "p { color: black; }"
+        template.template = "<p>{{ number }}</p>"
         template.full_clean()
-        template.save(update_fields=["css"])
+        template.save(update_fields=["template"])
 
         template.refresh_from_db()
-        assert template.css == "p { color: black; }"
+        assert template.template == "<p>{{ number }}</p>"
 
     def test_used_template_can_be_deactivated(self):
         """

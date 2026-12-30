@@ -9,9 +9,11 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models, transaction
 from django.db.models import F, Q
+from model_utils.models import SoftDeletableModel
 
+from core.apps.billing.rendering.filters import BILLING_JINJA_FILTERS
 from core.apps.security.database import EncryptedCharField, EncryptedFieldModelMixin
-from core.utils.models import BaseModel
+from core.utils.models import BaseModel, BaseTemplateModel
 
 from .constants import (
     BILLING_DOCUMENT_WRITABLE_AFTER_ISSUE,
@@ -21,6 +23,7 @@ from .constants import (
     BillingPartyType,
     BillingRenderStatus,
     BillingTaxIdScheme,
+    BillingTemplateInterfaceType,
 )
 
 
@@ -130,31 +133,44 @@ class AbstractBillingTaxRate(BaseModel):
         return super().save(*args, **kwargs)
 
 
-class AbstractBillingInvoiceTemplate(BaseModel):
+class AbstractBillingInvoiceTemplate(BaseTemplateModel, SoftDeletableModel):
     """
-    Store one HTML and CSS template version for a document type.
+    Store a semantic-versioned HTML template (with inline CSS) for billing docs.
 
-    The source becomes immutable after an invoice or receipt references it.
-    New source content requires a new version.
+    Inherits schema-scoped caching and the tenant-bound Jinja2 sandbox from
+    ``BaseTemplateModel``. Source fields become immutable once an invoice or
+    receipt references the row; create a new version for edits.
     """
 
-    name = models.CharField(max_length=100)
-    doc_type = models.CharField(max_length=10, choices=BillingDocumentType.choices)
-    version = models.PositiveIntegerField()
-    html = models.TextField()
-    css = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
+    INTERFACE_TYPE_CHOICES = BillingTemplateInterfaceType.choices
+    TEMPLATE_FIELDS = {
+        "template": "html",
+    }
+    CACHABLE_FIELDS = tuple(TEMPLATE_FIELDS)
 
-    class Meta:
+    name = models.CharField(max_length=100, default="default")
+    interface_type = models.CharField(
+        max_length=255,
+        choices=BillingTemplateInterfaceType.choices,
+    )
+
+    class Meta(BaseTemplateModel.Meta):
         abstract = True
         constraints = [
             models.UniqueConstraint(
-                fields=["doc_type", "name", "version"],
+                fields=["interface_type", "name", "version"],
                 name="billing_template_version_uniq",
             )
         ]
 
-    def clean(self):
+    @classmethod
+    def additional_jinja_filters(cls) -> dict[str, object]:
+        """
+        Register Babel-based formatting filters on this model's Jinja sandbox.
+        """
+        return BILLING_JINJA_FILTERS
+
+    def clean(self) -> None:
         """
         Reject source edits when an issued document uses this template version.
         """
@@ -163,9 +179,10 @@ class AbstractBillingInvoiceTemplate(BaseModel):
             return
 
         previous = type(self).objects.get(pk=self.pk)
-        source_changed = self.html != previous.html or self.css != previous.css
-        if source_changed and (self.invoices.exists() or self.receipts.exists()):
-            raise ValidationError("A used template cannot change its HTML or CSS.")
+        if self.template != previous.template and (
+            self.invoices.exists() or self.receipts.exists()
+        ):
+            raise ValidationError("A used template cannot change its HTML source.")
 
 
 class AbstractBillingDocumentSeries(BaseModel):
@@ -283,7 +300,7 @@ class AbstractBillingFinancialDocument(BaseModel):
         if self.series.doc_type != self.DOC_TYPE:
             raise ValidationError("The document and series types must match.")
 
-        if self.template.doc_type != self.DOC_TYPE:
+        if self.template.interface_type != self.DOC_TYPE:
             raise ValidationError("The document and template types must match.")
 
         if not self._state.adding:
@@ -330,6 +347,7 @@ class AbstractBillingInvoice(AbstractBillingFinancialDocument):
     class Meta(AbstractBillingFinancialDocument.Meta):
         abstract = True
         indexes = [models.Index(fields=["status", "issued_at"])]
+        permissions = [("can_download_document", "Can download documents")]
 
 
 class AbstractBillingReceipt(AbstractBillingFinancialDocument):
