@@ -4,6 +4,8 @@ Public surface for billing PDF validation and rendering.
 
 from .context import build_context
 from .exceptions import (
+    PERMANENT_RENDER_ERRORS,
+    TRANSIENT_RENDER_ERRORS,
     BillingRenderError,
     InvalidPayloadError,
     RenderEngineError,
@@ -15,6 +17,8 @@ from .url_fetcher import billing_url_fetcher
 
 __all__ = [
     "BILLING_JINJA_FILTERS",
+    "PERMANENT_RENDER_ERRORS",
+    "TRANSIENT_RENDER_ERRORS",
     "BillingRenderError",
     "InvalidPayloadError",
     "RenderEngineError",

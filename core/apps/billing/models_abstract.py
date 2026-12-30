@@ -3,15 +3,26 @@ Define swappable billing records and their tenant-scoped model rules.
 """
 
 import json
+import logging
+import time
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.db.models import F, Q
+from django.utils import timezone
 from model_utils.models import SoftDeletableModel
 
+from core.apps.billing.rendering.exceptions import (
+    PERMANENT_RENDER_ERRORS,
+    TRANSIENT_RENDER_ERRORS,
+)
 from core.apps.billing.rendering.filters import BILLING_JINJA_FILTERS
+from core.apps.billing.rendering.generator import generate_pdf
+from core.apps.scheduling.utils import queue_task
 from core.apps.security.database import EncryptedCharField, EncryptedFieldModelMixin
 from core.utils.models import BaseModel, BaseTemplateModel
 
@@ -25,6 +36,17 @@ from .constants import (
     BillingTaxIdScheme,
     BillingTemplateInterfaceType,
 )
+
+LOGGER = logging.getLogger(__name__)
+MAX_RENDER_ERROR_LENGTH = 500
+
+
+def truncate_render_error(exc: Exception) -> str:
+    """
+    Return a short, bounded failure reason suitable for ``render_error``.
+    """
+    message = str(exc).strip() or type(exc).__name__
+    return message[:MAX_RENDER_ERROR_LENGTH]
 
 
 class AbstractBillingParty(BaseModel):
@@ -228,6 +250,28 @@ class AbstractBillingDocumentSeries(BaseModel):
             return number
 
 
+def default_billing_document_upload_to(
+    instance: "AbstractBillingFinancialDocument",
+    filename: str,
+) -> str:
+    """
+    Build the default tenant-scoped PDF upload path without document numbers.
+    """
+    year = instance.issued_at.year if instance.issued_at else timezone.now().year
+    return f"{connection.schema_name}/billing/{instance.DOC_TYPE}s/{year}/{instance.pk}.pdf"
+
+
+def billing_document_upload_to(
+    instance: "AbstractBillingFinancialDocument",
+    filename: str,
+) -> str:
+    """
+    Delegate PDF upload path resolution to ``DOCUMENT_UPLOAD_TO`` on the model class.
+    """
+    upload_to_fn = getattr(type(instance), "DOCUMENT_UPLOAD_TO")
+    return upload_to_fn(instance, filename)
+
+
 class AbstractBillingFinancialDocument(BaseModel):
     """
     Hold an issued document snapshot and its asynchronously rendered PDF.
@@ -236,6 +280,10 @@ class AbstractBillingFinancialDocument(BaseModel):
     render state, and sent timestamp. Call `full_clean()` before writes to
     enforce type matching and issued-content immutability.
     """
+
+    WRITABLE_AFTER_ISSUE = BILLING_DOCUMENT_WRITABLE_AFTER_ISSUE
+    DOC_TYPE = None
+    DOCUMENT_UPLOAD_TO = staticmethod(default_billing_document_upload_to)
 
     series = models.ForeignKey(
         settings.BILLING_DOCUMENT_SERIES_MODEL, on_delete=models.PROTECT
@@ -267,7 +315,11 @@ class AbstractBillingFinancialDocument(BaseModel):
         on_delete=models.PROTECT,
         related_name="%(class)ss",
     )
-    document = models.FileField(upload_to="billing/documents/", null=True, blank=True)
+    document = models.FileField(
+        upload_to=billing_document_upload_to,
+        null=True,
+        blank=True,
+    )
     render_status = models.CharField(
         max_length=10,
         choices=BillingRenderStatus.choices,
@@ -275,9 +327,6 @@ class AbstractBillingFinancialDocument(BaseModel):
     )
     render_error = models.TextField(blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
-
-    WRITABLE_AFTER_ISSUE = BILLING_DOCUMENT_WRITABLE_AFTER_ISSUE
-    DOC_TYPE = None
 
     class Meta:
         abstract = True
@@ -327,6 +376,161 @@ class AbstractBillingFinancialDocument(BaseModel):
                     kwargs["update_fields"] = set(update_fields) | {"number"}
             return super().save(*args, **kwargs)
 
+    @classmethod
+    def load_for_render(cls, doc_id: str):
+        """
+        Fetch one document with its pinned template, or ``None`` if not found.
+        """
+        return cls.objects.select_related("template").filter(pk=doc_id).first()
+
+    def should_skip_render(self) -> bool:
+        """
+        Return whether PDF rendering should be skipped for this document state.
+        """
+        return False
+
+    def has_ready_file(self) -> bool:
+        """
+        Return ``True`` when the document is marked ready and its PDF exists in storage.
+        """
+        if self.render_status != BillingRenderStatus.READY:
+            return False
+        return bool(self.document.name) and self.document.storage.exists(
+            self.document.name
+        )
+
+    def needs_render_requeue(self) -> bool:
+        """
+        Return ``True`` when this document failed rendering or lacks its stored PDF.
+        """
+        return (
+            self.render_status == BillingRenderStatus.FAILED
+            or not self.has_ready_file()
+        )
+
+    def mark_render_failed(
+        self,
+        reason: str,
+        *,
+        max_length: int = MAX_RENDER_ERROR_LENGTH,
+    ) -> None:
+        """
+        Persist ``failed`` render state and a short reason without touching content fields.
+        """
+        self.render_status = BillingRenderStatus.FAILED
+        self.render_error = reason[:max_length]
+        self.save(update_fields=["render_status", "render_error", "modified"])
+
+    def render_document(self) -> bool:
+        """
+        Render and store the PDF for this document inside the active schema.
+
+        Marks permanent payload/template failures as ``failed`` and returns
+        ``False``. Re-raises transient engine or storage errors for retry.
+        """
+        start = time.monotonic()
+        schema_name = connection.schema_name
+        if self.should_skip_render():
+            LOGGER.info(
+                "billing.render skipped doc_type=%s doc_id=%s schema=%s reason=not_issued",
+                self.DOC_TYPE,
+                self.pk,
+                schema_name,
+            )
+            return False
+
+        if self.has_ready_file():
+            LOGGER.info(
+                "billing.render skipped doc_type=%s doc_id=%s schema=%s reason=already_ready",
+                self.DOC_TYPE,
+                self.pk,
+                schema_name,
+            )
+            return True
+
+        try:
+            pdf_bytes = generate_pdf(self.DOC_TYPE, self.payload, self.template)
+            self.document.save(f"{self.pk}.pdf", ContentFile(pdf_bytes), save=False)
+            self.render_status = BillingRenderStatus.READY
+            self.render_error = ""
+            self.save(
+                update_fields=["document", "render_status", "render_error", "modified"]
+            )
+        except PERMANENT_RENDER_ERRORS as exc:
+            self.mark_render_failed(truncate_render_error(exc))
+            LOGGER.error(
+                "billing.render failed_permanent doc_type=%s doc_id=%s schema=%s duration=%.3fs",
+                self.DOC_TYPE,
+                self.pk,
+                schema_name,
+                time.monotonic() - start,
+            )
+            return False
+
+        LOGGER.info(
+            "billing.render ready doc_type=%s doc_id=%s schema=%s duration=%.3fs",
+            self.DOC_TYPE,
+            self.pk,
+            schema_name,
+            time.monotonic() - start,
+        )
+        return True
+
+    @classmethod
+    def pending_render_queryset(cls, cutoff):
+        """
+        Return pending documents issued at or before ``cutoff`` for batch rendering.
+        """
+        return cls.objects.select_related("template").filter(
+            render_status=BillingRenderStatus.PENDING,
+            issued_at__lte=cutoff,
+        )
+
+    @classmethod
+    def render_pending_documents(
+        cls,
+        batch_size: int = 50,
+        min_age_seconds: int = 300,
+    ) -> dict[str, int]:
+        """
+        Render up to ``batch_size`` old pending rows for this model without Celery.
+        """
+        cutoff = timezone.now() - timedelta(seconds=min_age_seconds)
+        stats = {"total": 0, "ready": 0, "failed": 0}
+        for doc in cls.pending_render_queryset(cutoff)[:batch_size]:
+            stats["total"] += 1
+            try:
+                rendered = doc.render_document()
+            except TRANSIENT_RENDER_ERRORS as exc:
+                LOGGER.warning(
+                    "billing.render pending_transient doc_type=%s doc_id=%s schema=%s error=%s",
+                    doc.DOC_TYPE,
+                    doc.pk,
+                    connection.schema_name,
+                    truncate_render_error(exc),
+                )
+                stats["failed"] += 1
+                continue
+            stats["ready" if rendered else "failed"] += 1
+        return stats
+
+    def enqueue_render_document(self, *, idempotency_key: str | None = None) -> None:
+        """
+        Queue asynchronous PDF rendering for this document after transaction commit.
+        """
+        key = (
+            idempotency_key
+            if idempotency_key is not None
+            else f"billing-render:{connection.schema_name}:{self.DOC_TYPE}:{self.pk}"
+        )
+        queue_task(
+            "core.apps.billing.tasks.render_document_pdf",
+            doc_type=self.DOC_TYPE,
+            doc_id=str(self.pk),
+            on_commit=True,
+            idempotency_key=key,
+        )
+
 
 class AbstractBillingInvoice(AbstractBillingFinancialDocument):
     """
@@ -348,6 +552,23 @@ class AbstractBillingInvoice(AbstractBillingFinancialDocument):
         abstract = True
         indexes = [models.Index(fields=["status", "issued_at"])]
         permissions = [("can_download_document", "Can download documents")]
+
+    def should_skip_render(self) -> bool:
+        """
+        Skip PDF rendering for invoices that are not yet in the ``issued`` status.
+        """
+        return self.status != BillingInvoiceStatus.ISSUED
+
+    @classmethod
+    def pending_render_queryset(cls, cutoff):
+        """
+        Restrict pending batch rendering to ``issued`` invoices.
+        """
+        return (
+            super()
+            .pending_render_queryset(cutoff)
+            .filter(status=BillingInvoiceStatus.ISSUED)
+        )
 
 
 class AbstractBillingReceipt(AbstractBillingFinancialDocument):

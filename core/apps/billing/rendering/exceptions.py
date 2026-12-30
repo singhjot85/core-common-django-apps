@@ -25,3 +25,13 @@ class RenderEngineError(BillingRenderError):
     """
     Potentially transient failure: PDF engine crash or render timeout.
     """
+
+
+PERMANENT_RENDER_ERRORS: tuple[type[Exception], ...] = (
+    InvalidPayloadError,
+    TemplateRenderError,
+)
+TRANSIENT_RENDER_ERRORS: tuple[type[Exception], ...] = (
+    RenderEngineError,
+    OSError,
+)

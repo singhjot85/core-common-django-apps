@@ -1,12 +1,12 @@
 ---
 kind: app
 status: verified
-verified-against: 2583fb6 2026-12-28
+verified-against: 0293bce 2026-12-30
 ---
 # Billing
 
 ## Purpose
-The tenant-scoped `billing` app stores reusable parties, tax brackets, document numbering series, versioned templates, and issued invoice and receipt snapshots. It validates payloads with Pydantic v2 and renders PDF bytes via a tenant-bound Jinja2 sandbox and WeasyPrint. It is registered only in `TENANT_APPS` and has no tenant column; Celery render/email tasks and APIs belong to later billing sub-issues.
+The tenant-scoped `billing` app stores reusable parties, tax brackets, document numbering series, versioned templates, and issued invoice and receipt snapshots. It validates payloads with Pydantic v2, renders PDF bytes via a tenant-bound Jinja2 sandbox and WeasyPrint, and stores them asynchronously via a tenant-aware Celery task. It is registered only in `TENANT_APPS` and has no tenant column; issue services, email tasks, and APIs belong to later billing sub-issues.
 
 ## Data Model (ER)
 All concrete models live in `models.py` and extend abstract classes in `models_abstract.py`. `InvoiceTemplate` inherits `BaseTemplateModel` (semantic versioning, schema-scoped caching, and tenant-bound Jinja2 sandbox via `environment_for_model`). The other six models inherit `BaseModel`.
@@ -36,15 +36,15 @@ erDiagram
 ```
 
 ## Flows
-PDF generation validates a JSON payload against Pydantic v2 schemas, renders the pinned template (inheriting `base_template::template.html` inside the tenant sandbox), and converts HTML + CSS to PDF bytes using WeasyPrint with a strict `url_fetcher` and hard timeout.
+PDF generation validates a JSON payload against Pydantic v2 schemas, renders the pinned template (inheriting `base_template::template.html` inside the tenant sandbox), and converts HTML + CSS to PDF bytes using WeasyPrint with a strict `url_fetcher` and hard timeout. Async rendering calls `render_document(doc_type, doc_id)` inside the tenant schema via `render_document_pdf`, stores `{schema_name}/billing/{doc_type}s/{year}/{pk}.pdf`, and updates only render fields.
 
 ```mermaid
 flowchart LR
-    Payload["JSON Payload"] --> Validate["Pydantic Schema Validation"]
-    Validate --> Context["build_context(payload, locale)"]
-    Context --> Jinja["BaseTemplateModel Sandbox"]
-    Jinja --> Weasy["WeasyPrint + url_fetcher + timeout"]
-    Weasy --> PDF["PDF bytes"]
+    Enqueue["doc.enqueue_render_document()"] --> Queue["queue_task (on_commit)"]
+    Queue --> Task["render_document_pdf (tenant-aware)"]
+    Task --> Core["render_document(doc_type, doc_id)"]
+    Core --> Gen["generate_pdf(doc_type, payload, template)"]
+    Gen --> Store["Save {schema_name}/billing/{doc_type}s/{year}/{pk}.pdf"]
 ```
 
 ## Public Interface
@@ -54,8 +54,10 @@ flowchart LR
 | Model getters | `get_party_model()`, `get_party_tax_id_model()`, `get_tax_rate_model()`, `get_invoice_template_model()`, `get_document_series_model()`, `get_invoice_model()`, `get_receipt_model()` | Exported from `core.apps.billing` |
 | Schemas | `core.apps.billing.schemas` (`PAYLOAD_SCHEMA_REGISTRY`, `InvoicePayload`, `ReceiptPayload`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) registered via `ClassRegistry` |
 | Generator | `generate_pdf(doc_type, payload, template) -> bytes` | In `core.apps.billing.rendering.generator`; raises `InvalidPayloadError`, `TemplateRenderError`, or `RenderEngineError` |
+| Render tasks | `render_document(doc_type, doc_id)`, `render_document_pdf`, `render_pending_documents(batch_size, min_age_seconds)` | In `core.apps.billing.tasks`; tenant-aware async rendering and cron-ready batch helper |
+| Enqueue helper | `doc.enqueue_render_document(idempotency_key=None)` | Method on `AbstractBillingFinancialDocument`; dispatches `render_document_pdf` via `queue_task(on_commit=True)` |
 | Filters | `babel`-based `money`, `date`, `number` | Registered on `InvoiceTemplate.additional_jinja_filters()` |
-| Admin | Registered on `private_admin_site` via `CoreAdminBase` | Issued documents are read-only; used template source fields are read-only |
+| Admin & CLI | `IssuedDocumentAdmin.requeue_render_action`, `requeue_billing_renders` | Registered on `private_admin_site` via `CoreAdminBase`; async re-queue for `failed` or missing-file documents |
 
 ## Settings
 
@@ -72,4 +74,6 @@ flowchart LR
 - `generate_pdf()` renders the pinned `template` row's source inside `environment_for_model(type(template))`, so historical invoices keep their exact template version while resolving `{% extends %}` inside the current tenant schema.
 - WeasyPrint's `url_fetcher` allows only `data:` URIs and configured static/storage assets; external URLs are rejected.
 - `TaxRate` stores a `Decimal` percentage; calculation and rounding are deferred to a separate tax-regime issue.
+- `render_document_pdf` overrides `autoretry_for = ()` so permanent errors (`InvalidPayloadError`, `TemplateRenderError`) immediately mark `render_status = failed` without retrying; transient errors (`RenderEngineError`, `OSError`) retry up to 3 times with backoff and mark `failed` on exhaustion.
+- Upload paths delegate via `AbstractBillingFinancialDocument.DOCUMENT_UPLOAD_TO` (default: `{schema_name}/billing/{doc_type}s/{year}/{pk}.pdf`) and never use the document number (which may contain `/`).
 - Sample host migrations live in `sample_project/db_migrations/billing/`.
