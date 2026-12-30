@@ -2,8 +2,9 @@
 Private admin registrations for saved billing data and issued documents.
 """
 
+import typing
+
 from django.contrib import admin, messages
-from django.core.files.base import ContentFile
 
 from core.apps.billing import (
     get_document_series_model,
@@ -14,8 +15,6 @@ from core.apps.billing import (
     get_receipt_model,
     get_tax_rate_model,
 )
-from core.apps.billing.constants import BillingRenderStatus
-from core.apps.billing.rendering import BillingRenderError, generate_pdf
 from core.libraries.admin_settings.sites import private_admin_site
 from core.utils.admin import CoreAdminBase
 
@@ -26,6 +25,11 @@ InvoiceTemplate = get_invoice_template_model()
 DocumentSeries = get_document_series_model()
 Invoice = get_invoice_model()
 Receipt = get_receipt_model()
+
+if typing.TYPE_CHECKING:
+    from django.db import models
+
+    from core.apps.billing.models_abstract import AbstractBillingFinancialDocument
 
 
 @admin.register(Party, site=private_admin_site)
@@ -85,48 +89,40 @@ class DocumentSeriesAdmin(CoreAdminBase):
 
 class IssuedDocumentAdmin(CoreAdminBase):
     """
-    Allow viewing issued documents and regenerating their stored PDF.
+    Allow viewing issued documents and re-queuing failed or missing-file PDF renders.
     """
 
-    actions = ("generate_pdf_action",)
+    actions = ("requeue_render_action",)
 
-    @admin.action(description="Generate PDF")
-    def generate_pdf_action(self, request, queryset) -> None:
+    @admin.action(description="Re-queue PDF render (failed or missing file)")
+    def requeue_render_action(
+        self,
+        request,
+        queryset: "models.QuerySet[AbstractBillingFinancialDocument]",
+    ) -> None:
         """
-        Render PDF bytes for each selected invoice or receipt and store them.
+        Enqueue async PDF rendering for selected documents that failed or lack a file.
         """
-        succeeded = 0
-        failed = 0
-        for doc in queryset.select_related("template"):
-            try:
-                pdf_bytes = generate_pdf(doc.DOC_TYPE, doc.payload, doc.template)
-            except BillingRenderError as exc:
-                doc.render_status = BillingRenderStatus.FAILED
-                doc.render_error = str(exc)
-                doc.save(update_fields=["render_status", "render_error", "modified"])
-                failed += 1
+        queued = 0
+        skipped = 0
+        for doc in queryset:
+            if not doc.needs_render_requeue():
+                skipped += 1
                 continue
+            doc.enqueue_render_document()
+            queued += 1
 
-            filename = f"{doc.number or doc.pk}.pdf"
-            doc.document.save(filename, ContentFile(pdf_bytes), save=False)
-            doc.render_status = BillingRenderStatus.READY
-            doc.render_error = ""
-            doc.save(
-                update_fields=["document", "render_status", "render_error", "modified"]
-            )
-            succeeded += 1
-
-        if succeeded:
+        if queued:
             self.message_user(
                 request,
-                f"Generated PDF for {succeeded} document(s).",
+                f"Queued PDF rendering for {queued} document(s).",
                 level=messages.SUCCESS,
             )
-        if failed:
+        if skipped:
             self.message_user(
                 request,
-                f"Failed to generate PDF for {failed} document(s). Check render_error.",
-                level=messages.ERROR,
+                f"Skipped {skipped} document(s) already ready with a stored PDF.",
+                level=messages.INFO,
             )
 
     @admin.display(description="Document")

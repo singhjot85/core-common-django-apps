@@ -1,7 +1,7 @@
 ---
 kind: app
-status: draft
-verified-against: 6980675 2026-12-30
+status: verified
+verified-against: 0293bce 2026-12-30
 ---
 # Billing
 
@@ -75,5 +75,5 @@ flowchart LR
 - WeasyPrint's `url_fetcher` allows only `data:` URIs and configured static/storage assets; external URLs are rejected.
 - `TaxRate` stores a `Decimal` percentage; calculation and rounding are deferred to a separate tax-regime issue.
 - `render_document_pdf` overrides `autoretry_for = ()` so permanent errors (`InvalidPayloadError`, `TemplateRenderError`) immediately mark `render_status = failed` without retrying; transient errors (`RenderEngineError`, `OSError`) retry up to 3 times with backoff and mark `failed` on exhaustion.
-- Upload paths use `billing_document_upload_to()` (`{schema_name}/billing/{doc_type}s/{year}/{pk}.pdf`) and never use the document number (which may contain `/`).
+- Upload paths delegate via `AbstractBillingFinancialDocument.DOCUMENT_UPLOAD_TO` (default: `{schema_name}/billing/{doc_type}s/{year}/{pk}.pdf`) and never use the document number (which may contain `/`).
 - Sample host migrations live in `sample_project/db_migrations/billing/`.
