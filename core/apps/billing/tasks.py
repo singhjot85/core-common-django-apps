@@ -1,5 +1,5 @@
 """
-Thin Celery task wrappers for asynchronous billing PDF rendering.
+Thin Celery task wrappers for asynchronous billing PDF rendering and delivery.
 """
 
 import logging
@@ -9,7 +9,7 @@ from celery import shared_task
 from django.conf import settings
 from django.db import connection
 
-from core.apps.billing import get_invoice_model, get_receipt_model
+from core.apps.billing import app_settings, get_invoice_model, get_receipt_model
 from core.apps.billing.constants import BillingDocumentType
 from core.apps.billing.models_abstract import truncate_render_error
 from core.apps.billing.rendering.exceptions import TRANSIENT_RENDER_ERRORS
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 RENDER_TASK_PATH = "core.apps.billing.tasks.render_document_pdf"
+SEND_EMAIL_TASK_PATH = "core.apps.billing.tasks.send_document_email"
 MAX_RENDER_RETRIES = 3
 BASE_RETRY_BACKOFF_SECONDS = 30
 MAX_RETRY_BACKOFF_SECONDS = 300
@@ -51,7 +52,21 @@ def get_retry_countdown(retries: int) -> int:
     return min(BASE_RETRY_BACKOFF_SECONDS * (2**retries), MAX_RETRY_BACKOFF_SECONDS)
 
 
-def render_document(doc_type: str, doc_id: str) -> bool:
+def should_send_email_after_render(send_email: bool | None) -> bool:
+    """
+    Resolve auto-email dispatch precedence: runtime flag overrides app setting.
+    """
+    if send_email is not None:
+        return bool(send_email)
+    return bool(app_settings.AUTO_SEND_EMAIL_ON_RENDER)
+
+
+def render_document(
+    doc_type: str,
+    doc_id: str,
+    *,
+    send_email: bool | None = None,
+) -> bool:
     """
     Load one billing document and delegate rendering to its model method.
     """
@@ -64,7 +79,10 @@ def render_document(doc_type: str, doc_id: str) -> bool:
             connection.schema_name,
         )
         return False
-    return doc.render_document()
+    rendered = doc.render_document()
+    if rendered and should_send_email_after_render(send_email):
+        doc.enqueue_send_email()
+    return rendered
 
 
 @shared_task(
@@ -74,15 +92,17 @@ def render_document(doc_type: str, doc_id: str) -> bool:
     max_retries=MAX_RENDER_RETRIES,
     autoretry_for=(),
 )
-def render_document_pdf(self, doc_type: str, doc_id: str) -> bool:
+def render_document_pdf(
+    self,
+    doc_type: str,
+    doc_id: str,
+    send_email: bool | None = None,
+) -> bool:
     """
     Tenant-aware Celery task that renders one billing document with backoff retries.
-
-    Overrides ``TenantAwareTask.autoretry_for`` so permanent errors never retry.
-    Marks the document ``failed`` only after the final transient retry fails.
     """
     try:
-        return render_document(doc_type, doc_id)
+        return render_document(doc_type, doc_id, send_email=send_email)
     except TRANSIENT_RENDER_ERRORS as exc:
         retries = self.request.retries
         if retries >= self.max_retries:
@@ -108,6 +128,29 @@ def render_document_pdf(self, doc_type: str, doc_id: str) -> bool:
             countdown,
         )
         raise self.retry(exc=exc, countdown=countdown) from exc
+
+
+@shared_task(
+    bind=True,
+    name=SEND_EMAIL_TASK_PATH,
+    queue=settings.CELERY_QUEUE_HEAVY,
+    max_retries=MAX_RENDER_RETRIES,
+    autoretry_for=(),
+)
+def send_document_email(self, doc_type: str, doc_id: str) -> bool:
+    """
+    Tenant-aware Celery task that delegates email delivery to the document model.
+    """
+    doc = get_document_model(doc_type).load_for_render(doc_id)
+    if doc is None:
+        LOGGER.warning(
+            "billing.email missing doc_type=%s doc_id=%s schema=%s",
+            doc_type,
+            doc_id,
+            connection.schema_name,
+        )
+        return False
+    return doc.deliver_document_email()
 
 
 def render_pending_documents(

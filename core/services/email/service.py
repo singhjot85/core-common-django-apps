@@ -169,6 +169,9 @@ class BaseEmailService(BaseService, abc.ABC):
         if input_data.html_body:
             message.attach_alternative(input_data.html_body, "text/html")
 
+        for attachment in input_data.attachments:
+            message.attach(attachment.filename, attachment.content, attachment.mimetype)
+
         return message
 
     def failure_contract(

@@ -4,7 +4,7 @@ Domain-agnostic email delivery service, contracts, and backends.
 
 from typing import Any
 
-from .contracts import EmailInput, EmailOutput
+from .contracts import EmailAttachment, EmailInput, EmailOutput
 from .service import BaseEmailService, EmailService, MockEmailService
 
 
@@ -15,6 +15,7 @@ def get_email_service(*args: Any, **kwargs: Any) -> BaseEmailService:
 
 __all__ = [
     "BaseEmailService",
+    "EmailAttachment",
     "EmailInput",
     "EmailOutput",
     "EmailService",

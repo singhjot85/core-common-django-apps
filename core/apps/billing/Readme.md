@@ -1,7 +1,7 @@
 ---
 kind: app
-status: draft
-verified-against:
+status: verified
+verified-against: 1a1c41f 2026-12-31
 ---
 # Billing
 
@@ -65,11 +65,12 @@ flowchart LR
 | Surface | Signature / Path | Notes |
 | --- | --- | --- |
 | Model getters | `get_party_model()`, `get_party_tax_id_model()`, `get_tax_rate_model()`, `get_invoice_template_model()`, `get_document_series_model()`, `get_invoice_model()`, `get_receipt_model()` | Exported from `core.apps.billing` |
-| Schemas | `core.apps.billing.schemas` (`PAYLOAD_SCHEMA_REGISTRY`, `InvoicePayload`, `ReceiptPayload`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) registered via `ClassRegistry` |
-| Services | `issue_invoice()`, `issue_receipt()`, `resolve_party_snapshot()`, `calculate_invoice_lines_and_totals()` | In `core.apps.billing.services`; atomic issuance, idempotency, flat-percentage tax calculation |
+| Schemas | `core.apps.billing.schemas` (`PAYLOAD_SCHEMA_REGISTRY`, `InvoicePayload`, `ReceiptPayload`, `PaymentInfo`, `PartyRefInput`, `Address`, `TaxId`, `PartySnapshot`, `Line`, `TaxLine`, `Totals`) | Frozen Pydantic v2 models (`extra="forbid"`, `Decimal` money) registered via `ClassRegistry` |
+| Services | `issue_invoice()`, `issue_receipt()`, `receipt_id_for_payment_ref()`, `resolve_party_snapshot()`, `calculate_invoice_lines_and_totals()` | In `core.apps.billing.services`; atomic issuance, deterministic `uuid5` receipt IDs, overpayment rejection, idempotency |
+| Utils | `generate_and_deliver_invoice()`, `generate_and_deliver_receipt()` | In `core.apps.billing.utils`; delegates to `get_billing_service()` with default billing hooks |
 | Generator | `generate_pdf(doc_type, payload, template) -> bytes` | In `core.apps.billing.rendering.generator`; raises `InvalidPayloadError`, `TemplateRenderError`, or `RenderEngineError` |
-| Render tasks | `render_document(doc_type, doc_id)`, `render_document_pdf`, `render_pending_documents(batch_size, min_age_seconds)` | In `core.apps.billing.tasks`; tenant-aware async rendering and cron-ready batch helper |
-| Enqueue helper | `doc.enqueue_render_document(idempotency_key=None)` | Method on `AbstractBillingFinancialDocument`; dispatches `render_document_pdf` via `queue_task(on_commit=True)` |
+| Render tasks | `render_document(doc_type, doc_id, send_email=None)`, `render_document_pdf`, `send_document_email`, `render_pending_documents(batch_size, min_age_seconds)` | In `core.apps.billing.tasks`; tenant-aware async rendering, optional email delivery, and batch helper |
+| Enqueue helper | `doc.enqueue_render_document(idempotency_key=None, send_email=None)`, `doc.enqueue_send_email(idempotency_key=None)` | Methods on `AbstractBillingFinancialDocument`; dispatch via `queue_task(on_commit=True)` |
 | Filters | `babel`-based `money`, `date`, `number` | Registered on `InvoiceTemplate.additional_jinja_filters()` |
 | Admin & CLI | `IssuedDocumentAdmin.requeue_render_action`, `requeue_billing_renders` | Registered on `private_admin_site` via `CoreAdminBase`; async re-queue for `failed` or missing-file documents |
 
@@ -82,7 +83,7 @@ All endpoints require authentication (`IsAuthenticated`) and are tenant-scoped b
 | `GET` / `PATCH` / `DELETE` | `/api/billing/parties/{id}/` | Retrieve, update, or soft-delete a party |
 | `GET` / `POST` | `/api/billing/parties/{id}/tax-ids/` | List and add encrypted tax IDs for a party |
 | `GET` / `POST` | `/api/billing/tax-rates/` | List (`?country=`, `?issuer=`, `?is_active=`, `?tax_type=`) and create |
-| `GET` / `PATCH` | `/api/billing/tax-rates/{id}/` | Retrieve or update only `name`, `valid_to`, `is_active` (immutable fields rejected with `400`) |
+| `GET` / `PATCH` | `/api/billing/tax-rates/{id}/` | Retrieve or update only `valid_to`, `is_active` (immutable fields including `name` rejected with `400`) |
 | `GET` / `POST` | `/api/billing/templates/` | List (`?doc_type=`, `?name=`, `?is_active=`) and create a new version |
 | `GET` | `/api/billing/templates/{id}/` | Retrieve; no PUT/PATCH/DELETE (`405`) |
 | `GET` / `POST` | `/api/billing/series/` | List (`?doc_type=`, `?issuer=`) and create numbering series |
@@ -91,11 +92,13 @@ All endpoints require authentication (`IsAuthenticated`) and are tenant-scoped b
 | `GET` | `/api/billing/invoices/{id}/` | Retrieve (includes `payload`); no PUT/PATCH/DELETE (`405`) |
 | `GET` | `/api/billing/invoices/{id}/pdf/` | Download stored PDF (`302` signed URL / `FileResponse`, `202` pending/missing, `409` failed) |
 | `POST` | `/api/billing/invoices/{id}/rerender/` | Staff only (`IsAdminUser`); re-queues `failed` or missing-file render (`202`) |
-| `POST` | `/api/billing/receipts/` | Issue receipt (optional `invoice` auto-fills refs; client `id` idempotency; duplicate `payment_ref` -> `409`) |
+| `POST` | `/api/billing/invoices/{id}/send/` | Queue email delivery for a `ready` invoice PDF (`202`, `409` if not ready) |
+| `POST` | `/api/billing/receipts/` | Issue receipt (optional `invoice` auto-fills refs; deterministic `uuid5` from `payment_ref`; matching replay -> `200`, conflict -> `409`, overpayment -> `400`) |
 | `GET` | `/api/billing/receipts/` | List (`?invoice=`, `?recipient=`, `?issuer=`, `?payment_ref=`, `?issued_after=`, `?issued_before=`) |
 | `GET` | `/api/billing/receipts/{id}/` | Retrieve (includes `payload`); no PUT/PATCH/DELETE (`405`) |
 | `GET` | `/api/billing/receipts/{id}/pdf/` | Shared PDF download behavior |
 | `POST` | `/api/billing/receipts/{id}/rerender/` | Staff only; shared rerender behavior |
+| `POST` | `/api/billing/receipts/{id}/send/` | Queue email delivery for a `ready` receipt PDF (`202`, `409` if not ready) |
 
 ## Settings
 
@@ -103,6 +106,8 @@ All endpoints require authentication (`IsAuthenticated`) and are tenant-scoped b
 | --- | --- | --- | --- | --- |
 | `TEMPLATES_DIR` | `Settings` | `str` | `""` | Optional override dir for default billing templates (defaults to `CORE_APP_DIR/billing/templates_default`) |
 | `RENDER_TIMEOUT_SECONDS` | `Settings` | `int` | `15` | Hard time limit in seconds for WeasyPrint PDF rendering |
+| `AUTO_SEND_EMAIL_ON_RENDER` | `Settings` | `bool` | `False` | Auto-enqueue `send_document_email` after render succeeds (overridden by runtime `send_email` flag) |
+| `EMAIL_TEMPLATE_KEY` | `Settings` | `str` | `""` | Optional `EmailTemplate` interface_type used for billing PDF email delivery |
 
 ## Gotchas
 - `DocumentSeries.allocate_number()` locks and advances its row in a transaction; saving a document with `issued_at` set and no number allocates one.

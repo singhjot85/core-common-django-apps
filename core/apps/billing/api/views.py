@@ -553,6 +553,42 @@ class BaseDocumentViewSet(
             status=status.HTTP_202_ACCEPTED,
         )
 
+    @extend_schema(
+        request=None,
+        responses={
+            202: BillingStatusResponseSerializer,
+            404: OpenApiResponse(description="Document not found."),
+            409: BillingStatusResponseSerializer,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="send")
+    def send(self, request: "Request", pk: str | None = None) -> Response:
+        """
+        Queue email delivery for a document whose PDF is already ``ready``.
+
+        Returns ``409`` if the PDF is not ready or its stored file is missing.
+        """
+        doc: AbstractBillingFinancialDocument = self.get_object()
+        if not doc.has_ready_file():
+            return Response(
+                {
+                    "detail": "Document PDF must be ready before sending by email.",
+                    "code": "pdf_not_ready",
+                    "render_status": doc.render_status,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        doc.enqueue_send_email(
+            idempotency_key=f"billing-email-manual:{connection.schema_name}:{doc.DOC_TYPE}:{doc.pk}:{timezone.now().timestamp()}"
+        )
+        return Response(
+            {
+                "detail": "Document email delivery queued.",
+                "render_status": doc.render_status,
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
 
 def _serve_ready_pdf(doc: "AbstractBillingFinancialDocument") -> HttpResponse:
     """

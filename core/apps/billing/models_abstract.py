@@ -16,6 +16,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 from model_utils.models import SoftDeletableModel
 
+from core.apps.billing import app_settings
 from core.apps.billing.rendering.exceptions import (
     PERMANENT_RENDER_ERRORS,
     TRANSIENT_RENDER_ERRORS,
@@ -24,6 +25,13 @@ from core.apps.billing.rendering.filters import BILLING_JINJA_FILTERS
 from core.apps.billing.rendering.generator import generate_pdf
 from core.apps.scheduling.utils import queue_task
 from core.apps.security.database import EncryptedCharField, EncryptedFieldModelMixin
+from core.services.billing import (
+    BillingDeliveryOptions,
+    BillingDocumentResult,
+    BillingHooks,
+    BillingRecipient,
+    get_billing_service,
+)
 from core.utils.models import BaseModel, BaseTemplateModel
 
 from .constants import (
@@ -514,7 +522,12 @@ class AbstractBillingFinancialDocument(BaseModel):
             stats["ready" if rendered else "failed"] += 1
         return stats
 
-    def enqueue_render_document(self, *, idempotency_key: str | None = None) -> None:
+    def enqueue_render_document(
+        self,
+        *,
+        idempotency_key: str | None = None,
+        send_email: bool | None = None,
+    ) -> None:
         """
         Queue asynchronous PDF rendering for this document after transaction commit.
         """
@@ -523,13 +536,129 @@ class AbstractBillingFinancialDocument(BaseModel):
             if idempotency_key is not None
             else f"billing-render:{connection.schema_name}:{self.DOC_TYPE}:{self.pk}"
         )
+        task_kwargs: dict[str, object] = {
+            "doc_type": self.DOC_TYPE,
+            "doc_id": str(self.pk),
+            "on_commit": True,
+            "idempotency_key": key,
+        }
+        if send_email is not None:
+            task_kwargs["send_email"] = send_email
         queue_task(
             "core.apps.billing.tasks.render_document_pdf",
+            **task_kwargs,
+        )
+
+    def enqueue_send_email(
+        self,
+        *,
+        idempotency_key: str | None = None,
+    ) -> None:
+        """
+        Queue asynchronous email delivery for this rendered document after commit.
+        """
+        key = (
+            idempotency_key
+            if idempotency_key is not None
+            else f"billing-email:{connection.schema_name}:{self.DOC_TYPE}:{self.pk}"
+        )
+        queue_task(
+            "core.apps.billing.tasks.send_document_email",
             doc_type=self.DOC_TYPE,
             doc_id=str(self.pk),
             on_commit=True,
             idempotency_key=key,
         )
+
+    def build_service_result(self, *, created: bool = False):
+        """
+        Convert this document into a domain-agnostic ``BillingDocumentResult``.
+        """
+        total = getattr(self, "grand_total", None)
+        if total is None:
+            total = getattr(self, "amount_paid", "0")
+        return BillingDocumentResult(
+            doc_type=str(self.DOC_TYPE),
+            doc_id=str(self.pk),
+            number=self.number,
+            created=created,
+            render_status=self.render_status,
+            currency=self.currency,
+            total=str(total),
+            already_sent=self.sent_at is not None,
+            pdf_filename=f"{self.DOC_TYPE}-{self.number or self.pk}.pdf",
+        )
+
+    def read_stored_pdf_bytes(self) -> bytes | None:
+        """
+        Read stored PDF bytes from Django storage when the file exists.
+        """
+        if not self.document.name:
+            return None
+        with self.document.open("rb") as handle:
+            return handle.read()
+
+    def get_signed_pdf_url(self) -> str | None:
+        """
+        Return the storage URL for this document PDF when available.
+        """
+        if not self.document.name:
+            return None
+        try:
+            return self.document.storage.url(self.document.name)
+        except Exception:
+            return None
+
+    def deliver_document_email(self) -> bool:
+        """
+        Deliver this ready document to ``payload.recipient.email`` via ``BillingService``.
+
+        Never alters ``render_status``. Sets ``sent_at`` only after at least one
+        successful email dispatch.
+        """
+        if self.render_status != BillingRenderStatus.READY or not self.has_ready_file():
+            LOGGER.info(
+                "billing.email skipped doc_type=%s doc_id=%s schema=%s reason=not_ready",
+                self.DOC_TYPE,
+                self.pk,
+                connection.schema_name,
+            )
+            return False
+
+        if self.sent_at is not None:
+            LOGGER.info(
+                "billing.email skipped doc_type=%s doc_id=%s schema=%s reason=already_sent",
+                self.DOC_TYPE,
+                self.pk,
+                connection.schema_name,
+            )
+            return True
+
+        recipient_data = self.payload.get("recipient") or {}
+        delivery = BillingDeliveryOptions(
+            enabled=True,
+            recipients=[
+                BillingRecipient(
+                    email=str(recipient_data.get("email") or ""),
+                    role="recipient",
+                    name=recipient_data.get("name"),
+                )
+            ],
+            template_key=app_settings.EMAIL_TEMPLATE_KEY or None,
+            locale=str(self.payload.get("locale") or ""),
+        )
+        hooks = BillingHooks(get_signed_url=lambda _res: self.get_signed_pdf_url())
+        results = get_billing_service().deliver_existing(
+            self.build_service_result(),
+            delivery,
+            pdf_bytes=self.read_stored_pdf_bytes(),
+            hooks=hooks,
+        )
+        if any(r.success and not r.skipped for r in results):
+            self.sent_at = timezone.now()
+            self.save(update_fields=["sent_at", "modified"])
+            return True
+        return False
 
 
 class AbstractBillingInvoice(AbstractBillingFinancialDocument):
