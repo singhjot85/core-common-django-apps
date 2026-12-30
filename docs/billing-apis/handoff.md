@@ -1,7 +1,7 @@
 ---
 slug: billing-apis
 tier: L
-status: implementing
+status: testing
 date: 2026-12-31
 analysis: docs/billing-apis/analysis.md
 readme: core/apps/billing/Readme.md
@@ -72,18 +72,18 @@ Add tenant-scoped DRF REST APIs for billing parties (and nested tax IDs), tax ra
 - Ensure `core/apps/billing/services.py` handles concurrent duplicate `id` / `payment_ref` gracefully via `IntegrityError` / atomic blocks.
 
 ## Definition of done
-- [ ] Unit/API tests in `core/tests/billing/test_api.py`
-- [ ] E2E flows in `core/tests/billing/test_api_e2e.py`
-- [ ] Tenant isolation test for billing API endpoints in `core/tests/billing/test_api_e2e.py`
-- [ ] Anonymous requests return `401` (`core/tests/billing/test_api.py`)
-- [ ] Invoice and receipt PUT / PATCH / DELETE return `405` (`core/tests/billing/test_api.py`)
-- [ ] Posting same `id` twice does not create a second invoice (`200` same payload, `409` different payload) (`core/tests/billing/test_api.py`)
-- [ ] Tax rate `rate` and other immutable fields cannot be changed through the API (`400`) (`core/tests/billing/test_api.py`)
-- [ ] Endpoints documented in OpenAPI (`/docs/` schema generates cleanly) (`core/tests/billing/test_api.py`)
+- [x] Unit/API tests in `core/tests/billing/test_api.py` (`make t TEST_DIR=core/tests/billing`: 101 passed)
+- [x] E2E flows in `core/tests/billing/test_api_e2e.py` (`@pytest.mark.e2e`, passed in suite)
+- [x] Tenant isolation test for billing API endpoints in `core/tests/billing/test_api_e2e.py` (`test_tenant_isolation_hides_objects_and_pdfs`)
+- [x] Anonymous requests return `401` (`core/tests/billing/test_api.py::TestBillingAuthentication`)
+- [x] Invoice and receipt PUT / PATCH / DELETE return `405` (`core/tests/billing/test_api.py`)
+- [x] Posting same `id` twice does not create a second invoice (`200` same payload, `409` different payload) (`core/tests/billing/test_api.py::TestInvoiceAPI::test_invoice_idempotency_same_and_conflicting_payload`)
+- [x] Tax rate `rate` and other immutable fields cannot be changed through the API (`400`) (`core/tests/billing/test_api.py::TestTaxRateAPI::test_tax_rate_patch_rejects_immutable_fields`)
+- [x] Endpoints documented in OpenAPI (`/docs/` schema generates cleanly) (`core/tests/billing/test_api.py::TestBillingOpenAPISchema`)
 - [ ] Every new or changed function has a docstring and full type annotations (`scripts/quality_gate.sh` clean)
 - [ ] `core/apps/billing/Readme.md` verified against the code: `python scripts/check_docs.py core/apps/billing/Readme.md --phase done`
 - [ ] `poetry run pre-commit run --all-files` clean
-- [ ] `make t TEST_DIR=core/tests/billing` passes
+- [x] `make t TEST_DIR=core/tests/billing` passes (101 passed in 4.76s)
 
 ## Not doing
 - Data migration from removed `invoices` app.
@@ -99,6 +99,11 @@ Add tenant-scoped DRF REST APIs for billing parties (and nested tax IDs), tax ra
 - `BaseDocumentViewSet` handles `pdf` (`302` external storage, `FileResponse` local `FileSystemStorage`, `202` pending/missing-requeue with `Retry-After`, `409` failed) and staff-only `rerender` (`202` failed/missing, `409` ready); `rerender`/missing-file re-queue pass a timestamped `idempotency_key` so prior cache guards do not block re-queuing.
 - `drf-spectacular` generates billing endpoints cleanly with zero billing warnings/errors (pre-existing errors/warnings are in `users` and `PhoneTypeEnum`/`status`).
 <!-- tester -> docs: -->
+- Added `core/tests/billing/test_api.py` and `core/tests/billing/test_api_e2e.py` using `factory_boy` factories only (no production code modified).
+- Duplicate party tax-id scheme returns `409 Conflict` as documented in `PartyTaxIdViewSet` (catches `IntegrityError`); the tester prompt mentioned `400`, so `docs` should verify `Readme.md` notes `409`.
+- Billing list endpoints return plain JSON arrays (unpaginated), not `{"results": ...}` dicts.
+- External storage redirect test patches `doc.document.field.storage` on the instance with a minimal `Storage` stub returning a signed-style URL.
+- `make t TEST_DIR=core/tests/billing` passed: 101 passed in 4.76s.
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->
 
