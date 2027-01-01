@@ -8,10 +8,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from django.contrib import admin
 from django.test import Client, RequestFactory
 from django_tenants.utils import schema_context
 
+from core.libraries.admin_settings.sites import private_admin_site
 from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.admin_views import rules_list_view
 from core.libraries.rules_engine.factories import RuleEngineRulesFactory
@@ -26,20 +26,10 @@ from core.libraries.rules_engine.tests.admin_ui.conftest import (
     make_threshold_rule_definition,
     post_json,
 )
-from core.tests.conftest import other_tenant_host, other_tenant_schema_name, tenant_host
-
-_PRIVATE_ADMIN_XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "RuleEngineRulesAdmin is registered on default admin.site instead of "
-        "private_admin_site, and admin.py/admin_views.py/workbench.html hardcode "
-        "the 'admin:' URL namespace."
-    ),
-)
+from core.tests.conftest import other_tenant_schema_name, tenant_host
 
 
 @pytest.mark.django_db
-@_PRIVATE_ADMIN_XFAIL
 class TestDryRunAndTrace:
     """
     Verify saved and candidate dry-run evaluation, error envelopes, and trace auth.
@@ -176,40 +166,39 @@ class TestSecurityTenantAndCsrf:
     Verify authentication, cross-tenant 404 isolation, public rejection, and CSRF.
     """
 
-    @_PRIVATE_ADMIN_XFAIL
     def test_cross_tenant_rule_uuid_returns_404(
         self,
         admin_client_all: tuple[Any, Any],
-        second_tenant: Any,
+        other_tenant_admin_client: tuple[Any, Any, str],
     ) -> None:
         """
         Accessing another tenant's rule UUID returns 404 across admin endpoints.
         """
-        client, _ = admin_client_all
+        client_a, _ = admin_client_all
+        client_b, _, host_b = other_tenant_admin_client
         with schema_context(other_tenant_schema_name):
             other_rule = RuleEngineRulesFactory(name="secret-tenant-b-rule")
 
-        detail_resp = client.get(
+        detail_resp = client_a.get(
             admin_url("workbench_rule_detail", other_rule.pk),
             HTTP_HOST=tenant_host,
         )
         dry_run_resp = post_json(
-            client,
+            client_a,
             admin_url("workbench_rule_dry_run", other_rule.pk),
             {"payload": {}},
             host=tenant_host,
         )
         # Confirm it exists under its own tenant host.
-        own_resp = client.get(
+        own_resp = client_b.get(
             admin_url("workbench_rule_detail", other_rule.pk),
-            HTTP_HOST=other_tenant_host,
+            HTTP_HOST=host_b,
         )
 
         assert detail_resp.status_code == 404
         assert dry_run_resp.status_code == 404
         assert own_resp.status_code == 200
 
-    @_PRIVATE_ADMIN_XFAIL
     def test_anonymous_and_non_staff_are_redirected_to_login(
         self,
         make_staff_client: Any,
@@ -231,7 +220,6 @@ class TestSecurityTenantAndCsrf:
         assert anon_api.status_code == 302
         assert non_staff_api.status_code == 302
 
-    @_PRIVATE_ADMIN_XFAIL
     def test_csrf_enforced_on_mutating_posts(
         self,
         make_staff_client: Any,
@@ -276,14 +264,13 @@ class TestSecurityTenantAndCsrf:
             "/admin/rules_engine/ruleenginerules/workbench/api/rules/"
         )
         request.user = user
-        model_admin = admin.site._registry[get_rule_model()]
+        model_admin = private_admin_site._registry[get_rule_model()]
 
         with schema_context("public"):
             response = rules_list_view(request, model_admin)
 
         assert response.status_code == 403
 
-    @_PRIVATE_ADMIN_XFAIL
     def test_viewer_only_denied_on_add_and_change_endpoints(
         self,
         make_staff_client: Any,

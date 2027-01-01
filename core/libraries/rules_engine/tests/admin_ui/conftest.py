@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django_tenants.utils import schema_context
 
 from core.apps.users.factories import UserFactory
 from core.libraries.rules_engine import get_rule_model
@@ -28,7 +29,11 @@ from core.libraries.rules_engine.tests.django.conftest import (
     second_tenant,
     tenant_schema,
 )
-from core.tests.conftest import other_tenant_host, tenant_host
+from core.tests.conftest import (
+    other_tenant_host,
+    other_tenant_schema_name,
+    tenant_host,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,7 +59,9 @@ def admin_url(suffix: str, *args: Any) -> str:
     Reverse a namespaced Django Admin URL for the active swappable rule model.
     """
     opts = get_rule_model()._meta
-    return reverse(f"admin:{opts.app_label}_{opts.model_name}_{suffix}", args=args)
+    return reverse(
+        f"private_admin:{opts.app_label}_{opts.model_name}_{suffix}", args=args
+    )
 
 
 def post_json(
@@ -131,10 +138,14 @@ def admin_client_all(
 @pytest.fixture
 def other_tenant_admin_client(
     second_tenant: Any,
-    make_staff_client: Callable[..., tuple[Client, Any]],
+    db: Any,
 ) -> tuple[Client, Any, str]:
     """
     Provide a staff client, user, and host header for the secondary test tenant.
     """
-    client, user = make_staff_client(*ALL_RULE_CODENAMES)
+    with schema_context(other_tenant_schema_name):
+        user = UserFactory(is_active=True, is_staff=True)
+        grant_rule_permissions(user, *ALL_RULE_CODENAMES)
+        client = Client()
+        client.force_login(user)
     return client, user, other_tenant_host

@@ -19,20 +19,10 @@ from core.libraries.rules_engine.tests.admin_ui.conftest import (
     admin_url,
     extract_workbench_config,
 )
-from core.tests.conftest import other_tenant_host, other_tenant_schema_name, tenant_host
-
-_PRIVATE_ADMIN_XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "RuleEngineRulesAdmin is registered on default admin.site instead of "
-        "private_admin_site, and admin.py/admin_views.py/workbench.html hardcode "
-        "the 'admin:' URL namespace."
-    ),
-)
+from core.tests.conftest import other_tenant_schema_name, tenant_host
 
 
 @pytest.mark.django_db
-@_PRIVATE_ADMIN_XFAIL
 class TestAdminEntryPoints:
     """
     Verify changelist, change-form, and workbench HTML entry points.
@@ -110,7 +100,6 @@ class TestAdminEntryPoints:
 
 
 @pytest.mark.django_db
-@_PRIVATE_ADMIN_XFAIL
 class TestMetadataAndCatalog:
     """
     Verify metadata discovery, filtering, numeric ordering, and tenant isolation.
@@ -135,7 +124,8 @@ class TestMetadataAndCatalog:
         assert data["ok"] is True
         assert "actions" in data["components"]
         assert "functions" in data["components"]
-        assert "strategies" in data["components"]
+        assert "inference_strategies" in data["components"]
+        assert "transition_policies" in data["components"]
         assert "conflict_policies" in data["components"]
         assert all(data["capabilities"].values())
         assert data["limits"]["max_snapshot_bytes"] > 0
@@ -202,23 +192,24 @@ class TestMetadataAndCatalog:
     def test_catalog_excludes_other_tenant_rules(
         self,
         admin_client_all: tuple[Any, Any],
-        second_tenant: Any,
+        other_tenant_admin_client: tuple[Any, Any, str],
     ) -> None:
         """
         Catalog listing only returns rules belonging to the request tenant schema.
         """
-        client, _ = admin_client_all
+        client_a, _ = admin_client_all
+        client_b, _, host_b = other_tenant_admin_client
         RuleEngineRulesFactory(name="tenant-a-only")
         with schema_context(other_tenant_schema_name):
             RuleEngineRulesFactory(name="tenant-b-only")
 
-        response_a = client.get(
+        response_a = client_a.get(
             admin_url("workbench_rules"),
             HTTP_HOST=tenant_host,
         )
-        response_b = client.get(
+        response_b = client_b.get(
             admin_url("workbench_rules"),
-            HTTP_HOST=other_tenant_host,
+            HTTP_HOST=host_b,
         )
 
         names_a = {entry["name"] for entry in response_a.json()["catalog"]}

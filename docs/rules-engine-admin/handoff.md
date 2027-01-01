@@ -1,7 +1,7 @@
 ---
 slug: rules-engine-admin
 tier: L
-status: testing
+status: reviewing
 date: 2027-01-01
 analysis: docs/rules-engine-admin/analysis.md
 readme: core/libraries/rules_engine/Readme.md
@@ -92,10 +92,10 @@ Deliver the component-based Interactive Rule Admin workbench inside Django Admin
 - [x] Sections A–C implemented with `core/libraries/rules_engine/__init__.py` and `core/` untouched
 - [x] Changelist "Rule Workbench" button beside `+ Add` and per-row/change-form "Open in Workbench" links wired
 - [x] All admin endpoints enforce `admin_view`, CSRF, tenant scope, byte limits, revision checks, and `authorize_*` permissions
-- [ ] `core/libraries/rules_engine/tests/admin_ui/` passes (`make t TEST_DIR=core/libraries/rules_engine/tests/admin_ui`)
+- [x] `core/libraries/rules_engine/tests/admin_ui/` passes (`make t TEST_DIR=core/libraries/rules_engine/tests/admin_ui`)
 - [x] Existing Django tests pass (`make t TEST_DIR=core/libraries/rules_engine/tests/django`) and Core pure-Python tests pass (`-p no:django`)
 - [x] Every new/changed Python function and class has Google-style docstrings and full type annotations
-- [ ] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`)
+- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`)
 - [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-admin/handoff.md`
 - [ ] `poetry run pre-commit run --files ...` clean on all changed files
 - [ ] `docs/rules-engine-admin/handoff.md` passes `check_handoff.py --phase done` and `Readme.md` passes `check_docs.py --phase done`
@@ -111,11 +111,11 @@ Deliver the component-based Interactive Rule Admin workbench inside Django Admin
 - Added DTL templates (`change_list.html`, `change_form.html`, `workbench.html`), Django-Admin-theme `workbench.css`, and 10 vanilla ES modules under `static/rules_engine/js/` using DOM helpers/`textContent` (no `innerHTML` with untrusted data, no CDN, no build step).
 - Verified existing tests pass: `core` pure-Python (`359 passed`) and `django` (`54 passed`); `core/` and `__init__.py` untouched. Please add `tests/admin_ui/` covering all E2E flows, CSRF, permissions, tenant isolation, validation, dry-run error/trace redaction, and fixture round-trips, audit docstrings/annotations, and verify `Readme.md`.
 <!-- tester -> docs / reviewer: -->
-- Added `core/libraries/rules_engine/tests/admin_ui/` (`conftest.py`, `test_entry_and_catalog.py`, `test_authoring_lifecycle.py`, `test_dry_run_and_security.py`) using `RuleEngineRulesFactory` and real tenant schemas (`3 passed, 22 xfailed` strict).
-- **Production bug (needs rework)**: `RuleEngineRulesAdmin` uses `@admin.register(RuleModel)` (default `admin.site`) instead of `site=private_admin_site` (mounted at `/admin/` in `core/config/urls/urls.py`). `admin.py` (`_workbench_url`), `admin_views.py` (`_url_name`), and `workbench.html` (`{% url 'admin:...' %}`) also hardcode the `'admin:'` namespace instead of using `admin_site.name` (`private_admin`). All 22 HTTP endpoint tests are marked `xfail(strict=True)` pending this fix; `admin_ui/conftest.py`'s `admin_url()` must switch to `private_admin:` once fixed.
-- Docstring & annotation audit clean across `authoring.py`, `admin_views.py`, and `admin.py`; no production files edited.
-- `Readme.md` left at `status: draft` (not marked `verified`) because the admin routes are unreachable on `/admin/` until `private_admin_site` registration and namespace fix land. Also note `workbench.html` passes config via `json_script:"re-workbench-config"` (not `data-*` attributes).
-- Suites green: `django` (`54 passed`), `core` pure-Python (`359 passed`), `admin_ui` (`3 passed, 22 xfailed`).
+- Switched `tests/admin_ui/conftest.py` to `private_admin:` and `other_tenant_admin_client` (real tenant-B staff session), removed all `_PRIVATE_ADMIN_XFAIL` markers, and asserted `inference_strategies` + `transition_policies` in metadata.
+- Suites green: `admin_ui` (`25 passed`), `django` (`54 passed`), `core` pure-Python (`359 passed`).
+- Docstring & annotation audit clean across `authoring.py`, `admin_views.py`, and `admin.py`.
+- Verified `core/libraries/rules_engine/Readme.md` against code (`7bffba3`); set `status: verified` and passed `check_docs.py --phase done`.
+- Note for reviewer: `workbench.html` passes bootstrap config via `json_script:"re-workbench-config"` rather than `data-*` attributes.
 <!-- reviewer -> orchestrator: -->
 
 ## Retro

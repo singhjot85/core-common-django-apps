@@ -24,18 +24,8 @@ from core.libraries.rules_engine.tests.admin_ui.conftest import (
 )
 from core.tests.conftest import tenant_host
 
-_PRIVATE_ADMIN_XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "RuleEngineRulesAdmin is registered on default admin.site instead of "
-        "private_admin_site, and admin.py/admin_views.py/workbench.html hardcode "
-        "the 'admin:' URL namespace."
-    ),
-)
-
 
 @pytest.mark.django_db
-@_PRIVATE_ADMIN_XFAIL
 class TestAuthoringLifecycle:
     """
     Verify draft create, detail, lossless save, revision conflict, and immutability.
@@ -222,7 +212,6 @@ class TestValidationAndCandidate:
         with pytest.raises(RulePermissionError):
             authoring_service.validate_candidate(viewer, rule={})
 
-    @_PRIVATE_ADMIN_XFAIL
     def test_validate_draft_and_candidate_endpoints_return_issues(
         self,
         admin_client_all: tuple[Any, Any],
@@ -267,7 +256,6 @@ class TestValidationAndCandidate:
 
 
 @pytest.mark.django_db
-@_PRIVATE_ADMIN_XFAIL
 class TestPublishCloneRetire:
     """
     Verify publish, clone, and retire lifecycle endpoints and permissions.
