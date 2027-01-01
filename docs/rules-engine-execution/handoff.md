@@ -1,0 +1,117 @@
+---
+slug: rules-engine-execution
+tier: L
+status: active
+date: 2027-01-01
+analysis: docs/rules-engine-execution/analysis.md
+readme: core/libraries/rules_engine/Readme.md
+---
+# rules-engine-execution
+
+## Constraints
+- Implement only issue #93 (Core Engine — 2: Execution) built on Core 1 (#92) under `core/libraries/rules_engine/core/`.
+- Keep the outer `core/libraries/rules_engine/` package root clean and reserved for Django integration (#94).
+- Zero Django, ORM, database, cache, or domain-app imports inside `core/libraries/rules_engine/core/`.
+- All 8 built-in actions (`set`, `append`, `append_unique`, `extend`, `increment`, `merge`, `remove`, `raise`) and 3 conflict policies (`last_write_win`, `first_write_win`, `raise_on_conflict`).
+- Multi-agent relay: Implementer -> Testing & Docstring Agent -> Read-only Reviewer Agent.
+- Clean, DRY code; small single-purpose functions; full type annotations with `TYPE_CHECKING` imports; Google-style docstrings.
+- Do not push unless explicitly asked.
+
+## Goal
+Deliver the pure-Python workflow compiler, execution runtime, registries, budget, conflict/mutation management, tracing, and `RuleEngine` facade for issue #93, verified by comprehensive tests, docstrings, Readme verification, and read-only review.
+
+## Decisions
+- D1: Structure all Core 2 modules under `core/libraries/rules_engine/core/` and tests under `core/libraries/rules_engine/tests/core/`.
+- D2: Ship all 8 built-in actions (`set`, `append`, `append_unique`, `extend`, `increment`, `merge`, `remove`, `raise`).
+- D3: Ship `last_write_win` (default), `first_write_win`, and `raise_on_conflict` conflict policies with visit-local history.
+- D4: Ship `sequential` (default) and `first_match` inference strategies, and `ordered_first_match` (default) transition policy.
+- D5: Token-tuple path overlap (exact, ancestor, descendant); container-scope writes for collection actions and containing-list scope for list `remove`.
+- D6: Mandatory cooperative `ExecutionLimits` / `ExecutionBudget` implementing Core 1 `Budget`; overrides can only tighten hard caps; trace overflow truncates safely with `truncated=True`.
+- D7: Immutable `CompiledRule` plans with zero mutable runtime state for safe concurrent reuse.
+- D8: Relay runs as Implementer -> Testing & Docstring Agent -> Read-only Reviewer Agent on `feature/93-rules-engine-execution`.
+
+## Design
+- `core/libraries/rules_engine/Readme.md#state-machine-fsm`
+- `core/libraries/rules_engine/Readme.md#flows`
+- `core/libraries/rules_engine/Readme.md#public-interface`
+- `core/libraries/rules_engine/Readme.md#extension-registries`
+- `core/libraries/rules_engine/Readme.md#gotchas`
+
+## Reuse
+- `core/libraries/rules_engine/core/types.py` (`JSONValue`, `Path`, `ValidationIssue`, `ReadOnlyMemory`, `Budget`, budget constants)
+- `core/libraries/rules_engine/core/exceptions.py` (`RuleEngineError` hierarchy)
+- `core/libraries/rules_engine/core/registries/` (`ComponentMetadata`, `Registry[T]`, `build_default_function_registry()`)
+- `core/libraries/rules_engine/core/expressions/` (`ExpressionEngine`, `CompiledExpression`, `ExpressionLimits`)
+- `core/libraries/rules_engine/core/memory/` (`WorkingMemory`, `ReadOnlyMemoryView`, `parse_path()`, `normalize_path()`, `MUTABLE_NAMESPACES`)
+- `core/libraries/rules_engine/core/schemas/` (`JSONLimits`, `SchemaLimits`, `JSONSchemaValidator`, `CompiledSchema`, `validate_json_value()`, `is_finite_number()`, `escape_json_pointer()`, `join_json_pointer()`)
+
+## Change list
+| Section | File | Purpose |
+| --- | --- | --- |
+| A | `core/libraries/rules_engine/core/budget.py` (new) | `ExecutionLimits`, `ExecutionLimitsOverride`, `ExecutionBudget` |
+| A | `core/libraries/rules_engine/core/tracing/__init__.py` (new) | Tracing exports |
+| A | `core/libraries/rules_engine/core/tracing/collector.py` (new) | `TraceLevel`, `TraceEvent`, `TraceCollector` |
+| B | `core/libraries/rules_engine/core/conflicts/__init__.py` (new) | Conflicts exports |
+| B | `core/libraries/rules_engine/core/conflicts/base.py` (new) | `MISSING`, `Mutation`, `MutationDecision`, `BaseConflictPolicy`, `paths_overlap()` |
+| B | `core/libraries/rules_engine/core/conflicts/policies.py` (new) | `LastWriteWinPolicy`, `FirstWriteWinPolicy`, `RaiseOnConflictPolicy`, default registry |
+| B | `core/libraries/rules_engine/core/mutations/__init__.py` (new) | Mutations exports |
+| B | `core/libraries/rules_engine/core/mutations/manager.py` (new) | `MutationManager` with visit-local journal |
+| C | `core/libraries/rules_engine/core/context.py` (new) | `ExecutionContext`, `ActionContext`, scope helpers |
+| C | `core/libraries/rules_engine/core/actions/__init__.py` (new) | Actions exports |
+| C | `core/libraries/rules_engine/core/actions/base.py` (new) | `CompiledAction`, `BaseAction`, shared validation helpers |
+| C | `core/libraries/rules_engine/core/actions/builtins.py` (new) | 8 built-in actions and default registry |
+| D | `core/libraries/rules_engine/core/inference/__init__.py` (new) | Inference exports |
+| D | `core/libraries/rules_engine/core/inference/base.py` (new) | `BaseInferenceStrategy` |
+| D | `core/libraries/rules_engine/core/inference/strategies.py` (new) | `SequentialStrategy`, `FirstMatchStrategy`, default registry |
+| D | `core/libraries/rules_engine/core/transitions/__init__.py` (new) | Transitions exports |
+| D | `core/libraries/rules_engine/core/transitions/base.py` (new) | `BaseTransitionPolicy` |
+| D | `core/libraries/rules_engine/core/transitions/policies.py` (new) | `OrderedFirstMatchPolicy`, default registry |
+| E | `core/libraries/rules_engine/core/validation/__init__.py` (new) | Validation exports |
+| E | `core/libraries/rules_engine/core/validation/dsl.py` (new) | Structural, schema, component, expr/path, graph, and limits validators |
+| E | `core/libraries/rules_engine/core/compiler.py` (new) | Immutable `CompiledRule` dataclasses and `RuleCompiler` |
+| E | `core/libraries/rules_engine/core/executor.py` (new) | `WorkflowExecutor` state-machine runtime |
+| E | `core/libraries/rules_engine/core/engine.py` (new) | `RuleEngine` public facade |
+| E | `core/libraries/rules_engine/core/__init__.py` | Re-export Core 2 public symbols |
+| F | `core/libraries/rules_engine/tests/core/test_execution_fixtures.py` (new) | Parent reference fixtures 1, 2, 3 |
+| F | `core/libraries/rules_engine/tests/core/test_compiler_validation.py` (new) | DSL compilation and validation diagnostics tests |
+| F | `core/libraries/rules_engine/tests/core/test_actions_mutations.py` (new) | All 8 actions, conflict policies, path overlap, visit-local reset |
+| F | `core/libraries/rules_engine/tests/core/test_inference_transitions.py` (new) | Inference strategies, transition policy, cycles, budgets |
+| F | `core/libraries/rules_engine/tests/core/test_tracing_and_concurrency.py` (new) | Trace levels/redaction/truncation, error preservation, thread-safe reuse |
+| G | `core/libraries/rules_engine/Readme.md` | Verified against code by testing-docstring agent |
+
+## E2E flows
+- Reference Fixture 1: multi-state evaluation (`initialize -> classify -> review -> complete`, plus no-label path and invalid input before any state).
+- Reference Fixture 2: cyclic workflow (`count=3`, `count=0`, and budget exhaustion on large count).
+- Reference Fixture 3: conflict and strategy (`sequential` + `last_write_win` -> `"B"`, `first_match` -> `"A"`, `sequential` + `first_write_win` -> `"A"`).
+- Error & trace flow: invalid input, invalid expression/action, rejected conflict, missing transition, invalid output all raise typed `RuleEngineError` with bounded trace preserved.
+
+## Roles
+| Role | Owns | Model hint |
+| --- | --- | --- |
+| implementer | Change list sections A–E | strong |
+| testing-docstring | Change list sections F–G plus Google-style docstring & annotation audit across Core 2 | mid |
+| reviewer | Read-only review against this file, `Readme.md`, `backend-code-style`, and gates | strong |
+
+## Risks and compatibility
+- Core 1 tests (`218 passed`) must continue passing untouched.
+- Zero Django imports must remain verified (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`).
+- Keep functions small and flat (Xenon/radon green in `pre-commit`).
+
+## Definition of done
+- [ ] All Core 2 modules under `core/libraries/rules_engine/core/` implemented per Change list sections A–E with zero Django imports (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: pending
+- [ ] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: pending
+- [ ] Existing Core 1 tests (`218+`) still pass - evidence: pending
+- [ ] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: pending
+- [ ] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: pending
+- [ ] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: pending
+- [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: pending
+- [ ] `poetry run pre-commit run --files ...` passes on all changed files - evidence: pending
+
+## Not doing
+- Django models, repositories, services, cache, permissions, admin, UI (#94, #95), forward chaining, async execution, or domain rules.
+
+## Handoff notes
+<!-- Role notes appended here in sequence -->
+
+## Retro
+<!-- Filled by orchestrator at closeout -->
