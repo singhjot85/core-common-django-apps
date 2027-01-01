@@ -90,9 +90,9 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 
 ## Definition of done
 - [ ] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass
-- [ ] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`)
-- [ ] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules
-- [ ] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` clean including Xenon)
+- [x] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"` -> `IMPORT_OK`)
+- [x] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules (canonical helpers live in `core/schemas/json_validation.py`, reused in `registry.py`, `functions.py`, `operators.py`, `validator.py`)
+- [x] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` passed: ruff-lint, ruff-format, Xenon, detect-secrets)
 - [ ] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done`
 - [ ] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done`
 - [ ] Diff coverage reported for changed lines (`poetry run pytest -p no:django --cov=core/libraries/rules_engine/core core/libraries/rules_engine/tests/core/`)
@@ -102,6 +102,11 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 
 ## Handoff notes
 <!-- implementer -> tester: -->
+- Added minimal `core/libraries/rules_engine/__init__.py` (no eager imports, reserved for Django); all pure-Python modules use `core.libraries.rules_engine.core.*` imports.
+- Consolidated DRY helpers in `core/schemas/json_validation.py` (`is_finite_number`, `escape_json_pointer`, `join_json_pointer`, `validate_json_value`) and exported them from `core/schemas/__init__.py` and `core/__init__.py`.
+- Reused `validate_json_value` in `registries/registry.py`, `is_finite_number` in `registries/functions.py` and `expressions/operators.py`, and `escape_json_pointer`/`join_json_pointer` in `schemas/validator.py`.
+- Replaced long `if/elif` chains in `compiler.py` (`_ASTValidator.validate`) and `evaluator.py` (`_Evaluator._dispatch`) with handler dispatch maps.
+- Update test imports under `tests/core/` to `core.libraries.rules_engine.core.*` and note `registry.py` now raises `validate_json_value` messages/issues (using `RuleValidationError` with JSON Pointer paths like `/parameter_schema/...`).
 <!-- tester -> docs: -->
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->
