@@ -316,7 +316,6 @@ class TestUnknownRegistriesAndMalformedStructure:
         rule["states"]["start"]["rules"].append(  # type: ignore[index]
             {"id": "", "priority": True, "then": [], "extra_atomic": 1}
         )
-        rule["states"]["start"]["rules"] = rule["states"]["start"]["rules"]  # type: ignore[index]
 
         issues = validate_definition(
             rule=rule,
@@ -700,3 +699,85 @@ class TestDefaultsSchemasConfigLimitsAndPointers:
             ExecutionLimitsOverride.from_mapping({"max_state_visits": -1})
         with pytest.raises(InvalidDefinitionError):
             base.tighten({"max_state_visits": 11})
+
+    def test_mapping_proxy_accepted_for_rule_config_payload_and_limits(self) -> None:
+        """
+        MappingProxyType inputs work for rule, config, payload, and limits override.
+        """
+        engine = RuleEngine()
+        rule = MappingProxyType(_valid_rule())
+        config = MappingProxyType({"env": "test"})
+        payload = MappingProxyType({"flag": True})
+        limits = MappingProxyType({"max_state_visits": 5})
+
+        result = engine.execute(
+            rule=rule,
+            config=config,
+            input_schema={"type": "object"},
+            output_schema={"type": "object"},
+            payload=payload,
+            limits=limits,
+        )
+
+        assert result.output == {"ok": True}
+        assert result.final_state == "end"
+
+    @pytest.mark.parametrize(
+        ("action_def", "expected_path"),
+        [
+            (
+                {"action": "set", "target": "output.text", "value": "x" * 66_000},
+                "/rule/states/s/rules/0/then/0/value",
+            ),
+            (
+                {
+                    "action": "raise",
+                    "message": "stop",
+                    "details": {"blob": "x" * 66_000},
+                },
+                "/rule/states/s/rules/0/then/0/details/blob",
+            ),
+        ],
+    )
+    def test_hard_limits_max_string_length_honored_for_action_value_and_raise_details(
+        self,
+        action_def: JSONObject,
+        expected_path: str,
+    ) -> None:
+        """
+        Custom max_string_length above default JSONLimits governs action values and details.
+        """
+        rule: JSONObject = {
+            "dsl_version": 1,
+            "initial_state": "s",
+            "states": {
+                "s": {
+                    "rules": [{"id": "long_val", "then": [action_def]}],
+                    "terminal": True,
+                }
+            },
+        }
+        relaxed = RuleEngine(hard_limits=ExecutionLimits(max_string_length=70_000))
+        default_engine = RuleEngine()
+
+        relaxed_issues = relaxed.validate_definition(
+            rule=rule,
+            config={},
+            input_schema={"type": "object"},
+            output_schema={"type": "object"},
+        )
+        default_issues = default_engine.validate_definition(
+            rule=rule,
+            config={},
+            input_schema={"type": "object"},
+            output_schema={"type": "object"},
+        )
+
+        assert relaxed_issues == []
+        assert relaxed.compile(
+            rule=rule,
+            config={},
+            input_schema={"type": "object"},
+            output_schema={"type": "object"},
+        )
+        assert [issue.path for issue in default_issues] == [expected_path]

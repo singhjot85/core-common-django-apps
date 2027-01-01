@@ -49,25 +49,16 @@ def _fixture_1_schemas() -> tuple[JSONObject, JSONObject, JSONObject]:
     return input_schema, output_schema, config
 
 
-def _fixture_1_rule(*, verbatim_fallback: bool) -> JSONObject:
+def _fixture_1_rule() -> JSONObject:
     """
-    Build Reference Fixture 1 either verbatim from issue #35 or using state ``next``.
+    Build Reference Fixture 1 from parent issue #35.
     """
-    classify_routing: JSONObject = (
-        {
-            "transitions": [
-                {"when": "len(output.labels) > 0", "next": "review"},
-                {"next": "complete"},
-            ]
-        }
-        if verbatim_fallback
-        else {
-            "transitions": [
-                {"when": "len(output.labels) > 0", "next": "review"},
-                {"next": "complete"},
-            ]
-        }
-    )
+    classify_routing: JSONObject = {
+        "transitions": [
+            {"when": "len(output.labels) > 0", "next": "review"},
+            {"next": "complete"},
+        ]
+    }
     classify_state: JSONObject = {
         "strategy": "sequential",
         "rules": [
@@ -174,25 +165,16 @@ def _fixture_2_schemas() -> tuple[JSONObject, JSONObject]:
     return schema, copy.deepcopy(schema)
 
 
-def _fixture_2_rule(*, verbatim_fallback: bool) -> JSONObject:
+def _fixture_2_rule() -> JSONObject:
     """
-    Build Reference Fixture 2 either verbatim from issue #35 or using state ``next``.
+    Build Reference Fixture 2 from parent issue #35.
     """
-    routing: JSONObject = (
-        {
-            "transitions": [
-                {"when": "output.count < input.count", "next": "loop"},
-                {"next": "complete"},
-            ]
-        }
-        if verbatim_fallback
-        else {
-            "transitions": [
-                {"when": "output.count < input.count", "next": "loop"},
-                {"next": "complete"},
-            ]
-        }
-    )
+    routing: JSONObject = {
+        "transitions": [
+            {"when": "output.count < input.count", "next": "loop"},
+            {"next": "complete"},
+        ]
+    }
     return {
         "dsl_version": 1,
         "initial_state": "loop",
@@ -290,7 +272,7 @@ class TestReferenceFixture1:
         engine = RuleEngine()
         input_schema, output_schema, config = _fixture_1_schemas()
         compiled = engine.compile(
-            rule=_fixture_1_rule(verbatim_fallback=False),
+            rule=_fixture_1_rule(),
             config=config,
             input_schema=input_schema,
             output_schema=output_schema,
@@ -310,7 +292,7 @@ class TestReferenceFixture1:
         engine = RuleEngine()
         input_schema, output_schema, config = _fixture_1_schemas()
         compiled = engine.compile(
-            rule=_fixture_1_rule(verbatim_fallback=False),
+            rule=_fixture_1_rule(),
             config=config,
             input_schema=input_schema,
             output_schema=output_schema,
@@ -330,7 +312,7 @@ class TestReferenceFixture1:
         input_schema, output_schema, config = _fixture_1_schemas()
 
         result = engine.execute(
-            rule=_fixture_1_rule(verbatim_fallback=True),
+            rule=_fixture_1_rule(),
             config=config,
             input_schema=input_schema,
             output_schema=output_schema,
@@ -368,7 +350,7 @@ class TestReferenceFixture2:
         engine = RuleEngine()
         input_schema, output_schema = _fixture_2_schemas()
         compiled = engine.compile(
-            rule=_fixture_2_rule(verbatim_fallback=False),
+            rule=_fixture_2_rule(),
             config={},
             input_schema=input_schema,
             output_schema=output_schema,
@@ -387,7 +369,7 @@ class TestReferenceFixture2:
         engine = RuleEngine(hard_limits=ExecutionLimits(max_state_visits=5))
         input_schema, output_schema = _fixture_2_schemas()
         compiled = engine.compile(
-            rule=_fixture_2_rule(verbatim_fallback=False),
+            rule=_fixture_2_rule(),
             config={},
             input_schema=input_schema,
             output_schema=output_schema,
@@ -409,7 +391,7 @@ class TestReferenceFixture2:
         input_schema, output_schema = _fixture_2_schemas()
 
         result = engine.execute(
-            rule=_fixture_2_rule(verbatim_fallback=True),
+            rule=_fixture_2_rule(),
             config={},
             input_schema=input_schema,
             output_schema=output_schema,
