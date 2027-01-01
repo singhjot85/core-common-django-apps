@@ -14,7 +14,7 @@ from django.core.exceptions import ValidationError
 from django.test import RequestFactory
 
 from core.apps.users.factories import UserFactory
-from core.libraries.rules_engine import runtime
+from core.libraries.rules_engine import get_rule_model, runtime
 from core.libraries.rules_engine.admin import RuleEngineRulesAdmin
 from core.libraries.rules_engine.cache import get_compiled_rule_cache
 from core.libraries.rules_engine.core.registries.functions import FunctionSpec
@@ -25,7 +25,6 @@ from core.libraries.rules_engine.exceptions import (
 )
 from core.libraries.rules_engine.factories import RuleEngineRulesFactory
 from core.libraries.rules_engine.forms import RuleEngineRulesAdminForm
-from core.libraries.rules_engine.model_access import get_rule_model
 from core.libraries.rules_engine.models_abstract import RuleStatus
 from core.libraries.rules_engine.permissions import (
     ADD_CODENAME,

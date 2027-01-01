@@ -12,8 +12,8 @@ from typing import Any
 from django import forms
 from django.core.exceptions import ValidationError
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.exceptions import RulePayloadLimitError
-from core.libraries.rules_engine.model_access import get_rule_model
 from core.libraries.rules_engine.models_abstract import (
     IMMUTABLE_CONTENT_FIELDS,
     RuleStatus,

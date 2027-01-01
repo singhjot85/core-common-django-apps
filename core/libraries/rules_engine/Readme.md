@@ -1,7 +1,7 @@
 ---
 kind: library
 status: verified
-verified-against: e985606 2027-01-01
+verified-against: ed3f0d2 2027-01-01
 ---
 # Rules Engine
 
@@ -69,9 +69,9 @@ stateDiagram-v2
 flowchart TD
     Caller["Application caller"] --> Service["RuleEngineService.execute()"]
     Admin["Admin / future UI"] --> Authoring["RuleAuthoringService"]
-    Service --> Repo["RuleRepository (tenant-scoped)"]
-    Authoring --> Repo
-    Repo --> DB[("Current tenant schema")]
+    Service --> Manager["RuleManager / RuleQuerySet (tenant-scoped)"]
+    Authoring --> Manager
+    Manager --> DB[("Current tenant schema")]
     Service --> Cache["CompiledRuleCache (bounded LRU)"]
     Cache --> Core["RuleEngine (core/)"]
     Authoring --> Core
@@ -82,15 +82,13 @@ flowchart TD
 ### Django Integration (`core/libraries/rules_engine/`)
 | Surface | Path | Notes |
 | --- | --- | --- |
-| Package root | `__init__.py` | Intentionally Django-free so `core` imports without settings |
-| Abstract & concrete model | `models_abstract.py`, `models.py` | `RuleStatus`, `AbstractRuleEngineRules`, swappable `RuleEngineRules` |
-| Lazy model accessor | `model_access.py` | `get_rule_model()` resolves `settings.RULES_ENGINE_RULE_MODEL` |
+| Package root | `__init__.py` | Lazy `get_rule_model()` accessor (Django imported inside body so `core` stays Django-free) |
+| Abstract & concrete model | `models_abstract.py`, `models.py` | `RuleStatus`, `RuleQuerySet`, `RuleManager`, `AbstractRuleEngineRules`, swappable `RuleEngineRules` |
 | Settings | `app_settings.py`, `runtime.py` | `RulesEngineSettings(BaseSettings)` descriptors & runtime access |
 | Errors | `exceptions.py` | Typed resolution, tenancy, immutability, concurrency, lifecycle, permission errors |
 | Registry bootstrap | `registrations.py` | Idempotent startup registration & coordinated `freeze_rule_registries()` |
 | Permissions | `permissions.py` | Permission codenames and server-side `authorize_*` guards |
 | Compiled cache | `cache.py` | Thread-safe bounded LRU keyed by `(schema, rule_id, revision, digest)` |
-| Repository | `repositories.py` | Tenant-scoped resolution, numeric ordering, revision tokens |
 | Execution service | `services.py` | `RuleEngineService.execute()` and `execute_rule()` |
 | Authoring service | `authoring.py` | `list_versions`, `get_version`, `create_draft`, `clone_version`, `update_draft`, `validate_draft`, `publish`, `retire`, `remove`, `list_components`, `dry_run` |
 | Admin & forms | `admin.py`, `forms.py` | `RuleEngineRulesAdmin(CoreAdminBase)` for maintenance lifecycle |
@@ -126,8 +124,8 @@ Enforced server-side in `RuleAuthoringService` and Django Admin:
 - Custom codenames: `evaluate_rule`, `debug_rule`, `publish_rule`, `retire_rule`
 
 ## Gotchas
-- **Keep `__init__.py` Django-free**: importing `core.libraries.rules_engine.core` must never require Django configuration; use `model_access.get_rule_model()`.
-- **No public-schema fallback**: `RuleRepository` rejects missing or `public` schemas with `RuleTenantContextError`.
+- **Keep `__init__.py` lazy**: importing `core.libraries.rules_engine.core` must never require Django configuration; `get_rule_model()` imports Django inside its function body.
+- **No public-schema fallback**: `RuleQuerySet`/`RuleManager` resolution and creation methods reject missing or `public` schemas with `RuleTenantContextError`.
 - **Published/retired immutability**: executable fields cannot be edited in place; queryset `update()`, `bulk_update()`, and `bulk_create()` on published/retired rows are blocked at the manager/queryset layer.
 - **Drafts never execute in production**: latest lookup only matches `PUBLISHED` + `is_removed=False`; explicit lookup allows `PUBLISHED` or `RETIRED` (`is_removed=False`).
 - **Safe logging only**: logs record identifiers, timings, cache hits, and error types — never raw payloads, outputs, configs, or full traces.

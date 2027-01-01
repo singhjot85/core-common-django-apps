@@ -8,12 +8,12 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.exceptions import (
     RuleImmutabilityError,
     RuleLifecycleError,
 )
 from core.libraries.rules_engine.factories import RuleEngineRulesFactory
-from core.libraries.rules_engine.model_access import get_rule_model
 from core.libraries.rules_engine.models_abstract import RuleStatus
 
 RuleModel = get_rule_model()

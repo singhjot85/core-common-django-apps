@@ -90,17 +90,19 @@ class TestRuleTenantIsolation:
 
     def test_public_schema_raises_tenant_context_error(
         self,
-        rule_repository: Any,
         engine_service: Any,
     ) -> None:
         """
         Accessing rules from the public schema fails fast with RuleTenantContextError.
         """
+        from core.libraries.rules_engine import get_rule_model  # noqa: PLC0415
+
+        rule_model = get_rule_model()
         with schema_context(get_public_schema_name()):
             with pytest.raises(RuleTenantContextError):
                 get_current_schema_name()
             with pytest.raises(RuleTenantContextError):
-                rule_repository.resolve_latest("any-rule")
+                rule_model.objects.resolve_latest("any-rule")
             with pytest.raises(RuleTenantContextError):
                 engine_service.execute("any-rule", {})
 

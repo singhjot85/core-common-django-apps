@@ -9,8 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.exceptions import RulePermissionError
-from core.libraries.rules_engine.model_access import get_rule_model
+
+Rule = get_rule_model()
 
 VIEW_CODENAME = "view"
 ADD_CODENAME = "add"
@@ -26,7 +28,7 @@ def _model_perm(codename: str) -> str:
     """
     Build a full ``<app_label>.<perm_codename>`` permission string.
     """
-    meta = get_rule_model()._meta
+    meta = Rule._meta
     if codename in {VIEW_CODENAME, ADD_CODENAME, CHANGE_CODENAME, DELETE_CODENAME}:
         return f"{meta.app_label}.{codename}_{meta.model_name}"
     return f"{meta.app_label}.{codename}"

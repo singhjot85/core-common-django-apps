@@ -9,6 +9,7 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.cache import get_compiled_rule_cache
 from core.libraries.rules_engine.core.exceptions import RuleEngineError
 from core.libraries.rules_engine.core.tracing.collector import TraceLevel
@@ -16,7 +17,6 @@ from core.libraries.rules_engine.registrations import (
     get_engine_revision,
     get_rule_engine,
 )
-from core.libraries.rules_engine.repositories import RuleRepository
 from core.libraries.rules_engine.runtime import (
     compute_content_digest,
     get_current_schema_name,
@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from core.libraries.rules_engine.models_abstract import AbstractRuleEngineRules
 
 LOGGER = logging.getLogger(__name__)
+Rule: type[AbstractRuleEngineRules] = get_rule_model()
 
 
 class RuleEngineService:
@@ -46,22 +47,19 @@ class RuleEngineService:
     def __init__(
         self,
         *,
-        repository: RuleRepository | None = None,
         cache: CompiledRuleCache | None = None,
         engine: RuleEngine | None = None,
         revision_provider: Callable[[], str] | None = None,
     ) -> None:
         """
-        Wire repository, compiled-plan cache, engine facade, and revision provider.
+        Wire compiled-plan cache, engine facade, and revision provider.
 
         Args:
-            repository (RuleRepository | None, optional): Persistence repository.
             cache (CompiledRuleCache | None, optional): Bounded LRU plan cache.
             engine (RuleEngine | None, optional): Frozen pure-Python engine.
             revision_provider (Callable[[], str] | None, optional): Callback
                 returning the active registry revision hash.
         """
-        self._repository = RuleRepository() if repository is None else repository
         self._cache = get_compiled_rule_cache() if cache is None else cache
         self._engine = get_rule_engine() if engine is None else engine
         self._revision_provider = (
@@ -111,7 +109,7 @@ class RuleEngineService:
         cache_hit = False
         rule_obj: AbstractRuleEngineRules | None = None
         try:
-            rule_obj = self._repository.resolve_for_execution(name, version)
+            rule_obj = Rule.objects.resolve_for_execution(name, version)
             compiled, cache_hit = self._get_or_compile(schema_name, rule_obj)
             result = self._engine.run(
                 compiled,

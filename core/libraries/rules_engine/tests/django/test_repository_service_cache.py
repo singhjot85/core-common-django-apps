@@ -1,5 +1,5 @@
 """
-Tests for ``RuleRepository``, ``RuleEngineService``, ``CompiledRuleCache``, and safe logging.
+Tests for ``RuleManager``/``RuleQuerySet`` resolution, ``RuleEngineService``, ``CompiledRuleCache``, and safe logging.
 """
 
 from __future__ import annotations
@@ -172,7 +172,6 @@ class TestCompiledRuleCacheAndLogging:
     def test_cache_revision_change_triggers_miss(
         self,
         authoring_service: Any,
-        rule_repository: Any,
         rule_admin_user: Any,
     ) -> None:
         """
@@ -181,7 +180,6 @@ class TestCompiledRuleCacheAndLogging:
         revision = {"value": "rev-1"}
         cache = CompiledRuleCache(max_size=8)
         service = RuleEngineService(
-            repository=rule_repository,
             cache=cache,
             revision_provider=lambda: revision["value"],
         )

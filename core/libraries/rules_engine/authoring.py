@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.cache import get_compiled_rule_cache
 from core.libraries.rules_engine.core.exceptions import InvalidDefinitionError
 from core.libraries.rules_engine.core.tracing.collector import TraceLevel
@@ -37,7 +38,6 @@ from core.libraries.rules_engine.registrations import (
     get_rule_engine,
     list_registered_components,
 )
-from core.libraries.rules_engine.repositories import RuleRepository
 from core.libraries.rules_engine.runtime import (
     build_revision_token,
     check_json_byte_size,
@@ -54,6 +54,8 @@ if TYPE_CHECKING:
     from core.libraries.rules_engine.core.engine import RuleEngine
     from core.libraries.rules_engine.core.types import JSONValue, ValidationIssue
     from core.libraries.rules_engine.models_abstract import AbstractRuleEngineRules
+
+Rule: type[AbstractRuleEngineRules] = get_rule_model()
 
 
 def _check_revision_token(
@@ -73,7 +75,6 @@ def _check_revision_token(
 
 
 def _lock_and_check_rule(
-    repository: RuleRepository,
     rule_id: str | UUID,
     *,
     revision_token: str,
@@ -88,7 +89,7 @@ def _lock_and_check_rule(
 
     Must be called inside an active ``transaction.atomic()`` block.
     """
-    rule_obj = repository.get_by_id(rule_id, for_update=True)
+    rule_obj = Rule.objects.get_by_id(rule_id, for_update=True)
     if rule_obj.is_removed:
         raise RuleLifecycleError(
             f"Cannot {action} soft-deleted rule '{rule_obj.name}@{rule_obj.version}'."
@@ -130,21 +131,18 @@ class RuleAuthoringService:
     def __init__(
         self,
         *,
-        repository: RuleRepository | None = None,
         cache: CompiledRuleCache | None = None,
         engine: RuleEngine | None = None,
     ) -> None:
         """
-        Wire repository, cache invalidation target, and pure-Python engine.
+        Wire cache invalidation target and pure-Python engine.
 
         Args:
-            repository (RuleRepository | None, optional): Persistence repository.
             cache (CompiledRuleCache | None, optional): Cache to invalidate on
                 retire or soft delete.
             engine (RuleEngine | None, optional): Engine used for validation
                 and uncached dry runs.
         """
-        self._repository = RuleRepository() if repository is None else repository
         self._cache = get_compiled_rule_cache() if cache is None else cache
         self._engine = get_rule_engine() if engine is None else engine
 
@@ -173,7 +171,7 @@ class RuleAuthoringService:
             list[AbstractRuleEngineRules]: Ordered rule versions.
         """
         authorize_view(user)
-        return self._repository.list_versions(name, include_removed=include_removed)
+        return Rule.objects.list_versions(name, include_removed=include_removed)
 
     def get_version(self, user: Any, rule_id: str | UUID) -> AbstractRuleEngineRules:
         """
@@ -187,7 +185,7 @@ class RuleAuthoringService:
             AbstractRuleEngineRules: Matching rule version.
         """
         authorize_view(user)
-        return self._repository.get_by_id(rule_id)
+        return Rule.objects.get_by_id(rule_id)
 
     def create_draft(
         self,
@@ -234,11 +232,11 @@ class RuleAuthoringService:
             context=ctx_doc,
         )
         target_version = (
-            self._repository.next_version(name, bump_type="minor")
+            Rule.objects.next_version(name, bump_type="minor")
             if version is None
             else version
         )
-        return self._repository.create_draft(
+        return Rule.objects.create_draft(
             name=name,
             version=target_version,
             description=description,
@@ -276,14 +274,14 @@ class RuleAuthoringService:
             RuleConcurrencyError: Target version already exists in this tenant.
         """
         authorize_add(user)
-        source = self._repository.get_by_id(source_rule_id)
+        source = Rule.objects.get_by_id(source_rule_id)
         version = (
-            self._repository.next_version(source.name, bump_type=bump_type)
+            Rule.objects.next_version(source.name, bump_type=bump_type)
             if target_version is None
             else target_version
         )
         clone_description = source.description if description is None else description
-        return self._repository.create_draft(
+        return Rule.objects.create_draft(
             name=source.name,
             version=version,
             description=clone_description,
@@ -329,7 +327,6 @@ class RuleAuthoringService:
         authorize_change(user)
         with transaction.atomic():
             rule_obj = _lock_and_check_rule(
-                self._repository,
                 rule_id,
                 revision_token=revision_token,
                 action="update",
@@ -371,7 +368,7 @@ class RuleAuthoringService:
             list[ValidationIssue]: Collected RFC 6901 diagnostics (empty if valid).
         """
         authorize_change(user)
-        rule_obj = self._repository.get_by_id(rule_id)
+        rule_obj = Rule.objects.get_by_id(rule_id)
         _check_snapshot_size(
             input_schema=rule_obj.input_schema,
             output_schema=rule_obj.output_schema,
@@ -411,7 +408,6 @@ class RuleAuthoringService:
         authorize_publish(user)
         with transaction.atomic():
             rule_obj = _lock_and_check_rule(
-                self._repository,
                 rule_id,
                 revision_token=revision_token,
                 action="publish",
@@ -464,7 +460,6 @@ class RuleAuthoringService:
         schema_name = get_current_schema_name()
         with transaction.atomic():
             rule_obj = _lock_and_check_rule(
-                self._repository,
                 rule_id,
                 revision_token=revision_token,
                 action="retire",
@@ -501,7 +496,6 @@ class RuleAuthoringService:
         schema_name = get_current_schema_name()
         with transaction.atomic():
             rule_obj = _lock_and_check_rule(
-                self._repository,
                 rule_id,
                 revision_token=revision_token,
                 action="remove",
@@ -604,7 +598,7 @@ class RuleAuthoringService:
         if (rule_id is None) == (candidate is None):
             raise ValueError("Provide exactly one of 'rule_id' or 'candidate'.")
         if rule_id is not None:
-            rule_obj = self._repository.get_by_id(rule_id)
+            rule_obj = Rule.objects.get_by_id(rule_id)
             return {
                 "input_schema": copy.deepcopy(rule_obj.input_schema),
                 "output_schema": copy.deepcopy(rule_obj.output_schema),

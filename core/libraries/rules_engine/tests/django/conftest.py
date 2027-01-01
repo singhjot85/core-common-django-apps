@@ -13,9 +13,9 @@ from django.contrib.contenttypes.models import ContentType
 from django_tenants.utils import schema_context
 
 from core.apps.users.factories import UserFactory
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.authoring import RuleAuthoringService
 from core.libraries.rules_engine.cache import CompiledRuleCache
-from core.libraries.rules_engine.model_access import get_rule_model
 from core.libraries.rules_engine.permissions import (
     ADD_CODENAME,
     CHANGE_CODENAME,
@@ -26,7 +26,6 @@ from core.libraries.rules_engine.permissions import (
     RETIRE_CODENAME,
     VIEW_CODENAME,
 )
-from core.libraries.rules_engine.repositories import RuleRepository
 from core.libraries.rules_engine.services import RuleEngineService
 from core.tests.conftest import (
     _provision_tenant,
@@ -381,14 +380,6 @@ def tenant_schema(request: pytest.FixtureRequest) -> Any:
 
 
 @pytest.fixture
-def rule_repository() -> RuleRepository:
-    """
-    Provide a tenant-scoped ``RuleRepository`` instance.
-    """
-    return RuleRepository()
-
-
-@pytest.fixture
 def fresh_cache() -> CompiledRuleCache:
     """
     Provide an isolated bounded LRU ``CompiledRuleCache`` per test.
@@ -398,24 +389,22 @@ def fresh_cache() -> CompiledRuleCache:
 
 @pytest.fixture
 def authoring_service(
-    rule_repository: RuleRepository,
     fresh_cache: CompiledRuleCache,
 ) -> RuleAuthoringService:
     """
     Provide a ``RuleAuthoringService`` wired to the test's isolated cache.
     """
-    return RuleAuthoringService(repository=rule_repository, cache=fresh_cache)
+    return RuleAuthoringService(cache=fresh_cache)
 
 
 @pytest.fixture
 def engine_service(
-    rule_repository: RuleRepository,
     fresh_cache: CompiledRuleCache,
 ) -> RuleEngineService:
     """
     Provide a ``RuleEngineService`` wired to the test's isolated cache.
     """
-    return RuleEngineService(repository=rule_repository, cache=fresh_cache)
+    return RuleEngineService(cache=fresh_cache)
 
 
 @pytest.fixture

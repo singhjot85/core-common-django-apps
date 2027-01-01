@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.core.exceptions import InvalidDefinitionError
 from core.libraries.rules_engine.exceptions import (
     RuleConcurrencyError,
@@ -282,12 +283,12 @@ class TestRuleLifecycleAndConcurrency:
     def test_next_version_skips_retired_and_removed_versions(
         self,
         authoring_service: Any,
-        rule_repository: Any,
         rule_admin_user: Any,
     ) -> None:
         """
         next_version accounts for retired and soft-deleted rows so new drafts never collide.
         """
+        rule_model = get_rule_model()
         defn = make_threshold_rule_definition(threshold=50)
         draft = authoring_service.create_draft(
             rule_admin_user, name="next-ver-rule", version="1.2.0", **defn
@@ -309,11 +310,14 @@ class TestRuleLifecycleAndConcurrency:
         )
 
         assert (
-            rule_repository.next_version("next-ver-rule", bump_type="minor") == "1.3.0"
+            rule_model.objects.next_version("next-ver-rule", bump_type="minor")
+            == "1.3.0"
         )
         assert (
-            rule_repository.next_version("next-ver-rule", bump_type="patch") == "1.2.1"
+            rule_model.objects.next_version("next-ver-rule", bump_type="patch")
+            == "1.2.1"
         )
         assert (
-            rule_repository.next_version("next-ver-rule", bump_type="major") == "2.0.0"
+            rule_model.objects.next_version("next-ver-rule", bump_type="major")
+            == "2.0.0"
         )

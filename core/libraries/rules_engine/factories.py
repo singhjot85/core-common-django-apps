@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import factory
 
-from core.libraries.rules_engine.model_access import get_rule_model
+from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.models_abstract import RuleStatus
 
 
