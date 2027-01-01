@@ -1,7 +1,7 @@
 ---
 slug: rules-engine-foundations
 tier: L
-status: implementing
+status: done
 date: 2027-01-01
 analysis: docs/rules-engine-foundations/analysis.md
 readme: core/libraries/rules_engine/Readme.md
@@ -89,13 +89,13 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - Zero Django imports must remain verified (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`).
 
 ## Definition of done
-- [x] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass (`218 passed in 0.61s`, `-p no:django`, no `DJANGO_SETTINGS_MODULE`)
-- [x] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"` -> `IMPORT_OK`)
-- [x] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules (canonical helpers live in `core/schemas/json_validation.py`, reused in `registry.py`, `functions.py`, `operators.py`, `validator.py`)
-- [x] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` passed: ruff-lint, ruff-format, Xenon, detect-secrets)
-- [x] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done` (passed; `status: verified`, `verified-against: 7311c3f 2027-01-01`)
-- [ ] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done`
-- [x] Diff coverage reported for changed lines (`poetry run pytest --override-ini="addopts=-vv --tb=short" -p no:django --cov=core/libraries/rules_engine/core --cov-report=term-missing core/libraries/rules_engine/tests/core/` -> `98%` total branch coverage, 13 files at 100%)
+- [x] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass - evidence: `218 passed in 0.61s`, `-p no:django`, no `DJANGO_SETTINGS_MODULE`
+- [x] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: `IMPORT_OK`
+- [x] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules - evidence: canonical helpers live in `core/schemas/json_validation.py`, reused in `registry.py`, `functions.py`, `operators.py`, `validator.py`
+- [x] Every new or changed function has a docstring and full type annotations - evidence: `poetry run pre-commit run --files ...` passed (ruff-lint, ruff-format, Xenon, detect-secrets)
+- [x] `core/libraries/rules_engine/Readme.md` verified against the code - evidence: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done` passed (`status: verified`, `verified-against: 7311c3f 2027-01-01`)
+- [x] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done` - evidence: passed at closeout
+- [x] Diff coverage reported for changed lines - evidence: `poetry run pytest --override-ini="addopts=-vv --tb=short" -p no:django --cov=core/libraries/rules_engine/core --cov-report=term-missing core/libraries/rules_engine/tests/core/` (`98%` total branch coverage, 13 files at 100%)
 
 ## Not doing
 - Workflow execution, inference, actions, conflicts, mutation journal, concrete budget, tracing, Django models/services/admin/UI, or domain-specific functions.
@@ -119,5 +119,13 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - Verified every public symbol, path, flow, and gotcha in `core/libraries/rules_engine/Readme.md` against the code and updated frontmatter to `status: verified` and `verified-against: 7311c3f 2027-01-01`.
 - Passed `check_docs.py` on both `Readme.md` (`--phase done`) and `analysis.md` (`--handoff handoff.md`), plus `py_compile` and `pre-commit` on edited files.
 <!-- reviewer -> orchestrator: -->
+- STATUS: done; zero must-fix findings; verified `core/` layout, minimal outer `__init__.py`, zero Django imports, DRY shared helpers, annotations, and Readme match.
+- Should-fix (non-blocking, deferred): `_JSONChecker.check()` (6 returns) and `_ASTValidator._validate_constant()` (5 returns) exceed 4-return ceiling (flat type dispatch).
+- Should-fix (non-blocking, deferred): cache `_recursive_handlers()` / `_node_handlers()` dispatch dicts in `__init__`; extract shared dict/list leaf check in `paths.py`; add `# why` comments to `# type: ignore` lines in test files.
 
 ## Retro
+- Executed full Tier L multi-agent relay on #92: implementer (`48c558b`) -> tester (`7311c3f`) -> docs (`b6ccb10`) -> read-only reviewer (0 must-fix).
+- Initial pass placed modules flat at `core/libraries/rules_engine/` and was restructured cleanly under `core/` per user feedback before launching the relay.
+- Tester raised branch coverage from 87% to 98% (218 tests, 13 files at 100%) with zero production bugs found.
+- Pre-commit (ruff, format, Xenon, detect-secrets) and doc/handoff phase-done gates passed cleanly.
+- Not run: full Django `make t` suite (pure-Python library with zero Django imports).
