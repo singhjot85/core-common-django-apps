@@ -306,3 +306,16 @@ class TestSecurityTenantAndCsrf:
         assert clone_resp.status_code == 403
         assert save_resp.status_code == 403
         assert validate_resp.status_code == 403
+
+    def test_staff_without_view_permission_gets_403_on_workbench_view(
+        self,
+        make_staff_client: Any,
+    ) -> None:
+        """
+        Staff user without view_ruleenginerules receives HTTP 403 (not 500) on workbench.
+        """
+        client, _ = make_staff_client()
+
+        response = client.get(admin_url("workbench"), HTTP_HOST=tenant_host)
+
+        assert response.status_code == 403

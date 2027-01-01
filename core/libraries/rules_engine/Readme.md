@@ -1,7 +1,7 @@
 ---
 kind: library
 status: verified
-verified-against: 7bffba3 2027-01-01
+verified-against: ea6899c 2027-01-01
 ---
 # Rules Engine
 
