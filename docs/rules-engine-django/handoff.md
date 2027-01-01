@@ -96,10 +96,10 @@ Deliver tenant-scoped rule persistence, lifecycle/authoring services, bounded LR
 ## Definition of done
 - [x] All modules in Change list sections A–F implemented with `core/libraries/rules_engine/__init__.py` and `core/` remaining Django-free
 - [x] Migrations generated in `sample_project/db_migrations/rules_engine/` (and DB backup recorded if migrations applied)
-- [ ] Unit, tenant-isolation, lifecycle, concurrency, repository/service, cache, permissions, dry-run, logging, and shared-fixture integration tests pass
+- [x] Unit, tenant-isolation, lifecycle, concurrency, repository/service, cache, permissions, dry-run, logging, and shared-fixture integration tests pass
 - [x] Existing Core pure-Python tests still pass (`-p no:django`)
-- [ ] Every new/changed function and class has Google-style docstrings and full type annotations
-- [ ] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`)
+- [x] Every new/changed function and class has Google-style docstrings and full type annotations
+- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`)
 - [ ] `docs/rules-engine-django/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-django/handoff.md --phase done`
 - [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-django/handoff.md`
 - [ ] `poetry run pre-commit run --files ...` passes on all changed files
@@ -115,3 +115,9 @@ Deliver tenant-scoped rule persistence, lifecycle/authoring services, bounded LR
 - DB backup saved to `/backups/all_databases_20270101_075422.sql` before running `make mm APP_LABEL=rules_engine`, `make m`, and `make ms`; generated `sample_project/db_migrations/rules_engine/0001_initial.py`.
 - Shortened index/constraint names in `models_abstract.py` to `%(app_label)s_rule_lookup_idx` and `%(app_label)s_rule_uniq_semver` to satisfy Django's 30-char `models.E034` check.
 - Testing-docstring should cover sections G–H (including `tests/django/` suites for tenant isolation, lifecycle, concurrency, cache, permissions, dry-run, safe logging, and shared fixtures) and verify `core/libraries/rules_engine/Readme.md` against the code.
+<!-- testing-docstring -> reviewer: -->
+- Added 51 Django integration tests under `core/libraries/rules_engine/tests/django/` using `RuleEngineRulesFactory` and reusing `core.tests.conftest._provision_tenant`; `make t TEST_DIR=core/libraries/rules_engine/tests/django` passes (`51 passed in 1.79s`).
+- Existing Core pure-Python tests still pass: `poetry run pytest core/libraries/rules_engine/tests/core -p no:django -o addopts="" -q` (`359 passed, 1 warning in 0.51s`); `core/libraries/rules_engine/__init__.py` and `core/` remain untouched.
+- Audited all 16 new Django modules for Google-style docstrings and full `TYPE_CHECKING`-safe annotations; added missing `Raises:` sections in `repositories.py` and `authoring.py` (zero behavior changes).
+- Verified `core/libraries/rules_engine/Readme.md` against commit `87ba507` and marked `status: verified` (`verified-against: 87ba507 2027-01-01`); `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done` exits 0.
+- No production bugs found during testing. Ready for read-only reviewer sign-off.

@@ -188,6 +188,10 @@ class RuleAuthoringService:
 
         Returns:
             AbstractRuleEngineRules: Newly persisted draft row.
+
+        Raises:
+            RulePayloadLimitError: Combined JSON snapshot exceeds byte cap.
+            RuleConcurrencyError: Computed or explicit version already exists.
         """
         authorize_add(user)
         in_schema = {} if input_schema is None else copy.deepcopy(input_schema)
@@ -237,6 +241,10 @@ class RuleAuthoringService:
 
         Returns:
             AbstractRuleEngineRules: Newly persisted draft clone.
+
+        Raises:
+            RuleVersionNotFoundError: Source rule UUID does not exist.
+            RuleConcurrencyError: Target version already exists in this tenant.
         """
         authorize_add(user)
         source = self._repository.get_by_id(source_rule_id)
@@ -423,6 +431,10 @@ class RuleAuthoringService:
 
         Returns:
             AbstractRuleEngineRules: Retired rule row.
+
+        Raises:
+            RuleLifecycleError: Rule is soft-deleted or not in ``published`` status.
+            RuleConcurrencyError: ``revision_token`` is stale.
         """
         authorize_retire(user)
         schema_name = get_current_schema_name()
@@ -459,6 +471,10 @@ class RuleAuthoringService:
 
         Returns:
             AbstractRuleEngineRules: Soft-deleted rule row.
+
+        Raises:
+            RuleLifecycleError: Rule is already soft-deleted.
+            RuleConcurrencyError: ``revision_token`` is stale.
         """
         authorize_delete(user)
         schema_name = get_current_schema_name()

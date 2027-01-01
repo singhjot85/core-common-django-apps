@@ -135,6 +135,11 @@ class RuleRepository:
 
         Returns:
             AbstractRuleEngineRules: Active executable rule row.
+
+        Raises:
+            RuleTenantContextError: Missing or ``public`` schema context.
+            RuleNotFoundError: Latest lookup finds no active published rule.
+            RuleVersionNotFoundError: Explicit version missing or not executable.
         """
         if version is None:
             return self.resolve_latest(name)

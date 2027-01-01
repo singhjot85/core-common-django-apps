@@ -1,6 +1,7 @@
 ---
 kind: library
-status: draft
+status: verified
+verified-against: 87ba507 2027-01-01
 ---
 # Rules Engine
 
