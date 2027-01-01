@@ -38,7 +38,6 @@ from core.libraries.rules_engine.core.schemas.json_validation import (
 )
 from core.libraries.rules_engine.core.types import (
     BUDGET_COLLECTION_ITEMS,
-    JSONValue,
     ValidationIssue,
 )
 
@@ -47,7 +46,7 @@ if TYPE_CHECKING:
 
     from core.libraries.rules_engine.core.context import ActionContext
     from core.libraries.rules_engine.core.expressions.evaluator import ExpressionEngine
-    from core.libraries.rules_engine.core.types import Path
+    from core.libraries.rules_engine.core.types import JSONValue, Path
 
 _TARGET_OPERAND_KEYS: frozenset[str] = frozenset(
     {"action", "target", "value", "expression"}
@@ -106,6 +105,14 @@ class _TargetOperandAction(BaseAction):
     ) -> list[ValidationIssue]:
         """
         Validate allowed keys, mutable target, and mutually exclusive operand.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Raw DSL action mapping.
+            path (str): RFC 6901 JSON Pointer identifying this action.
+            expressions (ExpressionEngine): Compiler for validating expressions.
+
+        Returns:
+            list[ValidationIssue]: Validation errors found, or an empty list.
         """
         issues = validate_allowed_keys(raw, _TARGET_OPERAND_KEYS, path=path)
         issues.extend(validate_mutable_target(raw, path=path))
@@ -122,6 +129,13 @@ class _TargetOperandAction(BaseAction):
     ) -> CompiledAction:
         """
         Compile ``target`` and ``value|expression`` into an immutable action.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Validated DSL action mapping.
+            expressions (ExpressionEngine): Compiler for expression operands.
+
+        Returns:
+            CompiledAction: Immutable compiled action descriptor.
         """
         value, expression = compile_value_or_expression(raw, expressions=expressions)
         return CompiledAction(
@@ -142,6 +156,10 @@ class SetAction(_TargetOperandAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Evaluate operand and write it at ``action.target``.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``set`` action descriptor.
         """
         target = _require_target(action)
         value = resolve_action_value(context, action)
@@ -158,6 +176,10 @@ class AppendAction(_TargetOperandAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Append the resolved operand to the list at ``action.target``.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``append`` action descriptor.
 
         Raises:
             ActionExecutionError: Target value is not a list.
@@ -184,6 +206,10 @@ class AppendUniqueAction(_TargetOperandAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Append the resolved operand if no JSON-equal item exists in target list.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``append_unique`` action descriptor.
 
         Raises:
             ActionExecutionError: Target value is not a list.
@@ -212,6 +238,10 @@ class ExtendAction(_TargetOperandAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Concatenate the resolved list operand onto the list at ``action.target``.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``extend`` action descriptor.
 
         Raises:
             ActionExecutionError: Target or operand value is not a list.
@@ -244,6 +274,10 @@ class IncrementAction(_TargetOperandAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Increment the finite number at ``action.target`` by the resolved delta.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``increment`` action descriptor.
 
         Raises:
             ActionExecutionError:
@@ -292,6 +326,10 @@ class MergeAction(_TargetOperandAction):
         """
         Merge keys from the resolved object into the object at ``action.target``.
 
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``merge`` action descriptor.
+
         Raises:
             ActionExecutionError: Target or operand value is not a dict.
         """
@@ -327,6 +365,14 @@ class RemoveAction(BaseAction):
     ) -> list[ValidationIssue]:
         """
         Validate allowed keys and a nested mutable target path.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Raw DSL action mapping.
+            path (str): RFC 6901 JSON Pointer identifying this action.
+            expressions (ExpressionEngine): Expression compiler (unused).
+
+        Returns:
+            list[ValidationIssue]: Validation errors found, or an empty list.
         """
         issues = validate_allowed_keys(raw, _REMOVE_KEYS, path=path)
         issues.extend(validate_mutable_target(raw, path=path, require_nested=True))
@@ -340,12 +386,23 @@ class RemoveAction(BaseAction):
     ) -> CompiledAction:
         """
         Compile ``target`` into an immutable remove action.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Validated DSL action mapping.
+            expressions (ExpressionEngine): Expression compiler (unused).
+
+        Returns:
+            CompiledAction: Immutable compiled ``remove`` descriptor.
         """
         return CompiledAction(action="remove", target=parse_path(str(raw["target"])))
 
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Delete ``action.target`` recording list deletes at containing-list scope.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``remove`` action descriptor.
         """
         target = _require_target(action)
         scope = resolve_delete_scope(context, target)
@@ -393,6 +450,14 @@ class RaiseAction(BaseAction):
     ) -> list[ValidationIssue]:
         """
         Validate ``message``, optional ``code``, and optional JSON ``details``.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Raw DSL action mapping.
+            path (str): RFC 6901 JSON Pointer identifying this action.
+            expressions (ExpressionEngine): Expression compiler (unused).
+
+        Returns:
+            list[ValidationIssue]: Validation errors found, or an empty list.
         """
         issues = validate_allowed_keys(raw, _RAISE_KEYS, path=path)
         message = raw.get("message")
@@ -425,6 +490,13 @@ class RaiseAction(BaseAction):
     ) -> CompiledAction:
         """
         Compile ``message``, optional ``code``, and optional ``details``.
+
+        Args:
+            raw (Mapping[str, JSONValue]): Validated DSL action mapping.
+            expressions (ExpressionEngine): Expression compiler (unused).
+
+        Returns:
+            CompiledAction: Immutable compiled ``raise`` descriptor.
         """
         payload: dict[str, JSONValue] = {
             "message": str(raw["message"]),
@@ -437,6 +509,10 @@ class RaiseAction(BaseAction):
     def execute(self, context: ActionContext, action: CompiledAction) -> None:
         """
         Raise ``ActionExecutionError`` carrying the compiled message and code.
+
+        Args:
+            context (ActionContext): Restricted mutation facade.
+            action (CompiledAction): Compiled ``raise`` action descriptor.
 
         Raises:
             ActionExecutionError: Always raised when this action executes.

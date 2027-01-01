@@ -1,7 +1,7 @@
 ---
 kind: library
-status: draft
-verified-against: 016338b 2027-01-01
+status: verified
+verified-against: 262d5d8 2027-01-01
 ---
 # Rules Engine Core
 

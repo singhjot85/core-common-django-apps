@@ -38,6 +38,14 @@ class OrderedFirstMatchPolicy(BaseTransitionPolicy):
     ) -> list[ValidationIssue]:
         """
         Return no extra issues; structural checks run in DSL validation.
+
+        Args:
+            state_name (str): Name of the state being validated.
+            state_def (Mapping[str, JSONValue]): Raw DSL state dictionary.
+            path (str): RFC 6901 JSON Pointer identifying the state.
+
+        Returns:
+            list[ValidationIssue]: Always empty.
         """
         return []
 

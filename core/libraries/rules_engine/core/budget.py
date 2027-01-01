@@ -25,12 +25,13 @@ from core.libraries.rules_engine.core.types import (
     BUDGET_ALLOCATIONS,
     BUDGET_COLLECTION_ITEMS,
     BUDGET_EXPRESSION_OPERATIONS,
-    JSONValue,
     ValidationIssue,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+
+    from core.libraries.rules_engine.core.types import JSONValue
 
 BUDGET_STATE_VISITS = "state_visits"
 BUDGET_RULES_EVALUATED = "rules_evaluated"

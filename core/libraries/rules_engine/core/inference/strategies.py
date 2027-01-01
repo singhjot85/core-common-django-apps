@@ -39,6 +39,14 @@ class SequentialStrategy(BaseInferenceStrategy):
     ) -> list[ValidationIssue]:
         """
         Return no issues; ``sequential`` accepts standard state fields only.
+
+        Args:
+            state_name (str): Name of the state being validated.
+            state_def (Mapping[str, JSONValue]): Raw DSL state dictionary.
+            path (str): RFC 6901 JSON Pointer identifying the state.
+
+        Returns:
+            list[ValidationIssue]: Always empty.
         """
         return []
 
@@ -68,6 +76,14 @@ class FirstMatchStrategy(BaseInferenceStrategy):
     ) -> list[ValidationIssue]:
         """
         Return no issues; ``first_match`` accepts standard state fields only.
+
+        Args:
+            state_name (str): Name of the state being validated.
+            state_def (Mapping[str, JSONValue]): Raw DSL state dictionary.
+            path (str): RFC 6901 JSON Pointer identifying the state.
+
+        Returns:
+            list[ValidationIssue]: Always empty.
         """
         return []
 

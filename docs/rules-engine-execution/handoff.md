@@ -98,14 +98,14 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - Keep functions small and flat (Xenon/radon green in `pre-commit`).
 
 ## Definition of done
-- [ ] All Core 2 modules under `core/libraries/rules_engine/core/` implemented per Change list sections A–E with zero Django imports (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: pending
-- [ ] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: pending
-- [ ] Existing Core 1 tests (`218+`) still pass - evidence: pending
-- [ ] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: pending
-- [ ] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: pending
-- [ ] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: pending
+- [x] All Core 2 modules under `core/libraries/rules_engine/core/` implemented per Change list sections A–E with zero Django imports (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: exit 0 on `262d5d8`
+- [ ] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: `349 passed, 6 xfailed` (99% coverage); 6 strict xfails expose #35/#93 mismatches (see Handoff notes)
+- [x] Existing Core 1 tests (`218+`) still pass - evidence: included in `349 passed, 6 xfailed` via `-p no:django`
+- [x] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: AST audit passed across all 24 Core 2 files; added missing `Args:`/`Returns:` on subclass overrides and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py`
+- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: 262d5d8 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
+- [ ] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: pending (reviewer/final handoff)
 - [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: pending
-- [ ] `poetry run pre-commit run --files ...` passes on all changed files - evidence: pending
+- [ ] `poetry run pre-commit run --files ...` passes on all changed files - evidence: pending (reviewer verification after final commit)
 
 ## Not doing
 - Django models, repositories, services, cache, permissions, admin, UI (#94, #95), forward chaining, async execution, or domain rules.
@@ -118,6 +118,12 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - `RuleCompiler` emits immutable `CompiledRule` plans (`frozen=True`, `MappingProxyType`, tuples, deep-copied config/defaults via `config_copy()`/`defaults_copy()`); `validate_definition()` returns RFC 6901 JSON Pointer `ValidationIssue` entries and rejects unknown keys, loosening limit overrides, unreachable states, and missing reachable terminals.
 - `WorkflowExecutor` enforces tightening-only `ExecutionLimits`/`ExecutionBudget` (Core 1 `Budget`), non-fatal bounded `TraceCollector` truncation (`truncated=True`), and attaches bounded trace metadata to failing `RuleEngineError.details` without dumping raw inputs/config.
 - Verified zero-Django import, 218/218 Core 1 tests (`-p no:django`), Fixtures 1–3 + trace truncation + RFC 6901 pointer smoke checks, and `pre-commit` (ruff-lint, ruff-format, xenon, detect-secrets) passing; add full Core 2 unit/security/concurrency tests and verify `Readme.md` + docstrings next.
+<!-- testing-docstring -> reviewer: -->
+- Added 5 Core 2 test suites under `core/libraries/rules_engine/tests/core/`; zero-Django import exits 0, `pytest -p no:django --cov=core/libraries/rules_engine/core` reports `349 passed, 6 xfailed` and 99% total coverage (30/40 files at 100%).
+- Audited all 24 Core 2 files via AST for separate-line Google-style docstrings, period-terminated summaries, and full annotations; added missing `Args:`/`Returns:` on overrides in `actions/builtins.py`, `inference/strategies.py`, `transitions/policies.py` and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py` (no behavior changes).
+- Verified `core/libraries/rules_engine/Readme.md` matches the actual Core 2 code and updated frontmatter to `status: verified` and `verified-against: 262d5d8 2027-01-01`; `check_docs.py` passed on both Readme and analysis/handoff.
+- **needs-rework (6 strict xfails; no production logic modified):** (1) `validation/dsl.py` + `compiler.py` require `"when"` on every `transitions` entry, rejecting verbatim issue #35 Fixtures 1 & 2 and trailing fallback `{"next": "..."}` placement; (2) `validation/dsl.py:_validate_state_routing` allows both `"next"` and `"transitions"` simultaneously (violates #35/#93 exit exclusivity); (3) `validation/dsl.py:_STATE_ALLOWED_KEYS` omits `states.<state>.conflict_policy` (#35/#93); (4) `inference/base.py` emits `action_executed` without `action_index` (#93).
+- Decision needed before final sign-off: rework Core 2 to match issues #35/#93 (unblocking the 6 strict xfails), or formally update `analysis.md` and `Readme.md` to ratify the current transition/trace/conflict contract.
 
 ## Retro
 <!-- Filled by orchestrator at closeout -->
