@@ -154,6 +154,24 @@ class TestRuleModelAndManager:
         updated = RuleModel.objects.filter(pk=rule.pk).update(is_removed=True)
         assert updated == 1
 
+    def test_queryset_delete_raises_immutability_error_and_leaves_rows_intact(
+        self,
+    ) -> None:
+        """
+        RuleQuerySet.delete() raises RuleImmutabilityError and does not delete rows.
+        """
+        draft = RuleEngineRulesFactory(name="no-bulk-del-draft", version="1.0.0")
+        published = RuleEngineRulesFactory(
+            name="no-bulk-del-pub",
+            version="1.0.0",
+            status=RuleStatus.PUBLISHED,
+        )
+
+        with pytest.raises(RuleImmutabilityError):
+            RuleModel.objects.filter(pk__in=[draft.pk, published.pk]).delete()
+
+        assert RuleModel.objects.filter(pk__in=[draft.pk, published.pk]).count() == 2
+
     def test_bulk_update_rejects_in_memory_and_persisted_non_draft_rows(self) -> None:
         """
         bulk_update rejects published instances even if caller flips status in memory to draft.

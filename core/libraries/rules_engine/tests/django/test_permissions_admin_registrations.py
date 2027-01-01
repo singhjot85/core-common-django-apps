@@ -9,11 +9,14 @@ from typing import Any
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
 
 from core.apps.users.factories import UserFactory
+from core.libraries.rules_engine import runtime
 from core.libraries.rules_engine.admin import RuleEngineRulesAdmin
+from core.libraries.rules_engine.cache import get_compiled_rule_cache
 from core.libraries.rules_engine.core.registries.functions import FunctionSpec
 from core.libraries.rules_engine.core.registries.registry import ComponentMetadata
 from core.libraries.rules_engine.exceptions import (
@@ -47,6 +50,11 @@ from core.libraries.rules_engine.registrations import (
     bootstrap_default_registries,
 )
 from core.libraries.rules_engine.runtime import build_revision_token
+from core.libraries.rules_engine.services import RuleEngineService
+from core.libraries.rules_engine.tests.django.conftest import (
+    ALL_RULE_CODENAMES,
+    make_threshold_rule_definition,
+)
 from core.utils.admin.base import CoreAdminBase
 
 RuleModel = get_rule_model()
@@ -127,6 +135,7 @@ class TestAdminAndForms:
     def test_admin_form_rejects_stale_token_and_oversized_snapshot(
         self,
         settings: Any,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """
         Form rejects stale revision tokens and snapshots exceeding MAX_SNAPSHOT_BYTES.
@@ -149,18 +158,96 @@ class TestAdminAndForms:
         draft.refresh_from_db()
         data["revision_token"] = build_revision_token(draft)
         settings.RULES_ENGINE_SETTINGS = {"MAX_SNAPSHOT_BYTES": 64}
-        from core.libraries.rules_engine import runtime  # noqa: PLC0415
+        monkeypatch.setattr(runtime, "_SETTINGS_INSTANCE", None)
+        oversized_form = RuleEngineRulesAdminForm(data=data, instance=draft)
+        assert not oversized_form.is_valid()
+        assert isinstance(
+            oversized_form.errors.as_data()["__all__"][0], ValidationError
+        )
 
-        old_singleton = runtime._SETTINGS_INSTANCE
-        runtime._SETTINGS_INSTANCE = None
-        try:
-            oversized_form = RuleEngineRulesAdminForm(data=data, instance=draft)
-            assert not oversized_form.is_valid()
-            assert isinstance(
-                oversized_form.errors.as_data()["__all__"][0], ValidationError
-            )
-        finally:
-            runtime._SETTINGS_INSTANCE = old_singleton
+    def test_admin_form_rejects_missing_or_blank_revision_token(self) -> None:
+        """
+        Form rejects edits to existing instances when revision_token is missing or blank.
+        """
+        draft = RuleEngineRulesFactory(name="missing-tok-rule", version="1.0.0")
+        for token_value in ("", "   "):
+            draft.refresh_from_db()
+            data = {
+                "name": draft.name,
+                "version": draft.version,
+                "description": "No token",
+                "status": RuleStatus.DRAFT,
+                "input_schema": draft.input_schema,
+                "output_schema": draft.output_schema,
+                "rule": draft.rule,
+                "context": draft.context,
+                "revision_token": token_value,
+            }
+            form = RuleEngineRulesAdminForm(data=data, instance=draft)
+            assert not form.is_valid()
+            assert "revision token" in str(form.errors).lower()
+
+        draft.refresh_from_db()
+        data_without_key = {
+            "name": draft.name,
+            "version": draft.version,
+            "description": "Omitted token",
+            "status": RuleStatus.DRAFT,
+            "input_schema": draft.input_schema,
+            "output_schema": draft.output_schema,
+            "rule": draft.rule,
+            "context": draft.context,
+        }
+        form_without_key = RuleEngineRulesAdminForm(
+            data=data_without_key, instance=draft
+        )
+        assert not form_without_key.is_valid()
+        assert "revision token" in str(form_without_key.errors).lower()
+
+    def test_admin_delete_queryset_routes_through_authoring_service(
+        self,
+        grant_perms: Any,
+    ) -> None:
+        """
+        delete_queryset soft-deletes rows via RuleAuthoringService, enforces permissions, and invalidates cache.
+        """
+        admin_obj = RuleEngineRulesAdmin(RuleModel, AdminSite())
+        defn = make_threshold_rule_definition(threshold=50)
+        rule = RuleEngineRulesFactory(
+            name="admin-bulk-del",
+            version="1.0.0",
+            status=RuleStatus.PUBLISHED,
+            **defn,
+        )
+        default_cache = get_compiled_rule_cache()
+        default_cache.clear()
+        RuleEngineService().execute("admin-bulk-del", {"amount": 10})
+        assert default_cache.stats()["size"] == 1
+
+        # Unprivileged user cannot soft-delete through delete_queryset.
+        denied_request = RequestFactory().post("/admin/")
+        denied_request.user = UserFactory(is_active=True, is_staff=True)
+        denied_request.session = {}  # type: ignore[assignment]
+        denied_request._messages = FallbackStorage(denied_request)  # type: ignore[attr-defined]
+        admin_obj.delete_queryset(denied_request, RuleModel.objects.filter(pk=rule.pk))
+        rule.refresh_from_db()
+        assert rule.is_removed is False
+        assert default_cache.stats()["size"] == 1
+
+        # Authorized user soft-deletes, records removed_by, and invalidates cache.
+        allowed_user = grant_perms(
+            UserFactory(is_active=True, is_staff=True), *ALL_RULE_CODENAMES
+        )
+        request = RequestFactory().post("/admin/")
+        request.user = allowed_user
+        request.session = {}  # type: ignore[assignment]
+        request._messages = FallbackStorage(request)  # type: ignore[attr-defined]
+        admin_obj.delete_queryset(request, RuleModel.objects.filter(pk=rule.pk))
+
+        rule.refresh_from_db()
+        assert rule.is_removed is True
+        assert rule.removed_by_id == allowed_user.pk
+        assert default_cache.stats()["size"] == 0
 
     def test_admin_form_blocks_mutating_published_rule_content(self) -> None:
         """
