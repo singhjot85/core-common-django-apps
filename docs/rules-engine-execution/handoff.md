@@ -1,7 +1,7 @@
 ---
 slug: rules-engine-execution
 tier: L
-status: active
+status: done
 date: 2027-01-01
 analysis: docs/rules-engine-execution/analysis.md
 readme: core/libraries/rules_engine/Readme.md
@@ -103,9 +103,9 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - [x] Existing Core 1 tests (`218+`) still pass - evidence: included in `356 passed` via `-p no:django`
 - [x] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: AST audit passed across all 24 Core 2 files; added missing `Args:`/`Returns:` on subclass overrides and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py`
 - [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: ac98ed5 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
-- [ ] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: pending (reviewer/final handoff)
-- [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: pending
-- [ ] `poetry run pre-commit run --files ...` passes on all changed files - evidence: pending (reviewer verification after final commit)
+- [x] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: passed at closeout
+- [x] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: reviewer `STATUS: done`, `MUST-FIX: none`, 5 deferred non-blocking should-fix items recorded below
+- [x] `poetry run pre-commit run --files ...` passes on all changed files - evidence: passed on all 32 changed files (`git diff --name-only origin/main...HEAD`)
 
 ## Not doing
 - Django models, repositories, services, cache, permissions, admin, UI (#94, #95), forward chaining, async execution, or domain rules.
@@ -122,7 +122,7 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - Added 5 Core 2 test suites under `core/libraries/rules_engine/tests/core/`; zero-Django import exits 0, `pytest -p no:django --cov=core/libraries/rules_engine/core` reports `349 passed, 6 xfailed` and 99% total coverage (30/40 files at 100%).
 - Audited all 24 Core 2 files via AST for separate-line Google-style docstrings, period-terminated summaries, and full annotations; added missing `Args:`/`Returns:` on overrides in `actions/builtins.py`, `inference/strategies.py`, `transitions/policies.py` and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py` (no behavior changes).
 - Verified `core/libraries/rules_engine/Readme.md` matches the actual Core 2 code and updated frontmatter to `status: verified` and `verified-against: 262d5d8 2027-01-01`; `check_docs.py` passed on both Readme and analysis/handoff.
-- **needs-rework (6 strict xfails; no production logic modified):** (1) `validation/dsl.py` + `compiler.py` require `"when"` on every `transitions` entry, rejecting verbatim issue #35 Fixtures 1 & 2 and trailing fallback `{"next": "..."}` placement; (2) `validation/dsl.py:_validate_state_routing` allows both `"next"` and `"transitions"` simultaneously (violates #35/#93 exit exclusivity); (3) `validation/dsl.py:_STATE_ALLOWED_KEYS` omits `states.<state>.conflict_policy` (#35/#93); (4) `inference/base.py` emits `action_executed` without `action_index` (#93).
+- **needs-rework (6 strict xfails; no production logic modified):** (1) `validation/dsl.py` + `compiler.py` require `"when"` on every `transitions` entry, rejecting verbatim issue #35 Fixtures 1 & 2 and trailing fallback `{"next": "..."}` placement; (2) `validation/dsl.py:_validate_state_routing` allows both `"next"` and `"transitions"` simultaneously (violates #35/#93 exit exclusivity); (3) `validation/dsl.py:_STATE_ALLOWED_KEYS` omits state-level `conflict_policy` (#35/#93); (4) `inference/base.py` emits `action_executed` without `action_index` (#93).
 - Decision needed before final sign-off: rework Core 2 to match issues #35/#93 (unblocking the 6 strict xfails), or formally update `analysis.md` and `Readme.md` to ratify the current transition/trace/conflict contract.
 <!-- implementer-rework -> testing-docstring: -->
 - Allowed trailing unconditional fallback `{"next": "..."}` inside `transitions` (`CompiledTransition.when: CompiledExpression | None`, `OrderedFirstMatchPolicy.resolve`); non-last or duplicate unconditional entries fail with `misplaced_unconditional_transition` at the entry pointer.
@@ -132,9 +132,16 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - Test run (`-p no:django`, test files untouched): 5/6 strict xfails now `XPASS(strict)`, `test_action_executed_trace_events_include_action_index` stays `XFAIL` only because `_sample_rule()` mixes `transitions`+`next`, and 21 existing tests fail with `conflicting_state_transitions` for the same reason (`test_actions_mutations.py`: 1, `test_execution_fixtures.py`: 7, `test_inference_transitions.py`: 9, `test_tracing_and_concurrency.py`: 4); direct rework script passed all checks.
 <!-- testing-docstring-rework -> reviewer: -->
 - Removed all 6 `@pytest.mark.xfail` markers across the 4 test files; asserted `conflicting_state_transitions`, `misplaced_unconditional_transition`, and `action_index` on both `action_executed` and `mutation_applied` trace event `data` dicts.
-- Migrated all mixed `transitions` + `next` fixtures across `test_actions_mutations.py`, `test_execution_fixtures.py`, `test_inference_transitions.py`, and `test_tracing_and_concurrency.py` to trailing unconditional `{"next": "..."}` fallback entries, and added a runtime test verifying `states.<state>.conflict_policy` overrides and resets on the next state.
+- Migrated all mixed `transitions` + `next` fixtures across `test_actions_mutations.py`, `test_execution_fixtures.py`, `test_inference_transitions.py`, and `test_tracing_and_concurrency.py` to trailing unconditional `{"next": "..."}` fallback entries, and added a runtime test verifying state-level `conflict_policy` overrides and resets on the next state.
 - Re-verified `core/libraries/rules_engine/Readme.md` against reworked code (`ac98ed5`) and updated `verified-against: ac98ed5 2027-01-01`; `check_docs.py` exits 0 for Readme and analysis/handoff.
 - Full Core suite (`-p no:django --cov=core/libraries/rules_engine/core`) now reports `356 passed, 0 failed, 0 xfailed` and 98% total coverage (30/40 files at 100%); zero production code touched.
+<!-- reviewer -> orchestrator: -->
+- STATUS: done; `MUST-FIX: none`; zero forbidden imports; zero out-of-scope files; outer `core/libraries/rules_engine/` root untouched; `IMPORT_OK`; `Readme.md` verified against `ac98ed5`.
+- Should-fix (non-blocking, deferred): (1) split `_validate_state_routing`, `_collect_state_edges`, `_validate_graph` in `validation/dsl.py` and `_json_equal` in `actions/builtins.py` to stay under local stmt/CC/return ceilings; (2) pass `hard_limits.to_json_limits()` to `validate_json_value()` in `actions/base.py:286` and `actions/builtins.py:433`; (3) clarify `transitions/policies.py` docstrings (`next_state` wording and `transition_evaluated` event name); (4) accept general `Mapping` in `budget.py:136`, `executor.py:114`, `validation/dsl.py:157`; (5) clean up dead branch in `test_execution_fixtures.py:52,177` and no-op assignment in `test_compiler_validation.py:319`.
 
 ## Retro
-<!-- Filled by orchestrator at closeout -->
+- Executed full Tier L multi-agent relay for #93: implementer (`262d5d8`) -> testing-docstring (`2739353`) -> implementer rework (`ac98ed5`) -> testing-docstring rework (`7ac8258`) -> read-only reviewer (0 must-fix).
+- The dedicated testing-docstring agent caught 4 real #35/#93 contract gaps via 6 strict xfails (trailing unconditional fallback in `transitions`, exit exclusivity, state-level `conflict_policy`, and `action_index` on `action_executed`).
+- Rework fixed all 4 cleanly and updated 21 fixtures that worked around the old exit-exclusivity bug; final Core suite reached `356 passed, 0 failed, 0 xfailed` at 98% coverage (30/40 files at 100%).
+- Pre-commit (ruff, format, Xenon, detect-secrets), forbidden-import grep, doc checks, and handoff phase-done gate all passed.
+- Not run: full Django `make t` suite (pure-Python library with zero Django imports).
