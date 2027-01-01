@@ -112,7 +112,7 @@ def _url_name(model_admin: ModelAdmin[Any], suffix: str) -> str:
     Build the namespaced Django Admin URL name for a workbench route.
     """
     opts = model_admin.opts
-    return f"admin:{opts.app_label}_{opts.model_name}_{suffix}"
+    return f"{model_admin.admin_site.name}:{opts.app_label}_{opts.model_name}_{suffix}"
 
 
 def _build_workbench_config(
@@ -395,10 +395,16 @@ def workbench_view(
     Render the Django Admin Interactive Rule Workbench shell.
     """
     authorize_view(request.user)
+    site_name = model_admin.admin_site.name
     context: dict[str, Any] = {
         **model_admin.admin_site.each_context(request),
         "title": "Interactive Rule Workbench",
         "opts": model_admin.opts,
+        "admin_index_url": reverse(f"{site_name}:index"),
+        "admin_app_list_url": reverse(
+            f"{site_name}:app_list",
+            kwargs={"app_label": model_admin.opts.app_label},
+        ),
         "workbench_config": _build_workbench_config(request, model_admin),
         "has_view_permission": model_admin.has_view_permission(request),
     }

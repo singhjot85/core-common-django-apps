@@ -13,6 +13,7 @@ from django.contrib import admin, messages
 from django.urls import URLPattern, path, reverse
 from django.utils.html import format_html
 
+from core.libraries.admin_settings.sites import private_admin_site
 from core.libraries.rules_engine import get_rule_model
 from core.libraries.rules_engine.admin_views import (
     build_capabilities,
@@ -48,7 +49,7 @@ if TYPE_CHECKING:
 RuleModel = get_rule_model()
 
 
-@admin.register(RuleModel)
+@admin.register(RuleModel, site=private_admin_site)
 class RuleEngineRulesAdmin(CoreAdminBase):
     """
     Maintenance admin for tenant-scoped versioned rules.
@@ -93,7 +94,7 @@ class RuleEngineRulesAdmin(CoreAdminBase):
         """
         Build the workbench URL, optionally focused on ``rule_id``.
         """
-        base = reverse(f"admin:{self._admin_url_name('workbench')}")
+        base = reverse(f"{self.admin_site.name}:{self._admin_url_name('workbench')}")
         if rule_id:
             return f"{base}?rule_id={rule_id}"
         return base
