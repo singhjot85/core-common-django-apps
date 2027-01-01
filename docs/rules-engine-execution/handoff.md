@@ -112,6 +112,12 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 
 ## Handoff notes
 <!-- Role notes appended here in sequence -->
+<!-- implementer -> testing-docstring: -->
+- Implemented Change list sections A–E under `core/libraries/rules_engine/core/` (`budget.py`, `tracing/`, `conflicts/`, `mutations/`, `context.py`, `actions/`, `inference/`, `transitions/`, `validation/`, `compiler.py`, `executor.py`, `engine.py`, and `core/__init__.py` additive re-exports); outer `core/libraries/rules_engine/` root untouched.
+- Built-ins shipped: 8 actions (`set`, `append`, `append_unique`, `extend`, `increment`, `merge`, `remove`, `raise`), 3 conflict policies (`last_write_win`, `first_write_win`, `raise_on_conflict`), 2 inference strategies (`sequential`, `first_match`), and `ordered_first_match` transition policy; `paths_overlap()` uses canonical token tuples with container-scope collection writes and containing-list scope for list `remove`.
+- `RuleCompiler` emits immutable `CompiledRule` plans (`frozen=True`, `MappingProxyType`, tuples, deep-copied config/defaults via `config_copy()`/`defaults_copy()`); `validate_definition()` returns RFC 6901 JSON Pointer `ValidationIssue` entries and rejects unknown keys, loosening limit overrides, unreachable states, and missing reachable terminals.
+- `WorkflowExecutor` enforces tightening-only `ExecutionLimits`/`ExecutionBudget` (Core 1 `Budget`), non-fatal bounded `TraceCollector` truncation (`truncated=True`), and attaches bounded trace metadata to failing `RuleEngineError.details` without dumping raw inputs/config.
+- Verified zero-Django import, 218/218 Core 1 tests (`-p no:django`), Fixtures 1–3 + trace truncation + RFC 6901 pointer smoke checks, and `pre-commit` (ruff-lint, ruff-format, xenon, detect-secrets) passing; add full Core 2 unit/security/concurrency tests and verify `Readme.md` + docstrings next.
 
 ## Retro
 <!-- Filled by orchestrator at closeout -->
