@@ -56,14 +56,15 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class CompiledTransition:
     """
-    Immutable conditional edge linking a state to its next state.
+    Immutable transition edge linking a state to its next state.
 
     Attributes:
-        when (CompiledExpression): Guard expression that must return a boolean.
-        next_state (str): Destination state name when ``when`` matches.
+        when (CompiledExpression | None): Guard expression returning a boolean,
+            or None for a trailing unconditional fallback transition.
+        next_state (str): Destination state name when matched.
     """
 
-    when: CompiledExpression
+    when: CompiledExpression | None
     next_state: str
 
 
@@ -97,9 +98,11 @@ class CompiledState:
         transition_policy (str): Registered transition policy ID.
         rules (tuple[CompiledAtomicRule, ...]): Rules sorted stably by descending
             priority (declaration order breaks ties).
-        transitions (tuple[CompiledTransition, ...]): Ordered conditional edges.
-        next_state (str | None): Unconditional or fallback next state name.
+        transitions (tuple[CompiledTransition, ...]): Ordered transition edges.
+        next_state (str | None): Unconditional next state name.
         terminal (bool): True when entering this state concludes the workflow.
+        conflict_policy (str | None): Optional state-level conflict policy
+            override; None inherits rule-level ``conflict_policy``.
     """
 
     name: str
@@ -109,6 +112,7 @@ class CompiledState:
     transitions: tuple[CompiledTransition, ...]
     next_state: str | None
     terminal: bool
+    conflict_policy: str | None = None
 
 
 @dataclass(frozen=True)
@@ -325,12 +329,17 @@ class RuleCompiler:
         assert isinstance(raw_transitions, list)
         compiled_transitions = tuple(
             CompiledTransition(
-                when=self._expressions.compile(str(entry["when"])),  # type: ignore[index]  # validated dict
+                when=(
+                    self._expressions.compile(str(entry["when"]))  # type: ignore[index]  # validated dict
+                    if isinstance(entry, dict) and "when" in entry
+                    else None
+                ),
                 next_state=str(entry["next"]),  # type: ignore[index]  # validated dict
             )
             for entry in raw_transitions
         )
         next_raw = raw.get("next")
+        conflict_raw = raw.get("conflict_policy")
         return CompiledState(
             name=name,
             strategy=str(raw.get("strategy", DEFAULT_INFERENCE_STRATEGY)),
@@ -341,6 +350,9 @@ class RuleCompiler:
             transitions=compiled_transitions,
             next_state=str(next_raw) if isinstance(next_raw, str) else None,
             terminal=bool(raw.get("terminal", False)),
+            conflict_policy=str(conflict_raw)
+            if isinstance(conflict_raw, str)
+            else None,
         )
 
     def _compile_atomic_rule(

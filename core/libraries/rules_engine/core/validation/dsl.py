@@ -60,7 +60,15 @@ _RULE_ALLOWED_KEYS: frozenset[str] = frozenset(
     {"dsl_version", "initial_state", "conflict_policy", "defaults", "limits", "states"}
 )
 _STATE_ALLOWED_KEYS: frozenset[str] = frozenset(
-    {"strategy", "transition_policy", "rules", "next", "transitions", "terminal"}
+    {
+        "strategy",
+        "transition_policy",
+        "conflict_policy",
+        "rules",
+        "next",
+        "transitions",
+        "terminal",
+    }
 )
 _ATOMIC_RULE_ALLOWED_KEYS: frozenset[str] = frozenset(
     {"id", "priority", "when", "then"}
@@ -437,9 +445,11 @@ def _validate_transition_entry(
     path: str,
     state_names: set[str],
     env: _ValidationEnv,
+    *,
+    is_last: bool,
 ) -> list[ValidationIssue]:
     """
-    Validate one conditional transition object and its destination state.
+    Validate one transition object, allowing omitted ``when`` only when last.
     """
     if not isinstance(entry, dict):
         return [
@@ -450,11 +460,20 @@ def _validate_transition_entry(
     issues = _check_allowed_keys(
         entry, _TRANSITION_ALLOWED_KEYS, path, "unknown_transition_field"
     )
-    issues.extend(
-        _validate_expression_str(
-            entry.get("when"), join_json_pointer(path, "when"), env
+    if "when" in entry:
+        issues.extend(
+            _validate_expression_str(
+                entry["when"], join_json_pointer(path, "when"), env
+            )
         )
-    )
+    elif not is_last:
+        issues.append(
+            _issue(
+                "misplaced_unconditional_transition",
+                "Unconditional fallback transition must be the last entry in 'transitions'.",
+                path,
+            )
+        )
     target = entry.get("next")
     next_path = join_json_pointer(path, "next")
     if not _is_non_empty_str(target):
@@ -483,7 +502,7 @@ def _validate_state_routing(
     env: _ValidationEnv,
 ) -> list[ValidationIssue]:
     """
-    Validate ``terminal``, ``next``, and ``transitions`` consistency for one state.
+    Enforce exit exclusivity: exactly one of ``terminal: true``, ``next``, or ``transitions``.
     """
     terminal = state_def.get("terminal", False)
     if not isinstance(terminal, bool):
@@ -523,6 +542,14 @@ def _validate_state_routing(
                 state_path,
             )
         ]
+    if has_next and has_transitions:
+        issues.append(
+            _issue(
+                "conflicting_state_transitions",
+                "Non-terminal state must define either 'next' or 'transitions', not both.",
+                state_path,
+            )
+        )
     if has_next:
         issues.extend(
             _validate_next_state(
@@ -586,13 +613,40 @@ def _validate_transitions_list(
             )
         ]
     issues: list[ValidationIssue] = []
+    last_index = len(transitions) - 1
     for index, entry in enumerate(transitions):
         issues.extend(
             _validate_transition_entry(
-                entry, join_json_pointer(path, index), state_names, env
+                entry,
+                join_json_pointer(path, index),
+                state_names,
+                env,
+                is_last=index == last_index,
             )
         )
     return issues
+
+
+def _validate_state_conflict_policy(
+    state_def: Mapping[str, JSONValue],
+    state_path: str,
+    env: _ValidationEnv,
+) -> list[ValidationIssue]:
+    """
+    Validate optional state-level ``conflict_policy`` override against the registry.
+    """
+    if "conflict_policy" not in state_def:
+        return []
+    conflict_policy = state_def["conflict_policy"]
+    if not _is_non_empty_str(conflict_policy) or conflict_policy not in env.conflicts:
+        return [
+            _issue(
+                "unknown_conflict_policy",
+                f"Unknown or invalid conflict policy '{conflict_policy}'.",
+                join_json_pointer(state_path, "conflict_policy"),
+            )
+        ]
+    return []
 
 
 def _validate_state_components(
@@ -635,6 +689,7 @@ def _validate_state_components(
                 state_name, state_def, path=state_path
             )
         )
+    issues.extend(_validate_state_conflict_policy(state_def, state_path, env))
     return issues
 
 

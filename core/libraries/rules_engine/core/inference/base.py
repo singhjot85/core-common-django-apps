@@ -99,7 +99,7 @@ def evaluate_and_execute_rule(
     )
     if not matched:
         return False
-    for compiled_action in rule.then:
+    for action_index, compiled_action in enumerate(rule.then):
         context.budget.checkpoint()
         context.budget.consume(BUDGET_ACTIONS_EXECUTED, 1)
         impl = context.action_registry.resolve(compiled_action.action)
@@ -107,12 +107,13 @@ def evaluate_and_execute_rule(
             state=state_name,
             rule_id=rule.id,
             action_name=compiled_action.action,
+            action_index=action_index,
         )
         impl.execute(action_ctx, compiled_action)
         context.trace.record(
             "action_executed",
             state=state_name,
             rule_id=rule.id,
-            data={"action": compiled_action.action},
+            data={"action": compiled_action.action, "action_index": action_index},
         )
     return True

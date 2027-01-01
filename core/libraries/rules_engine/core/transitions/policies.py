@@ -87,6 +87,17 @@ class OrderedFirstMatchPolicy(BaseTransitionPolicy):
         for transition in state.transitions:
             context.budget.checkpoint()
             context.budget.consume(BUDGET_TRANSITIONS_EVALUATED, 1)
+            if transition.when is None:
+                context.trace.record(
+                    "transition_evaluated",
+                    state=state.name,
+                    data={
+                        "next": transition.next_state,
+                        "matched": True,
+                        "default": True,
+                    },
+                )
+                return transition.next_state
             matched = context.evaluate_condition(transition.when)
             context.trace.record(
                 "transition_evaluated",

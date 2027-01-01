@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from core.libraries.rules_engine.core.budget import ExecutionBudget
     from core.libraries.rules_engine.core.compiler import CompiledRule
     from core.libraries.rules_engine.core.conflicts.base import (
+        BaseConflictPolicy,
         MutationDecision,
         _MissingType,
     )
@@ -87,6 +88,7 @@ class ActionContext:
         state: str,
         rule_id: str,
         action_name: str,
+        action_index: int | None = None,
     ) -> None:
         """
         Bind runtime collaborators for a single action execution.
@@ -100,6 +102,8 @@ class ActionContext:
             state (str): Name of the executing state.
             rule_id (str): Identifier of the executing atomic rule.
             action_name (str): Registered identifier of the executing action.
+            action_index (int | None, optional): Zero-based index within the
+                rule's ``then`` list for trace correlation. Defaults to None.
         """
         self._memory = memory
         self._read_only = memory.as_read_only()
@@ -110,6 +114,7 @@ class ActionContext:
         self._state = state
         self._rule_id = rule_id
         self._action_name = action_name
+        self._action_index = action_index
 
     @property
     def state(self) -> str:
@@ -131,6 +136,13 @@ class ActionContext:
         Return the registered action name currently executing.
         """
         return self._action_name
+
+    @property
+    def action_index(self) -> int | None:
+        """
+        Return the zero-based action index within the active rule, if known.
+        """
+        return self._action_index
 
     @property
     def budget(self) -> ExecutionBudget:
@@ -228,6 +240,7 @@ class ActionContext:
             path=path,
             value=value,
             scope_path=scope_path,
+            action_index=self._action_index,
         )
 
     def delete(
@@ -253,6 +266,7 @@ class ActionContext:
             action=self._action_name,
             path=path,
             scope_path=scope_path,
+            action_index=self._action_index,
         )
 
     def record_trace(
@@ -372,24 +386,38 @@ class ExecutionContext:
         """
         return self._visit_count
 
-    def enter_state(self, state_name: str) -> None:
+    def enter_state(
+        self,
+        state_name: str,
+        *,
+        conflict_policy: BaseConflictPolicy | None = None,
+        conflict_policy_name: str | None = None,
+    ) -> None:
         """
         Charge a state visit, reset conflict history, and emit a trace event.
 
         Side effects:
         - Checks deadline and increments the ``state_visits`` budget counter.
-        - Clears visit-local conflict history on ``MutationManager``.
+        - Clears visit-local conflict history on ``MutationManager`` and
+          updates the active conflict policy when supplied.
         - Emits ``state_entered`` to ``TraceCollector``.
 
         Args:
             state_name (str): Name of the state being entered.
+            conflict_policy (BaseConflictPolicy | None, optional): Effective
+                conflict policy for this state visit. Defaults to None.
+            conflict_policy_name (str | None, optional): Registered ID of
+                ``conflict_policy`` for diagnostics. Defaults to None.
 
         Raises:
             ExecutionLimitExceeded: ``max_state_visits`` or time cap reached.
         """
         self._budget.checkpoint()
         self._budget.consume(BUDGET_STATE_VISITS, 1)
-        self._mutations.reset_visit()
+        self._mutations.reset_visit(
+            policy=conflict_policy,
+            policy_name=conflict_policy_name,
+        )
         self._current_state = state_name
         self._visit_count += 1
         self._trace.record(
@@ -453,6 +481,7 @@ class ExecutionContext:
         state: str,
         rule_id: str,
         action_name: str,
+        action_index: int | None = None,
     ) -> ActionContext:
         """
         Build a restricted ``ActionContext`` for executing one action.
@@ -461,6 +490,8 @@ class ExecutionContext:
             state (str): Active state name.
             rule_id (str): Active atomic rule ID.
             action_name (str): Registered action identifier.
+            action_index (int | None, optional): Zero-based action index in the
+                rule's ``then`` list. Defaults to None.
 
         Returns:
             ActionContext: Scoped mutation facade for the action.
@@ -474,6 +505,7 @@ class ExecutionContext:
             state=state,
             rule_id=rule_id,
             action_name=action_name,
+            action_index=action_index,
         )
 
     def output_snapshot(self) -> JSONObject:

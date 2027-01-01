@@ -98,15 +98,31 @@ class MutationManager:
         """
         return tuple(self._history)
 
-    def reset_visit(self) -> None:
+    def reset_visit(
+        self,
+        *,
+        policy: BaseConflictPolicy | None = None,
+        policy_name: str | None = None,
+    ) -> None:
         """
-        Clear the visit-local conflict journal on state entry.
+        Clear the visit-local conflict journal and optionally update the active policy.
 
         Side effects:
         - Empties the recorded mutation history without altering working memory
           or trace events.
+        - Replaces the active conflict policy when ``policy`` is provided.
+
+        Args:
+            policy (BaseConflictPolicy | None, optional): Conflict policy for
+                the entering state visit. Defaults to None (keeps current policy).
+            policy_name (str | None, optional): Registered policy ID matching
+                ``policy`` for diagnostics. Defaults to None.
         """
         self._history.clear()
+        if policy is not None:
+            self._policy = policy
+        if policy_name is not None:
+            self._policy_name = policy_name
 
     def _read_or_missing(self, path: Path) -> JSONValue | _MissingType:
         """
@@ -135,6 +151,8 @@ class MutationManager:
         event: str,
         proposed: Mutation,
         decision: MutationDecision,
+        *,
+        action_index: int | None = None,
     ) -> None:
         """
         Emit a bounded trace event without dumping full memory values at BASIC level.
@@ -146,6 +164,8 @@ class MutationManager:
             "decision": decision.value,
             "policy": self._policy_name,
         }
+        if action_index is not None:
+            data["action_index"] = action_index
         if self._trace.is_debug:
             data["had_previous"] = not isinstance(proposed.previous_value, _MissingType)
             data["has_new_value"] = not isinstance(proposed.new_value, _MissingType)
@@ -163,14 +183,26 @@ class MutationManager:
         self,
         proposed: Mutation,
         decision: MutationDecision,
+        *,
+        action_index: int | None = None,
     ) -> None:
         """
         Trace a skipped mutation or trace-and-raise on a rejected conflict.
         """
         if decision == MutationDecision.SKIP:
-            self._record_outcome("mutation_skipped", proposed, decision)
+            self._record_outcome(
+                "mutation_skipped",
+                proposed,
+                decision,
+                action_index=action_index,
+            )
             return
-        self._record_outcome("mutation_rejected", proposed, decision)
+        self._record_outcome(
+            "mutation_rejected",
+            proposed,
+            decision,
+            action_index=action_index,
+        )
         raise MutationConflictError(
             f"Mutation conflict at '{_format_path(proposed.path)}' rejected by '{self._policy_name}'.",
             code="mutation_conflict",
@@ -192,6 +224,7 @@ class MutationManager:
         path: Path,
         value: JSONValue,
         scope_path: Path | None = None,
+        action_index: int | None = None,
     ) -> MutationDecision:
         """
         Apply a policy-checked write to a mutable working memory path.
@@ -209,6 +242,9 @@ class MutationManager:
             value (JSONValue): New JSON-compatible value to store.
             scope_path (Path | None, optional): Conflict scope path if broader
                 than ``path``. Defaults to None (uses ``path``).
+            action_index (int | None, optional): Zero-based index of the
+                action in the rule's ``then`` list for trace correlation.
+                Defaults to None.
 
         Returns:
             MutationDecision: ``APPLY`` or ``SKIP`` (``REJECT`` raises).
@@ -237,12 +273,17 @@ class MutationManager:
         )
         decision = self._resolve_decision(proposed)
         if decision != MutationDecision.APPLY:
-            self._handle_non_apply(proposed, decision)
+            self._handle_non_apply(proposed, decision, action_index=action_index)
             return decision
         self._budget.consume(BUDGET_MUTATIONS, 1)
         self._memory._write(target, value)
         self._history.append(proposed)
-        self._record_outcome("mutation_applied", proposed, decision)
+        self._record_outcome(
+            "mutation_applied",
+            proposed,
+            decision,
+            action_index=action_index,
+        )
         return decision
 
     def delete(
@@ -253,6 +294,7 @@ class MutationManager:
         action: str,
         path: Path,
         scope_path: Path | None = None,
+        action_index: int | None = None,
     ) -> MutationDecision:
         """
         Apply a policy-checked deletion on a mutable working memory path.
@@ -269,6 +311,9 @@ class MutationManager:
             path (Path): Target path to remove inside ``facts`` or ``output``.
             scope_path (Path | None, optional): Conflict scope path (for list
                 deletes, the containing list path). Defaults to None.
+            action_index (int | None, optional): Zero-based index of the
+                action in the rule's ``then`` list for trace correlation.
+                Defaults to None.
 
         Returns:
             MutationDecision: ``APPLY`` or ``SKIP`` (``REJECT`` raises).
@@ -297,10 +342,15 @@ class MutationManager:
         )
         decision = self._resolve_decision(proposed)
         if decision != MutationDecision.APPLY:
-            self._handle_non_apply(proposed, decision)
+            self._handle_non_apply(proposed, decision, action_index=action_index)
             return decision
         self._budget.consume(BUDGET_MUTATIONS, 1)
         self._memory._delete(target)
         self._history.append(proposed)
-        self._record_outcome("mutation_applied", proposed, decision)
+        self._record_outcome(
+            "mutation_applied",
+            proposed,
+            decision,
+            action_index=action_index,
+        )
         return decision

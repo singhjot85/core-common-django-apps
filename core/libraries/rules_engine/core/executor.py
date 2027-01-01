@@ -304,7 +304,17 @@ class WorkflowExecutor:
         state_name = compiled.initial_state
         while True:
             state = compiled.states[state_name]
-            context.enter_state(state_name)
+            effective_policy_name = (
+                state.conflict_policy
+                if state.conflict_policy is not None
+                else compiled.conflict_policy
+            )
+            effective_policy = self._conflicts.resolve(effective_policy_name)
+            context.enter_state(
+                state_name,
+                conflict_policy=effective_policy,
+                conflict_policy_name=effective_policy_name,
+            )
             states_visited.append(state_name)
             strategy = self._inference.resolve(state.strategy)
             strategy.execute(state, context)
