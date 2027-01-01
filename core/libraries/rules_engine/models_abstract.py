@@ -150,6 +150,22 @@ class RuleQuerySet(SemanticVersionQuerySet):
                 )
         return super().update(**kwargs)
 
+    def delete(self) -> tuple[int, dict[str, int]]:
+        """
+        Block uncontrolled bulk deletion across rule versions.
+
+        Rules must be soft-deleted individually through
+        ``RuleAuthoringService.remove()`` so permissions, ``removed_by``,
+        revision tokens, and cache invalidation are enforced.
+
+        Raises:
+            RuleImmutabilityError: Always raised for queryset bulk deletes.
+        """
+        raise RuleImmutabilityError(
+            "Bulk delete is disabled for rules; soft-delete individual versions "
+            "through RuleAuthoringService.remove()."
+        )
+
     def bulk_update(
         self,
         objs: Iterable[AbstractRuleEngineRules],

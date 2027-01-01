@@ -23,6 +23,7 @@ def get_rule_model() -> type[AbstractRuleEngineRules]:
     Returns:
         type[AbstractRuleEngineRules]: Concrete model class.
     """
+    # django_apps.get_model() returns type[Model]; cast narrows to our swappable abstract base.
     return typing.cast(
         type["AbstractRuleEngineRules"],
         django_apps.get_model(settings.RULES_ENGINE_RULE_MODEL, require_ready=False),

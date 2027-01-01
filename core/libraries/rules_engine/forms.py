@@ -82,11 +82,11 @@ class RuleEngineRulesAdminForm(forms.ModelForm):
         ).first()
         if persisted is None:
             return
-        submitted = cleaned.get("revision_token") or ""
+        submitted = (cleaned.get("revision_token") or "").strip()
         actual = build_revision_token(persisted)
-        if submitted and submitted != actual:
+        if not submitted or submitted != actual:
             raise ValidationError(
-                "This rule version was modified by another user. Reload and try again."
+                "This rule version was modified by another user or is missing a revision token. Reload and try again."
             )
         if persisted.status != RuleStatus.DRAFT:
             changed = [

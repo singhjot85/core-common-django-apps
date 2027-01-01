@@ -85,6 +85,41 @@ class RuleEngineRulesAdmin(CoreAdminBase):
             revision_token=service.revision_token(obj),
         )
 
+    def delete_queryset(
+        self,
+        request: HttpRequest,
+        queryset: QuerySet[AbstractRuleEngineRules],
+    ) -> None:
+        """
+        Soft-delete selected rules one by one through ``RuleAuthoringService``.
+
+        Ensures delete permissions, ``removed_by`` tracking, revision checks,
+        and compiled-cache invalidation run for every row instead of issuing a
+        bulk SQL ``DELETE``.
+        """
+        service = RuleAuthoringService()
+        removed = 0
+        for rule_obj in queryset:
+            try:
+                service.remove(
+                    request.user,
+                    rule_obj.pk,
+                    revision_token=service.revision_token(rule_obj),
+                )
+                removed += 1
+            except RuleEngineError as exc:
+                self.message_user(
+                    request,
+                    f"{rule_obj}: {exc.message}",
+                    level=messages.ERROR,
+                )
+        if removed:
+            self.message_user(
+                request,
+                f"Successfully soft-deleted {removed} rule(s).",
+                level=messages.SUCCESS,
+            )
+
     @admin.action(description="Publish selected draft rules")
     def publish_selected(
         self,

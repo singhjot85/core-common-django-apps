@@ -72,6 +72,35 @@ def _check_revision_token(
         )
 
 
+def _lock_and_check_rule(
+    repository: RuleRepository,
+    rule_id: str | UUID,
+    *,
+    revision_token: str,
+    action: str,
+    required_status: str | None = None,
+    status_error_cls: type[
+        RuleImmutabilityError | RuleLifecycleError
+    ] = RuleLifecycleError,
+) -> AbstractRuleEngineRules:
+    """
+    Row-lock a rule and verify it is active, in the expected status, and fresh.
+
+    Must be called inside an active ``transaction.atomic()`` block.
+    """
+    rule_obj = repository.get_by_id(rule_id, for_update=True)
+    if rule_obj.is_removed:
+        raise RuleLifecycleError(
+            f"Cannot {action} soft-deleted rule '{rule_obj.name}@{rule_obj.version}'."
+        )
+    if required_status is not None and rule_obj.status != required_status:
+        raise status_error_cls(
+            f"Cannot {action} rule '{rule_obj.name}@{rule_obj.version}' from status '{rule_obj.status}'."
+        )
+    _check_revision_token(rule_obj, revision_token)
+    return rule_obj
+
+
 def _check_snapshot_size(
     *,
     input_schema: Mapping[str, Any],
@@ -299,16 +328,14 @@ class RuleAuthoringService:
         """
         authorize_change(user)
         with transaction.atomic():
-            rule_obj = self._repository.get_by_id(rule_id, for_update=True)
-            if rule_obj.is_removed:
-                raise RuleLifecycleError(
-                    f"Cannot update soft-deleted rule '{rule_obj.name}@{rule_obj.version}'."
-                )
-            if rule_obj.status != RuleStatus.DRAFT:
-                raise RuleImmutabilityError(
-                    f"Cannot edit '{rule_obj.status}' rule '{rule_obj.name}@{rule_obj.version}' in place."
-                )
-            _check_revision_token(rule_obj, revision_token)
+            rule_obj = _lock_and_check_rule(
+                self._repository,
+                rule_id,
+                revision_token=revision_token,
+                action="update",
+                required_status=RuleStatus.DRAFT,
+                status_error_cls=RuleImmutabilityError,
+            )
             if description is not None:
                 rule_obj.description = description
             if input_schema is not None:
@@ -383,16 +410,13 @@ class RuleAuthoringService:
         """
         authorize_publish(user)
         with transaction.atomic():
-            rule_obj = self._repository.get_by_id(rule_id, for_update=True)
-            if rule_obj.is_removed:
-                raise RuleLifecycleError(
-                    f"Cannot publish soft-deleted rule '{rule_obj.name}@{rule_obj.version}'."
-                )
-            if rule_obj.status != RuleStatus.DRAFT:
-                raise RuleLifecycleError(
-                    f"Cannot publish rule '{rule_obj.name}@{rule_obj.version}' from status '{rule_obj.status}'."
-                )
-            _check_revision_token(rule_obj, revision_token)
+            rule_obj = _lock_and_check_rule(
+                self._repository,
+                rule_id,
+                revision_token=revision_token,
+                action="publish",
+                required_status=RuleStatus.DRAFT,
+            )
             _check_snapshot_size(
                 input_schema=rule_obj.input_schema,
                 output_schema=rule_obj.output_schema,
@@ -439,16 +463,13 @@ class RuleAuthoringService:
         authorize_retire(user)
         schema_name = get_current_schema_name()
         with transaction.atomic():
-            rule_obj = self._repository.get_by_id(rule_id, for_update=True)
-            if rule_obj.is_removed:
-                raise RuleLifecycleError(
-                    f"Cannot retire soft-deleted rule '{rule_obj.name}@{rule_obj.version}'."
-                )
-            if rule_obj.status != RuleStatus.PUBLISHED:
-                raise RuleLifecycleError(
-                    f"Cannot retire rule '{rule_obj.name}@{rule_obj.version}' from status '{rule_obj.status}'."
-                )
-            _check_revision_token(rule_obj, revision_token)
+            rule_obj = _lock_and_check_rule(
+                self._repository,
+                rule_id,
+                revision_token=revision_token,
+                action="retire",
+                required_status=RuleStatus.PUBLISHED,
+            )
             rule_obj.status = RuleStatus.RETIRED
             rule_obj.save(update_fields=["status", "modified"])
         self._cache.invalidate_rule(schema_name, str(rule_obj.pk))
@@ -479,12 +500,12 @@ class RuleAuthoringService:
         authorize_delete(user)
         schema_name = get_current_schema_name()
         with transaction.atomic():
-            rule_obj = self._repository.get_by_id(rule_id, for_update=True)
-            if rule_obj.is_removed:
-                raise RuleLifecycleError(
-                    f"Rule '{rule_obj.name}@{rule_obj.version}' is already removed."
-                )
-            _check_revision_token(rule_obj, revision_token)
+            rule_obj = _lock_and_check_rule(
+                self._repository,
+                rule_id,
+                revision_token=revision_token,
+                action="remove",
+            )
             rule_obj.delete(soft=True, deleted_by=user)
         self._cache.invalidate_rule(schema_name, str(rule_obj.pk))
         return rule_obj
