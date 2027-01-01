@@ -1,0 +1,204 @@
+{% extends "admin/base_site.html" %}
+
+{% load i18n static %}
+
+{% block title %}
+    {% trans "Interactive Rule Workbench" %} | {{ site_title|default:_("Django site admin") }}
+{% endblock title %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'rules_engine/css/workbench.css' %}">
+{% endblock extrastyle %}
+{% block bodyclass %}
+    {{ block.super }} re-workbench-page
+{% endblock bodyclass %}
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="{{ admin_index_url }}">{% trans "Home" %}</a>
+        › <a href="{{ admin_app_list_url }}">{{ opts.app_config.verbose_name }}</a>
+        › <a href="{{ workbench_config.urls.changelist }}">{{ opts.verbose_name_plural|capfirst }}</a>
+        › {% trans "Workbench" %}
+    </div>
+{% endblock breadcrumbs %}
+{% block content %}
+    <div id="re-workbench-root" class="re-workbench">
+        <div class="re-csrf-holder" hidden>{% csrf_token %}</div>
+        <header class="re-page-head">
+            <div class="re-title-group">
+                <h1 id="re-rule-heading">{% trans "Interactive Rule Workbench" %}</h1>
+                <div class="re-meta-row">
+                    <span id="re-status-badge" class="re-pill re-pill-neutral">{% trans "No rule loaded" %}</span>
+                    <span id="re-version-badge" class="re-mono re-muted"></span>
+                    <span id="re-dirty-badge" class="re-pill re-pill-warn" hidden>{% trans "Unsaved changes" %}</span>
+                    <span id="re-readonly-badge" class="re-pill re-pill-info" hidden>{% trans "Read-only snapshot" %}</span>
+                </div>
+            </div>
+            <div id="re-banner"
+                 class="re-banner"
+                 role="status"
+                 aria-live="polite"
+                 hidden></div>
+        </header>
+        <div class="re-workspace">
+            <div class="re-toolbar"
+                 role="toolbar"
+                 aria-label='{% trans "Workbench toolbar" %}'>
+                <div class="re-tools">
+                    <button type="button" class="re-btn re-btn-primary" id="re-btn-add-state">{% trans "+ Add State" %}</button>
+                    <button type="button"
+                            class="re-btn is-active"
+                            data-left-panel="states"
+                            id="re-btn-panel-states">{% trans "States" %}</button>
+                    <button type="button"
+                            class="re-btn"
+                            data-left-panel="configuration"
+                            id="re-btn-panel-configuration">{% trans "Configuration" %}</button>
+                    <button type="button"
+                            class="re-btn"
+                            data-left-panel="evaluator"
+                            id="re-btn-panel-evaluator">{% trans "Evaluator" %}</button>
+                    <button type="button"
+                            class="re-btn"
+                            data-left-panel="debugger"
+                            id="re-btn-panel-debugger">{% trans "Debugger" %}</button>
+                    <button type="button"
+                            class="re-btn"
+                            data-left-panel="catalog"
+                            id="re-btn-panel-catalog">{% trans "Catalog" %}</button>
+                    <button type="button"
+                            class="re-btn"
+                            data-left-panel="versions"
+                            id="re-btn-panel-versions">{% trans "Versions" %}</button>
+                </div>
+                <div class="re-tools">
+                    <button type="button" class="re-btn" id="re-btn-new">{% trans "New Draft" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-clone" disabled>{% trans "Clone" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-validate">{% trans "Check Workflow" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-view-json">{% trans "View Definition" %}</button>
+                    <button type="button" class="re-btn re-btn-primary" id="re-btn-save" disabled>{% trans "Save Draft" %}</button>
+                    <button type="button"
+                            class="re-btn re-btn-success"
+                            id="re-btn-publish"
+                            disabled>{% trans "Publish" %}</button>
+                    <button type="button"
+                            class="re-btn re-btn-danger"
+                            id="re-btn-retire"
+                            disabled>{% trans "Retire" %}</button>
+                </div>
+            </div>
+            <div id="re-stage"
+                 class="re-stage"
+                 aria-label='{% trans "Workflow canvas" %}'>
+                <div id="re-world" class="re-world">
+                    <svg id="re-edges" class="re-edges" aria-hidden="true">
+                    </svg>
+                    <div id="re-nodes" class="re-nodes"></div>
+                </div>
+                <aside id="re-left-panel"
+                       class="re-floating re-left-panel"
+                       aria-label='{% trans "Workspace panel" %}'>
+                    <div class="re-float-head">
+                        <h2 id="re-left-panel-title">{% trans "States" %}</h2>
+                        <button type="button"
+                                class="re-btn re-btn-icon"
+                                id="re-left-panel-close"
+                                aria-label='{% trans "Close panel" %}'>×</button>
+                    </div>
+                    <div id="re-left-panel-body" class="re-float-body">
+                        <div id="re-pane-states" class="re-left-pane">
+                            <div id="re-workflow-meta" class="re-workflow-meta"></div>
+                            <div class="re-divider"></div>
+                            <div id="re-states-list" class="re-states-list"></div>
+                            <div class="re-divider"></div>
+                            <div class="re-mini-title">
+                                {% trans "Diagnostics" %} (<span id="re-issue-count">0</span>)
+                            </div>
+                            <div id="re-diagnostics-list" class="re-diagnostics-list"></div>
+                        </div>
+                        <div id="re-pane-configuration" class="re-left-pane" hidden>
+                            <div id="re-schemas-root"></div>
+                        </div>
+                        <div id="re-pane-evaluator" class="re-left-pane" hidden>
+                            <div id="re-evaluator-root"></div>
+                        </div>
+                        <div id="re-pane-debugger" class="re-left-pane" hidden>
+                            <div id="re-debugger-root"></div>
+                        </div>
+                        <div id="re-pane-catalog" class="re-left-pane" hidden>
+                            <div class="re-catalog-filters">
+                                <input type="search"
+                                       id="re-catalog-search"
+                                       placeholder='{% trans "Search rules or versions…" %}'>
+                                <div class="re-row">
+                                    <select id="re-catalog-status" aria-label='{% trans "Filter by status" %}'>
+                                        <option value="">{% trans "All statuses" %}</option>
+                                        <option value="draft">{% trans "Draft" %}</option>
+                                        <option value="published">{% trans "Published" %}</option>
+                                        <option value="retired">{% trans "Retired" %}</option>
+                                    </select>
+                                    <button type="button" class="re-btn re-btn-sm" id="re-btn-refresh-catalog">{% trans "Refresh" %}</button>
+                                </div>
+                            </div>
+                            <div id="re-catalog-list" class="re-catalog-list"></div>
+                        </div>
+                        <div id="re-pane-versions" class="re-left-pane" hidden>
+                            <div id="re-versions-root"></div>
+                        </div>
+                    </div>
+                </aside>
+                <aside id="re-right-panel"
+                       class="re-floating re-right-panel"
+                       aria-label='{% trans "State editor" %}'
+                       hidden>
+                    <div class="re-float-head">
+                        <h2 id="re-inspector-title">{% trans "State Editor" %}</h2>
+                        <div class="re-inline-actions">
+                            <button type="button"
+                                    class="re-btn re-btn-sm re-btn-danger"
+                                    id="re-btn-delete-state"
+                                    hidden>{% trans "Remove" %}</button>
+                            <button type="button"
+                                    class="re-btn re-btn-icon"
+                                    id="re-right-panel-close"
+                                    aria-label='{% trans "Close state editor" %}'>×</button>
+                        </div>
+                    </div>
+                    <div id="re-inspector-body" class="re-float-body"></div>
+                </aside>
+                <div class="re-zoom" aria-label='{% trans "Zoom controls" %}'>
+                    <button type="button"
+                            class="re-btn re-btn-icon"
+                            id="re-btn-zoom-out"
+                            aria-label='{% trans "Zoom out" %}'>−</button>
+                    <span id="re-zoom-pct" class="re-pct">100%</span>
+                    <button type="button"
+                            class="re-btn re-btn-icon"
+                            id="re-btn-zoom-in"
+                            aria-label='{% trans "Zoom in" %}'>+</button>
+                    <button type="button" class="re-btn re-btn-sm" id="re-btn-graph-fit">{% trans "Fit" %}</button>
+                </div>
+                <div class="re-canvas-status">
+                    <span>{% trans "Drag canvas to pan · drag a state to move · click to edit" %}</span>
+                </div>
+            </div>
+        </div>
+        <div id="re-modal-backdrop" class="re-modal-backdrop" hidden>
+            <div class="re-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="re-modal-title">
+                <div class="re-float-head">
+                    <h2 id="re-modal-title"></h2>
+                    <button type="button"
+                            class="re-btn re-btn-icon"
+                            id="re-modal-close"
+                            aria-label='{% trans "Close dialog" %}'>×</button>
+                </div>
+                <div id="re-modal-body" class="re-modal-body"></div>
+                <div id="re-modal-footer" class="re-modal-footer"></div>
+            </div>
+        </div>
+    </div>
+    {{ workbench_config|json_script:"re-workbench-config" }}
+    <script type="module" src="{% static 'rules_engine/js/workbench.js' %}"></script>
+{% endblock content %}

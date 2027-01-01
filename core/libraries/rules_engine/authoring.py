@@ -382,6 +382,50 @@ class RuleAuthoringService:
             output_schema=rule_obj.output_schema,
         )
 
+    def validate_candidate(
+        self,
+        user: Any,
+        *,
+        rule: Mapping[str, Any] | None = None,
+        context: Mapping[str, Any] | None = None,
+        input_schema: Mapping[str, Any] | None = None,
+        output_schema: Mapping[str, Any] | None = None,
+    ) -> list[ValidationIssue]:
+        """
+        Validate an unsaved candidate rule snapshot without writing to the database.
+
+        Args:
+            user (Any): Authenticated user with change permission.
+            rule (Mapping[str, Any] | None, optional): Candidate rule DSL document.
+            context (Mapping[str, Any] | None, optional): Static read-only config.
+            input_schema (Mapping[str, Any] | None, optional): Input JSON Schema.
+            output_schema (Mapping[str, Any] | None, optional): Output JSON Schema.
+
+        Returns:
+            list[ValidationIssue]: Collected RFC 6901 diagnostics (empty if valid).
+
+        Raises:
+            RulePermissionError: User lacks change permission.
+            RulePayloadLimitError: Combined snapshot exceeds ``MAX_SNAPSHOT_BYTES``.
+        """
+        authorize_change(user)
+        in_schema = {} if input_schema is None else copy.deepcopy(dict(input_schema))
+        out_schema = {} if output_schema is None else copy.deepcopy(dict(output_schema))
+        rule_doc = {} if rule is None else copy.deepcopy(dict(rule))
+        ctx_doc = {} if context is None else copy.deepcopy(dict(context))
+        _check_snapshot_size(
+            input_schema=in_schema,
+            output_schema=out_schema,
+            rule=rule_doc,
+            context=ctx_doc,
+        )
+        return self._engine.validate_definition(
+            rule=rule_doc,
+            config=ctx_doc,
+            input_schema=in_schema,
+            output_schema=out_schema,
+        )
+
     def publish(
         self,
         user: Any,
