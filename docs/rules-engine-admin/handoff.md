@@ -1,7 +1,7 @@
 ---
 slug: rules-engine-admin
 tier: L
-status: implementing
+status: testing
 date: 2027-01-01
 analysis: docs/rules-engine-admin/analysis.md
 readme: core/libraries/rules_engine/Readme.md
@@ -89,9 +89,9 @@ Deliver the component-based Interactive Rule Admin workbench inside Django Admin
 - `RuleAuthoringService.dry_run()` fails with `RuleEngineError` on runtime/input errors; admin adapter must return safe error JSON (no partial `rule_response`, no trace leakage when `debug_rule` is absent).
 
 ## Definition of done
-- [ ] Sections A–C implemented with `core/libraries/rules_engine/__init__.py` and `core/` untouched
-- [ ] Changelist "Rule Workbench" button beside `+ Add` and per-row/change-form "Open in Workbench" links wired
-- [ ] All admin endpoints enforce `admin_view`, CSRF, tenant scope, byte limits, revision checks, and `authorize_*` permissions
+- [x] Sections A–C implemented with `core/libraries/rules_engine/__init__.py` and `core/` untouched
+- [x] Changelist "Rule Workbench" button beside `+ Add` and per-row/change-form "Open in Workbench" links wired
+- [x] All admin endpoints enforce `admin_view`, CSRF, tenant scope, byte limits, revision checks, and `authorize_*` permissions
 - [ ] `core/libraries/rules_engine/tests/admin_ui/` passes (`make t TEST_DIR=core/libraries/rules_engine/tests/admin_ui`)
 - [ ] Existing Django tests pass (`make t TEST_DIR=core/libraries/rules_engine/tests/django`) and Core pure-Python tests pass (`-p no:django`)
 - [ ] Every new/changed Python function and class has Google-style docstrings and full type annotations
@@ -105,6 +105,11 @@ Deliver the component-based Interactive Rule Admin workbench inside Django Admin
 
 ## Handoff notes
 <!-- implementer -> testing-docstring: -->
+- Added `RuleAuthoringService.validate_candidate()` (no DB writes, checks `authorize_change` and `MAX_SNAPSHOT_BYTES`).
+- Added `admin_views.py` with 13 views (workbench shell + metadata + catalog + detail + create + clone + save + validate + validate-candidate + publish + retire + dry-run + dry-run-candidate), strict JSON parsing (`parse_constant`), byte caps, `csrf_protect`, tenant check, and safe error envelopes (strips `rule_response` always, strips `trace`/`trace_truncated` when `debug_rule` is absent).
+- Wired `RuleEngineRulesAdmin.get_urls()` wrapping all views in `admin_site.admin_view`, changelist/change-form templates, per-row `workbench_link`, and `extra_context`.
+- Added DTL templates (`change_list.html`, `change_form.html`, `workbench.html`), Django-Admin-theme `workbench.css`, and 10 vanilla ES modules under `static/rules_engine/js/` using DOM helpers/`textContent` (no `innerHTML` with untrusted data, no CDN, no build step).
+- Verified existing tests pass: `core` pure-Python (`359 passed`) and `django` (`54 passed`); `core/` and `__init__.py` untouched. Please add `tests/admin_ui/` covering all E2E flows, CSRF, permissions, tenant isolation, validation, dry-run error/trace redaction, and fixture round-trips, audit docstrings/annotations, and verify `Readme.md`.
 <!-- tester -> docs / reviewer: -->
 <!-- reviewer -> orchestrator: -->
 
