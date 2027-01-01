@@ -8,9 +8,11 @@ without aborting on the first failure.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING
 
+from core.libraries.rules_engine.core.actions.base import use_json_limits
 from core.libraries.rules_engine.core.actions.builtins import (
     build_default_action_registry,
 )
@@ -45,8 +47,6 @@ from core.libraries.rules_engine.core.transitions.policies import (
 from core.libraries.rules_engine.core.types import ValidationIssue
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from core.libraries.rules_engine.core.actions.base import BaseAction
     from core.libraries.rules_engine.core.conflicts.base import BaseConflictPolicy
     from core.libraries.rules_engine.core.inference.base import BaseInferenceStrategy
@@ -149,13 +149,13 @@ def _validate_json_object(
     label: str,
 ) -> list[ValidationIssue]:
     """
-    Ensure ``value`` is a dict passing strict JSON validation under ``hard_limits``.
+    Ensure ``value`` is a mapping passing strict JSON validation under ``hard_limits``.
     """
-    if not isinstance(value, dict):
+    if not isinstance(value, Mapping):
         return [_issue(code, f"{label} must be a JSON object.", path)]
     try:
         validate_json_value(
-            value,
+            dict(value),
             limits=env.hard_limits.to_json_limits(),
             path=path,
         )
@@ -495,45 +495,45 @@ def _validate_transition_entry(
     return issues
 
 
-def _validate_state_routing(
+def _validate_terminal_routing(
+    has_next: bool,
+    has_transitions: bool,
+    state_path: str,
+) -> list[ValidationIssue]:
+    """
+    Reject ``next`` or ``transitions`` on states marked ``terminal: true``.
+    """
+    issues: list[ValidationIssue] = []
+    if has_next:
+        issues.append(
+            _issue(
+                "terminal_has_next",
+                "Terminal state cannot define 'next'.",
+                join_json_pointer(state_path, "next"),
+            )
+        )
+    if has_transitions:
+        issues.append(
+            _issue(
+                "terminal_has_transitions",
+                "Terminal state cannot define 'transitions'.",
+                join_json_pointer(state_path, "transitions"),
+            )
+        )
+    return issues
+
+
+def _validate_non_terminal_routing(
     state_def: Mapping[str, JSONValue],
     state_path: str,
     state_names: set[str],
     env: _ValidationEnv,
 ) -> list[ValidationIssue]:
     """
-    Enforce exit exclusivity: exactly one of ``terminal: true``, ``next``, or ``transitions``.
+    Require exactly one of ``next`` or ``transitions`` and validate its contents.
     """
-    terminal = state_def.get("terminal", False)
-    if not isinstance(terminal, bool):
-        return [
-            _issue(
-                "invalid_terminal_flag",
-                "State 'terminal' must be a boolean.",
-                join_json_pointer(state_path, "terminal"),
-            )
-        ]
     has_next = "next" in state_def
     has_transitions = "transitions" in state_def
-    issues: list[ValidationIssue] = []
-    if terminal:
-        if has_next:
-            issues.append(
-                _issue(
-                    "terminal_has_next",
-                    "Terminal state cannot define 'next'.",
-                    join_json_pointer(state_path, "next"),
-                )
-            )
-        if has_transitions:
-            issues.append(
-                _issue(
-                    "terminal_has_transitions",
-                    "Terminal state cannot define 'transitions'.",
-                    join_json_pointer(state_path, "transitions"),
-                )
-            )
-        return issues
     if not has_next and not has_transitions:
         return [
             _issue(
@@ -542,6 +542,7 @@ def _validate_state_routing(
                 state_path,
             )
         ]
+    issues: list[ValidationIssue] = []
     if has_next and has_transitions:
         issues.append(
             _issue(
@@ -566,6 +567,31 @@ def _validate_state_routing(
             )
         )
     return issues
+
+
+def _validate_state_routing(
+    state_def: Mapping[str, JSONValue],
+    state_path: str,
+    state_names: set[str],
+    env: _ValidationEnv,
+) -> list[ValidationIssue]:
+    """
+    Enforce exit exclusivity: exactly one of ``terminal: true``, ``next``, or ``transitions``.
+    """
+    terminal = state_def.get("terminal", False)
+    if not isinstance(terminal, bool):
+        return [
+            _issue(
+                "invalid_terminal_flag",
+                "State 'terminal' must be a boolean.",
+                join_json_pointer(state_path, "terminal"),
+            )
+        ]
+    if terminal:
+        return _validate_terminal_routing(
+            "next" in state_def, "transitions" in state_def, state_path
+        )
+    return _validate_non_terminal_routing(state_def, state_path, state_names, env)
 
 
 def _validate_next_state(
@@ -739,6 +765,30 @@ def _validate_state(
     return issues
 
 
+def _is_valid_edge_target(target: object, state_names: set[str]) -> bool:
+    """
+    Return True when ``target`` is a string matching a declared state name.
+    """
+    return isinstance(target, str) and target in state_names
+
+
+def _extract_transition_targets(
+    transitions: object,
+    state_names: set[str],
+) -> list[str]:
+    """
+    Collect valid target state names from a raw ``transitions`` array.
+    """
+    if not isinstance(transitions, list):
+        return []
+    return [
+        entry["next"]  # type: ignore[misc]  # checked with isinstance and _is_valid_edge_target
+        for entry in transitions
+        if isinstance(entry, dict)
+        and _is_valid_edge_target(entry.get("next"), state_names)
+    ]
+
+
 def _collect_state_edges(
     state_def: object,
     state_names: set[str],
@@ -748,20 +798,43 @@ def _collect_state_edges(
     """
     if not isinstance(state_def, dict):
         return []
-    targets: list[str] = []
-    transitions = state_def.get("transitions")
-    if isinstance(transitions, list):
-        for entry in transitions:
-            if (
-                isinstance(entry, dict)
-                and isinstance(entry.get("next"), str)
-                and entry["next"] in state_names
-            ):
-                targets.append(entry["next"])
+    targets = _extract_transition_targets(state_def.get("transitions"), state_names)
     next_state = state_def.get("next")
-    if isinstance(next_state, str) and next_state in state_names:
-        targets.append(next_state)
+    if _is_valid_edge_target(next_state, state_names):
+        targets.append(next_state)  # type: ignore[arg-type]  # checked by _is_valid_edge_target
     return targets
+
+
+def _reachable_states(
+    initial_state: str,
+    states: Mapping[str, JSONValue],
+) -> set[str]:
+    """
+    Return all state names reachable from ``initial_state`` via breadth-first search.
+    """
+    state_names = set(states)
+    visited: set[str] = {initial_state}
+    queue: deque[str] = deque([initial_state])
+    while queue:
+        current = queue.popleft()
+        for target in _collect_state_edges(states[current], state_names):
+            if target not in visited:
+                visited.add(target)
+                queue.append(target)
+    return visited
+
+
+def _has_reachable_terminal(
+    visited: set[str],
+    states: Mapping[str, JSONValue],
+) -> bool:
+    """
+    Return True when at least one reachable state sets ``terminal: true``.
+    """
+    return any(
+        isinstance(states[name], dict) and states[name].get("terminal") is True  # type: ignore[union-attr]  # checked with isinstance
+        for name in visited
+    )
 
 
 def _validate_graph(
@@ -774,14 +847,7 @@ def _validate_graph(
     state_names = set(states)
     if not isinstance(initial_state, str) or initial_state not in state_names:
         return []
-    visited: set[str] = {initial_state}
-    queue: deque[str] = deque([initial_state])
-    while queue:
-        current = queue.popleft()
-        for target in _collect_state_edges(states[current], state_names):
-            if target not in visited:
-                visited.add(target)
-                queue.append(target)
+    visited = _reachable_states(initial_state, states)
     issues: list[ValidationIssue] = [
         _issue(
             "unreachable_state",
@@ -790,11 +856,7 @@ def _validate_graph(
         )
         for name in sorted(state_names - visited)
     ]
-    has_terminal = any(
-        isinstance(states[name], dict) and states[name].get("terminal") is True  # type: ignore[union-attr]  # checked with isinstance
-        for name in visited
-    )
-    if not has_terminal:
+    if not _has_reachable_terminal(visited, states):
         issues.append(
             _issue(
                 "missing_terminal_state",
@@ -941,8 +1003,9 @@ def validate_definition(
     )
     issues.extend(rule_issues)
     if not rule_issues:
-        issues.extend(_validate_top_level_fields(rule, env))
-        issues.extend(_validate_states_section(rule, env))
+        with use_json_limits(env.hard_limits.to_json_limits()):
+            issues.extend(_validate_top_level_fields(rule, env))
+            issues.extend(_validate_states_section(rule, env))
     issues.extend(
         _validate_json_object(
             config, "/config", env, code="invalid_config_type", label="Config"

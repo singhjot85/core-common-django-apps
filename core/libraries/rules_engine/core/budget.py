@@ -9,6 +9,7 @@ workflow state-machine execution.
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING
 
@@ -29,7 +30,7 @@ from core.libraries.rules_engine.core.types import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from core.libraries.rules_engine.core.types import JSONValue
 
@@ -133,7 +134,7 @@ class ExecutionLimitsOverride:
             - Any key is unknown.
             - Any value is not a positive non-bool integer.
         """
-        if not isinstance(data, dict):
+        if not isinstance(data, Mapping):
             _raise_limit_issue(
                 "invalid_limits_type",
                 "Limits override must be a JSON object.",

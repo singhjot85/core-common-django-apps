@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import copy
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING
@@ -23,13 +25,15 @@ from core.libraries.rules_engine.core.memory.paths import (
     parse_path,
 )
 from core.libraries.rules_engine.core.schemas.json_validation import (
+    DEFAULT_JSON_LIMITS,
+    JSONLimits,
     join_json_pointer,
     validate_json_value,
 )
 from core.libraries.rules_engine.core.types import ValidationIssue
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterator, Mapping
 
     from core.libraries.rules_engine.core.conflicts.base import _MissingType
     from core.libraries.rules_engine.core.context import ActionContext
@@ -38,6 +42,43 @@ if TYPE_CHECKING:
     )
     from core.libraries.rules_engine.core.expressions.evaluator import ExpressionEngine
     from core.libraries.rules_engine.core.types import JSONValue, Path
+
+_ACTIVE_JSON_LIMITS: ContextVar[JSONLimits] = ContextVar(
+    "rules_engine_active_json_limits",
+    default=DEFAULT_JSON_LIMITS,
+)
+
+
+def get_active_json_limits() -> JSONLimits:
+    """
+    Return the ``JSONLimits`` active for the current validation call stack.
+
+    Returns:
+        JSONLimits: Scoped validation limits, or ``DEFAULT_JSON_LIMITS`` outside
+            a ``use_json_limits()`` block.
+    """
+    return _ACTIVE_JSON_LIMITS.get()
+
+
+@contextmanager
+def use_json_limits(limits: JSONLimits) -> Iterator[None]:
+    """
+    Temporarily bind ``limits`` for action validation helpers in this context.
+
+    Thread- and coroutine-safe via ``contextvars.ContextVar``. Keeps custom
+    ``BaseAction.validate()`` signatures unchanged while honoring host limits.
+
+    Args:
+        limits (JSONLimits): Active JSON bounds to enforce during validation.
+
+    Yields:
+        None: Control returns to the caller with ``limits`` active.
+    """
+    token = _ACTIVE_JSON_LIMITS.set(limits)
+    try:
+        yield
+    finally:
+        _ACTIVE_JSON_LIMITS.reset(token)
 
 
 @dataclass(frozen=True)
@@ -249,6 +290,7 @@ def validate_value_or_expression(
     *,
     path: str,
     expressions: ExpressionEngine,
+    json_limits: JSONLimits | None = None,
 ) -> list[ValidationIssue]:
     """
     Require exactly one of ``value`` or ``expression`` and validate it.
@@ -257,6 +299,8 @@ def validate_value_or_expression(
         raw (Mapping[str, JSONValue]): Action object to inspect.
         path (str): JSON Pointer prefix for diagnostics.
         expressions (ExpressionEngine): Expression compiler for syntax checks.
+        json_limits (JSONLimits | None, optional): Explicit JSON bounds; when
+            omitted, uses ``get_active_json_limits()``. Defaults to None.
 
     Returns:
         list[ValidationIssue]: Issues for missing, conflicting, or invalid operands.
@@ -282,8 +326,9 @@ def validate_value_or_expression(
     if has_expr:
         return _validate_expression_field(raw, path=path, expressions=expressions)
     value_path = join_json_pointer(path, "value")
+    limits = get_active_json_limits() if json_limits is None else json_limits
     try:
-        validate_json_value(raw["value"], path=value_path)
+        validate_json_value(raw["value"], limits=limits, path=value_path)
     except (RuleValidationError, ExecutionLimitExceeded) as exc:
         return [
             ValidationIssue(

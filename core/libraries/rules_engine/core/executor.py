@@ -7,6 +7,7 @@ budget, conflict journal, context, and bounded trace collector instances.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -46,7 +47,7 @@ from core.libraries.rules_engine.core.transitions.policies import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     from core.libraries.rules_engine.core.actions.base import BaseAction
     from core.libraries.rules_engine.core.budget import ExecutionLimits
@@ -107,21 +108,23 @@ def _validate_payload(
     validator: JSONSchemaValidator,
     compiled: CompiledRule,
     payload: Mapping[str, JSONValue],
-) -> None:
+) -> dict[str, JSONValue]:
     """
     Validate invocation payload as a JSON object conforming to ``input_schema``.
     """
-    if not isinstance(payload, dict):
+    if not isinstance(payload, Mapping):
         raise InputValidationError(
             "Invocation payload must be a JSON object.",
             code="invalid_input_type",
         )
+    payload_dict = dict(payload)
     validator.validate(
         compiled.input_schema,
-        payload,
+        payload_dict,
         path="/input",
         error_cls=InputValidationError,
     )
+    return payload_dict
 
 
 class WorkflowExecutor:
@@ -229,8 +232,8 @@ class WorkflowExecutor:
         )
         states_visited: list[str] = []
         try:
-            _validate_payload(validator, compiled, payload)
-            context = self._create_context(compiled, payload, budget, trace)
+            payload_dict = _validate_payload(validator, compiled, payload)
+            context = self._create_context(compiled, payload_dict, budget, trace)
             final_state = self._run_state_loop(compiled, context, states_visited)
             output = context.output_snapshot()
             budget.checkpoint()

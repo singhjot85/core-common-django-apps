@@ -26,7 +26,7 @@ DEFAULT_TRANSITION_POLICY = "ordered_first_match"
 
 class OrderedFirstMatchPolicy(BaseTransitionPolicy):
     """
-    Evaluate conditional transitions in order and fall back to ``next`` if set.
+    Evaluate transitions in order, or follow ``next`` when configured.
     """
 
     def validate(
@@ -51,7 +51,7 @@ class OrderedFirstMatchPolicy(BaseTransitionPolicy):
 
     def destinations(self, state: CompiledState) -> tuple[str, ...]:
         """
-        Return conditional transition targets plus fallback ``next_state``.
+        Return declared transition targets or ``next_state``.
 
         Args:
             state (CompiledState): Compiled workflow state.
@@ -66,11 +66,11 @@ class OrderedFirstMatchPolicy(BaseTransitionPolicy):
 
     def resolve(self, state: CompiledState, context: ExecutionContext) -> str:
         """
-        Return the first matching transition target or fallback ``next_state``.
+        Return the first matching transition target or ``state.next_state``.
 
         Side effects:
         - Checks deadline and charges ``transitions_evaluated`` per check.
-        - Emits ``transition_resolved`` trace events.
+        - Emits ``transition_evaluated`` trace events.
 
         Args:
             state (CompiledState): Current non-terminal compiled state.
@@ -80,8 +80,8 @@ class OrderedFirstMatchPolicy(BaseTransitionPolicy):
             str: Name of the chosen destination state.
 
         Raises:
-            TransitionResolutionError: No conditional transition matched and no
-                fallback ``next_state`` is configured.
+            TransitionResolutionError: No transition entry matched and
+                ``state.next_state`` is not configured.
             ExecutionLimitExceeded: Time or transition evaluation cap reached.
         """
         for transition in state.transitions:

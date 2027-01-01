@@ -15,6 +15,7 @@ from core.libraries.rules_engine.core.actions.base import (
     BaseAction,
     CompiledAction,
     compile_value_or_expression,
+    get_active_json_limits,
     resolve_action_value,
     validate_allowed_keys,
     validate_mutable_target,
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
 
     from core.libraries.rules_engine.core.context import ActionContext
     from core.libraries.rules_engine.core.expressions.evaluator import ExpressionEngine
+    from core.libraries.rules_engine.core.schemas.json_validation import JSONLimits
     from core.libraries.rules_engine.core.types import JSONValue, Path
 
 _TARGET_OPERAND_KEYS: frozenset[str] = frozenset(
@@ -68,25 +70,47 @@ def _require_target(action: CompiledAction) -> Path:
     return action.target
 
 
-def _json_equal(left: JSONValue, right: JSONValue) -> bool:
+def _json_lists_equal(left: list[JSONValue], right: list[JSONValue]) -> bool:
     """
-    Compare two JSON values strictly so booleans never equal integers or floats.
+    Return True when two JSON lists have equal length and strictly equal items.
+    """
+    return len(left) == len(right) and all(
+        _json_equal(a, b) for a, b in zip(left, right, strict=True)
+    )
+
+
+def _json_dicts_equal(
+    left: dict[str, JSONValue],
+    right: dict[str, JSONValue],
+) -> bool:
+    """
+    Return True when two JSON objects have identical keys and strictly equal values.
+    """
+    return left.keys() == right.keys() and all(
+        _json_equal(left[key], right[key]) for key in left
+    )
+
+
+def _json_scalars_equal(left: JSONValue, right: JSONValue) -> bool:
+    """
+    Compare non-container JSON values so booleans never equal integers or floats.
     """
     if isinstance(left, bool) or isinstance(right, bool):
         return type(left) is type(right) and left == right
     if isinstance(left, (int, float)) and isinstance(right, (int, float)):
         return left == right
-    if type(left) is not type(right):
-        return False
+    return type(left) is type(right) and left == right
+
+
+def _json_equal(left: JSONValue, right: JSONValue) -> bool:
+    """
+    Compare two JSON values strictly so booleans never equal integers or floats.
+    """
     if isinstance(left, list) and isinstance(right, list):
-        return len(left) == len(right) and all(
-            _json_equal(a, b) for a, b in zip(left, right, strict=True)
-        )
+        return _json_lists_equal(left, right)
     if isinstance(left, dict) and isinstance(right, dict):
-        return left.keys() == right.keys() and all(
-            _json_equal(left[k], right[k]) for k in left
-        )
-    return left == right
+        return _json_dicts_equal(left, right)
+    return _json_scalars_equal(left, right)
 
 
 class _TargetOperandAction(BaseAction):
@@ -413,6 +437,7 @@ def _validate_raise_details(
     raw: Mapping[str, JSONValue],
     *,
     path: str,
+    json_limits: JSONLimits | None = None,
 ) -> list[ValidationIssue]:
     """
     Validate optional ``details`` JSON object for the ``raise`` action.
@@ -429,8 +454,9 @@ def _validate_raise_details(
                 path=details_path,
             )
         ]
+    limits = get_active_json_limits() if json_limits is None else json_limits
     try:
-        validate_json_value(details, path=details_path)
+        validate_json_value(details, limits=limits, path=details_path)
     except (RuleValidationError, ExecutionLimitExceeded) as exc:
         return [ValidationIssue(code=exc.code, message=exc.message, path=details_path)]
     return []
