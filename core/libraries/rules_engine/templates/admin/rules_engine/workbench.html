@@ -1,0 +1,202 @@
+{% extends "admin/base_site.html" %}
+
+{% load i18n static %}
+
+{% block title %}
+    {% trans "Interactive Rule Workbench" %} | {{ site_title|default:_("Django site admin") }}
+{% endblock title %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'rules_engine/css/workbench.css' %}">
+{% endblock extrastyle %}
+{% block bodyclass %}
+    {{ block.super }} re-workbench-page
+{% endblock bodyclass %}
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="{% url 'admin:index' %}">{% trans "Home" %}</a>
+        › <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+        › <a href="{{ workbench_config.urls.changelist }}">{{ opts.verbose_name_plural|capfirst }}</a>
+        › {% trans "Workbench" %}
+    </div>
+{% endblock breadcrumbs %}
+{% block content %}
+    <div id="re-workbench-root" class="re-workbench">
+        <div class="re-csrf-holder" hidden>{% csrf_token %}</div>
+        <header class="re-topbar">
+            <div class="re-topbar-main">
+                <div class="re-title-group">
+                    <h1 id="re-rule-heading">{% trans "Interactive Rule Workbench" %}</h1>
+                    <div class="re-meta-row">
+                        <span id="re-status-badge" class="re-pill re-pill-neutral">{% trans "No rule loaded" %}</span>
+                        <span id="re-version-badge" class="re-mono re-muted"></span>
+                        <span id="re-dirty-badge" class="re-pill re-pill-warn" hidden>{% trans "Unsaved changes" %}</span>
+                        <span id="re-readonly-badge" class="re-pill re-pill-info" hidden>{% trans "Read-only snapshot" %}</span>
+                    </div>
+                </div>
+                <div class="re-topbar-actions">
+                    <button type="button"
+                            class="re-btn"
+                            id="re-btn-catalog-toggle"
+                            aria-expanded="false">{% trans "Catalog" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-new">{% trans "New draft" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-clone" disabled>{% trans "Clone" %}</button>
+                    <button type="button" class="re-btn" id="re-btn-validate">{% trans "Validate" %}</button>
+                    <button type="button" class="re-btn re-btn-primary" id="re-btn-save" disabled>{% trans "Save draft" %}</button>
+                    <button type="button"
+                            class="re-btn re-btn-success"
+                            id="re-btn-publish"
+                            disabled>{% trans "Publish" %}</button>
+                    <button type="button"
+                            class="re-btn re-btn-danger"
+                            id="re-btn-retire"
+                            disabled>{% trans "Retire" %}</button>
+                </div>
+            </div>
+            <div class="re-tabs"
+                 role="tablist"
+                 aria-label='{% trans "Workbench views" %}'>
+                <button type="button"
+                        class="re-tab is-active"
+                        role="tab"
+                        aria-selected="true"
+                        data-tab="builder"
+                        id="re-tab-builder">{% trans "Builder" %}</button>
+                <button type="button"
+                        class="re-tab"
+                        role="tab"
+                        aria-selected="false"
+                        data-tab="schemas"
+                        id="re-tab-schemas">{% trans "Schemas & Config" %}</button>
+                <button type="button"
+                        class="re-tab"
+                        role="tab"
+                        aria-selected="false"
+                        data-tab="evaluator"
+                        id="re-tab-evaluator">{% trans "Evaluator" %}</button>
+                <button type="button"
+                        class="re-tab"
+                        role="tab"
+                        aria-selected="false"
+                        data-tab="debugger"
+                        id="re-tab-debugger">{% trans "Debugger" %}</button>
+                <button type="button"
+                        class="re-tab"
+                        role="tab"
+                        aria-selected="false"
+                        data-tab="versions"
+                        id="re-tab-versions">{% trans "Versions" %}</button>
+            </div>
+        </header>
+        <div id="re-banner"
+             class="re-banner"
+             role="status"
+             aria-live="polite"
+             hidden></div>
+        <div class="re-layout">
+            <aside id="re-catalog-drawer"
+                   class="re-catalog"
+                   aria-label='{% trans "Rule catalog" %}'>
+                <div class="re-panel-head">
+                    <h2>{% trans "Catalog" %}</h2>
+                    <button type="button" class="re-btn re-btn-sm" id="re-btn-refresh-catalog">{% trans "Refresh" %}</button>
+                </div>
+                <div class="re-catalog-filters">
+                    <input type="search"
+                           id="re-catalog-search"
+                           placeholder='{% trans "Search rules or versions…" %}'>
+                    <select id="re-catalog-status" aria-label='{% trans "Filter by status" %}'>
+                        <option value="">{% trans "All statuses" %}</option>
+                        <option value="draft">{% trans "Draft" %}</option>
+                        <option value="published">{% trans "Published" %}</option>
+                        <option value="retired">{% trans "Retired" %}</option>
+                    </select>
+                </div>
+                <div id="re-catalog-list" class="re-catalog-list"></div>
+            </aside>
+            <main class="re-main">
+                <section id="re-panel-builder"
+                         class="re-tab-panel is-active"
+                         role="tabpanel"
+                         aria-labelledby="re-tab-builder">
+                    <div class="re-builder-grid">
+                        <div class="re-card re-graph-card">
+                            <div class="re-panel-head">
+                                <h2>{% trans "Workflow Graph" %}</h2>
+                                <div class="re-inline-actions">
+                                    <button type="button" class="re-btn re-btn-sm" id="re-btn-add-state">{% trans "+ State" %}</button>
+                                    <button type="button" class="re-btn re-btn-sm" id="re-btn-graph-fit">{% trans "Fit" %}</button>
+                                </div>
+                            </div>
+                            <div class="re-workflow-meta" id="re-workflow-meta"></div>
+                            <div id="re-graph-container" class="re-graph-container"></div>
+                        </div>
+                        <div class="re-card re-inspector-card">
+                            <div class="re-panel-head">
+                                <h2 id="re-inspector-title">{% trans "State Inspector" %}</h2>
+                                <button type="button"
+                                        class="re-btn re-btn-sm re-btn-danger"
+                                        id="re-btn-delete-state"
+                                        hidden>{% trans "Remove state" %}</button>
+                            </div>
+                            <div id="re-inspector-body" class="re-inspector-body"></div>
+                        </div>
+                    </div>
+                    <div class="re-card re-diagnostics-card">
+                        <div class="re-panel-head">
+                            <h2>{% trans "Validation Diagnostics" %}</h2>
+                            <span id="re-issue-count" class="re-muted">0 {% trans "issues" %}</span>
+                        </div>
+                        <div id="re-diagnostics-list" class="re-diagnostics-list"></div>
+                    </div>
+                </section>
+                <section id="re-panel-schemas"
+                         class="re-tab-panel"
+                         role="tabpanel"
+                         aria-labelledby="re-tab-schemas"
+                         hidden>
+                    <div id="re-schemas-root"></div>
+                </section>
+                <section id="re-panel-evaluator"
+                         class="re-tab-panel"
+                         role="tabpanel"
+                         aria-labelledby="re-tab-evaluator"
+                         hidden>
+                    <div id="re-evaluator-root"></div>
+                </section>
+                <section id="re-panel-debugger"
+                         class="re-tab-panel"
+                         role="tabpanel"
+                         aria-labelledby="re-tab-debugger"
+                         hidden>
+                    <div id="re-debugger-root"></div>
+                </section>
+                <section id="re-panel-versions"
+                         class="re-tab-panel"
+                         role="tabpanel"
+                         aria-labelledby="re-tab-versions"
+                         hidden>
+                    <div id="re-versions-root"></div>
+                </section>
+            </main>
+        </div>
+        <div id="re-modal-backdrop" class="re-modal-backdrop" hidden>
+            <div class="re-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="re-modal-title">
+                <div class="re-panel-head">
+                    <h2 id="re-modal-title"></h2>
+                    <button type="button"
+                            class="re-btn re-btn-sm"
+                            id="re-modal-close"
+                            aria-label='{% trans "Close dialog" %}'>×</button>
+                </div>
+                <div id="re-modal-body" class="re-modal-body"></div>
+                <div id="re-modal-footer" class="re-modal-footer"></div>
+            </div>
+        </div>
+    </div>
+    {{ workbench_config|json_script:"re-workbench-config" }}
+    <script type="module" src="{% static 'rules_engine/js/workbench.js' %}"></script>
+{% endblock content %}

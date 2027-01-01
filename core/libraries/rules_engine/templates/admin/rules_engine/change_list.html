@@ -1,0 +1,12 @@
+{% extends "admin/change_list.html" %}
+
+{% load i18n %}
+
+{% block object-tools-items %}
+    {% if workbench_url %}
+        <li>
+            <a href="{{ workbench_url }}" class="addlink">{% trans "Rule Workbench" %}</a>
+        </li>
+    {% endif %}
+    {{ block.super }}
+{% endblock object-tools-items %}
