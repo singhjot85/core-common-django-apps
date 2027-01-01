@@ -1,11 +1,63 @@
 """
-Pure-Python foundations for the generic declarative rules engine.
+Pure-Python declarative rules engine (Core 1 foundations + Core 2 execution).
 
-Provides shared types and exceptions, a generic frozen metadata registry,
+Core 1 provides shared types and exceptions, a generic frozen metadata registry,
 safe AST expression compilation/evaluation, path parsing and isolated working
-memory, and Draft 2020-12 JSON Schema validation with zero Django dependencies.
+memory, and Draft 2020-12 JSON Schema validation. Core 2 adds execution budgets,
+bounded tracing, conflict policies, mutation management, built-in actions,
+inference strategies, transition policies, DSL validation, compilation,
+execution, and the ``RuleEngine`` facade with zero Django dependencies.
 """
 
+from core.libraries.rules_engine.core.actions import (
+    AppendAction,
+    AppendUniqueAction,
+    BaseAction,
+    CompiledAction,
+    ExtendAction,
+    IncrementAction,
+    MergeAction,
+    RaiseAction,
+    RemoveAction,
+    SetAction,
+    build_default_action_registry,
+)
+from core.libraries.rules_engine.core.budget import (
+    BUDGET_ACTIONS_EXECUTED,
+    BUDGET_MUTATIONS,
+    BUDGET_RULES_EVALUATED,
+    BUDGET_STATE_VISITS,
+    BUDGET_TRANSITIONS_EVALUATED,
+    DEFAULT_EXECUTION_LIMITS,
+    ExecutionBudget,
+    ExecutionLimits,
+    ExecutionLimitsOverride,
+)
+from core.libraries.rules_engine.core.compiler import (
+    CompiledAtomicRule,
+    CompiledRule,
+    CompiledState,
+    CompiledTransition,
+    RuleCompiler,
+)
+from core.libraries.rules_engine.core.conflicts import (
+    DEFAULT_CONFLICT_POLICY,
+    MISSING,
+    BaseConflictPolicy,
+    FirstWriteWinPolicy,
+    LastWriteWinPolicy,
+    Mutation,
+    MutationDecision,
+    RaiseOnConflictPolicy,
+    build_default_conflict_policy_registry,
+    paths_overlap,
+)
+from core.libraries.rules_engine.core.context import (
+    ActionContext,
+    ExecutionContext,
+    resolve_delete_scope,
+)
+from core.libraries.rules_engine.core.engine import RuleEngine
 from core.libraries.rules_engine.core.exceptions import (
     ActionExecutionError,
     ExecutionLimitExceeded,
@@ -27,6 +79,7 @@ from core.libraries.rules_engine.core.exceptions import (
     SchemaValidationError,
     TransitionResolutionError,
 )
+from core.libraries.rules_engine.core.executor import ExecutionResult, WorkflowExecutor
 from core.libraries.rules_engine.core.expressions import (
     DEFAULT_EXPRESSION_LIMITS,
     CompiledExpression,
@@ -34,6 +87,13 @@ from core.libraries.rules_engine.core.expressions import (
     ExpressionLimits,
     compile_expression,
     evaluate_expression,
+)
+from core.libraries.rules_engine.core.inference import (
+    DEFAULT_INFERENCE_STRATEGY,
+    BaseInferenceStrategy,
+    FirstMatchStrategy,
+    SequentialStrategy,
+    build_default_inference_registry,
 )
 from core.libraries.rules_engine.core.memory import (
     MUTABLE_NAMESPACES,
@@ -44,6 +104,7 @@ from core.libraries.rules_engine.core.memory import (
     normalize_path,
     parse_path,
 )
+from core.libraries.rules_engine.core.mutations import MutationManager
 from core.libraries.rules_engine.core.registries import (
     ComponentMetadata,
     FunctionSpec,
@@ -62,6 +123,17 @@ from core.libraries.rules_engine.core.schemas import (
     join_json_pointer,
     validate_json_value,
 )
+from core.libraries.rules_engine.core.tracing import (
+    TraceCollector,
+    TraceEvent,
+    TraceLevel,
+)
+from core.libraries.rules_engine.core.transitions import (
+    DEFAULT_TRANSITION_POLICY,
+    BaseTransitionPolicy,
+    OrderedFirstMatchPolicy,
+    build_default_transition_registry,
+)
 from core.libraries.rules_engine.core.types import (
     BUDGET_ALLOCATIONS,
     BUDGET_COLLECTION_ITEMS,
@@ -75,25 +147,59 @@ from core.libraries.rules_engine.core.types import (
     ReadOnlyMemory,
     ValidationIssue,
 )
+from core.libraries.rules_engine.core.validation import (
+    SUPPORTED_DSL_VERSION,
+    validate_definition,
+)
 
 __all__ = [
+    "ActionContext",
     "ActionExecutionError",
+    "AppendAction",
+    "AppendUniqueAction",
+    "BUDGET_ACTIONS_EXECUTED",
     "BUDGET_ALLOCATIONS",
     "BUDGET_COLLECTION_ITEMS",
     "BUDGET_EXPRESSION_OPERATIONS",
+    "BUDGET_MUTATIONS",
+    "BUDGET_RULES_EVALUATED",
+    "BUDGET_STATE_VISITS",
+    "BUDGET_TRANSITIONS_EVALUATED",
+    "BaseAction",
+    "BaseConflictPolicy",
+    "BaseInferenceStrategy",
+    "BaseTransitionPolicy",
     "Budget",
+    "CompiledAction",
+    "CompiledAtomicRule",
     "CompiledExpression",
+    "CompiledRule",
     "CompiledSchema",
+    "CompiledState",
+    "CompiledTransition",
     "ComponentMetadata",
+    "DEFAULT_CONFLICT_POLICY",
+    "DEFAULT_EXECUTION_LIMITS",
     "DEFAULT_EXPRESSION_LIMITS",
+    "DEFAULT_INFERENCE_STRATEGY",
     "DEFAULT_JSON_LIMITS",
     "DEFAULT_SCHEMA_LIMITS",
+    "DEFAULT_TRANSITION_POLICY",
+    "ExecutionBudget",
+    "ExecutionContext",
     "ExecutionLimitExceeded",
+    "ExecutionLimits",
+    "ExecutionLimitsOverride",
+    "ExecutionResult",
     "ExpressionEngine",
     "ExpressionEvaluationError",
     "ExpressionLimits",
+    "ExtendAction",
+    "FirstMatchStrategy",
+    "FirstWriteWinPolicy",
     "FunctionSpec",
     "ImmutableNamespaceError",
+    "IncrementAction",
     "InputValidationError",
     "InvalidDefinitionError",
     "InvalidExpressionError",
@@ -102,30 +208,53 @@ __all__ = [
     "JSONScalar",
     "JSONSchemaValidator",
     "JSONValue",
+    "LastWriteWinPolicy",
+    "MISSING",
     "MUTABLE_NAMESPACES",
+    "MergeAction",
+    "Mutation",
     "MutationConflictError",
+    "MutationDecision",
+    "MutationManager",
     "NAMESPACES",
+    "OrderedFirstMatchPolicy",
     "OutputValidationError",
     "Path",
     "PathNotFoundError",
     "PathResolutionError",
     "PathSegment",
     "READ_ONLY_NAMESPACES",
+    "RaiseAction",
+    "RaiseOnConflictPolicy",
     "ReadOnlyMemory",
     "ReadOnlyMemoryView",
     "Registry",
+    "RemoveAction",
+    "RuleCompiler",
+    "RuleEngine",
     "RuleEngineError",
     "RuleExecutionError",
     "RuleNotFoundError",
     "RuleResolutionError",
     "RuleValidationError",
     "RuleVersionNotFoundError",
+    "SUPPORTED_DSL_VERSION",
     "SchemaLimits",
     "SchemaValidationError",
+    "SequentialStrategy",
+    "SetAction",
+    "TraceCollector",
+    "TraceEvent",
+    "TraceLevel",
     "TransitionResolutionError",
     "ValidationIssue",
+    "WorkflowExecutor",
     "WorkingMemory",
+    "build_default_action_registry",
+    "build_default_conflict_policy_registry",
     "build_default_function_registry",
+    "build_default_inference_registry",
+    "build_default_transition_registry",
     "compile_expression",
     "escape_json_pointer",
     "evaluate_expression",
@@ -133,5 +262,8 @@ __all__ = [
     "join_json_pointer",
     "normalize_path",
     "parse_path",
+    "paths_overlap",
+    "resolve_delete_scope",
+    "validate_definition",
     "validate_json_value",
 ]

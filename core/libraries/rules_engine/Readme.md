@@ -1,25 +1,47 @@
 ---
 kind: library
 status: verified
-verified-against: 7311c3f 2027-01-01
+verified-against: af840da 2027-01-01
 ---
-# Rules Engine Core Foundations
+# Rules Engine Core
 
 ## Purpose
-Pure-Python foundational primitives for the generic declarative rule engine, housed under `core.libraries.rules_engine.core` so the outer `core.libraries.rules_engine` package root stays reserved for Django integration. It provides shared types and exceptions, a generic frozen component registry, a safe AST-based expression compiler and interpreter, path parsing and isolated working memory, and strict JSON/JSON Schema validation. It has zero Django, database, or domain-app dependencies.
+Pure-Python declarative rule engine housed under `core.libraries.rules_engine.core` so the outer `core.libraries.rules_engine` package root stays reserved for Django integration. Core 1 (`#92`) provides types, exceptions, generic registries, safe AST expressions, working memory, and JSON Schema validation. Core 2 (`#93`) adds DSL validation, workflow compilation, inference strategies, registry-based actions, policy-aware mutations, transitions, execution budgets, bounded tracing, and the public `RuleEngine` facade. Zero Django, database, or domain-app dependencies.
+
+## State Machine (FSM)
+```mermaid
+stateDiagram-v2
+    [*] --> InputValidation
+    InputValidation --> StateEntry : valid input
+    InputValidation --> Failed : InputValidationError
+    StateEntry --> Inference : charge visit, reset conflict history
+    StateEntry --> Failed : ExecutionLimitExceeded
+    Inference --> TerminalCheck : execute strategy rules & actions
+    Inference --> Failed : RuleEngineError
+    TerminalCheck --> OutputValidation : terminal == true
+    TerminalCheck --> TransitionResolution : terminal == false
+    TransitionResolution --> StateEntry : single valid next state
+    TransitionResolution --> Failed : TransitionResolutionError
+    OutputValidation --> [*] : valid output
+    OutputValidation --> Failed : OutputValidationError / ExecutionLimitExceeded
+    Failed --> [*]
+```
 
 ## Flows
 ```mermaid
 flowchart TD
-    Source["Expression string"] --> Compile["ExpressionEngine.compile()"]
-    Compile --> Parse["ast.parse(mode='eval')"]
-    Parse --> Allowlist["Allowlist + ExpressionLimits"]
-    Allowlist --> Plan["CompiledExpression (immutable)"]
-    Plan --> Eval["ExpressionEngine.evaluate()"]
-    Eval --> Mem["ReadOnlyMemory (copy-on-read)"]
-    Eval --> Reg["FunctionRegistry (frozen)"]
-    Eval --> Budget["Budget protocol"]
-    Eval --> Out["JSONValue or typed RuleEngineError"]
+    DSL["Rule DSL + schemas + config"] --> Compile["RuleEngine.compile()"]
+    Compile --> Validate["Structure, schema, component, expr, graph, limits"]
+    Validate --> Plan["Immutable CompiledRule"]
+    Plan --> Run["RuleEngine.run(compiled, payload, limits, trace)"]
+    Run --> Ctx["ExecutionContext (WorkingMemory + Budget + MutationManager + Trace)"]
+    Ctx --> Infer["InferenceRegistry (sequential / first_match)"]
+    Infer --> Expr["ExpressionEngine (ReadOnlyMemoryView)"]
+    Infer --> Action["ActionRegistry (ActionContext facade)"]
+    Action --> Mut["MutationManager + ConflictPolicy"]
+    Mut --> Mem["WorkingMemory (_write / _delete)"]
+    Ctx --> Trans["TransitionRegistry (ordered_first_match)"]
+    Ctx --> Out["Output schema + JSON bounds validation"]
 ```
 
 ## Public Interface
@@ -27,20 +49,36 @@ All modules live under `core/libraries/rules_engine/core/`.
 
 | Surface | Path | Notes |
 | --- | --- | --- |
-| Core types | `core/types.py` | `JSONValue`, `Path`, `ValidationIssue`, `ReadOnlyMemory`, `Budget`, budget counter constants |
-| Exceptions | `core/exceptions.py` | `RuleEngineError` hierarchy (`RuleResolutionError`, `RuleValidationError`, `RuleExecutionError` and subtypes) |
-| Registry | `core/registries/registry.py` | `ComponentMetadata`, `Registry[T]` with `register()`, `resolve()`, `describe()`, `freeze()` |
-| Functions | `core/registries/functions.py` | `FunctionSpec`, `build_default_function_registry()` (`len`, `sum`, `min`, `max`, `abs`, `between`, `contains`, `coalesce`) |
-| Expressions | `core/expressions/` | `ExpressionLimits`, `CompiledExpression`, `ExpressionEngine`, `compile_expression()`, `evaluate_expression()` |
-| Paths | `core/memory/paths.py` | `NAMESPACES`, `parse_path()`, `normalize_path()`, `resolve_path()`, `apply_validated_write()`, `apply_validated_delete()` |
-| Working memory | `core/memory/working_memory.py` | `WorkingMemory`, `ReadOnlyMemoryView` (4 namespaces: `input`, `config`, `facts`, `output`; deep-copy isolation) |
-| JSON & Schemas | `core/schemas/` | `JSONLimits`, `SchemaLimits`, `validate_json_value()`, `escape_json_pointer()`, `CompiledSchema`, `JSONSchemaValidator` |
+| Core types & exceptions | `core/types.py`, `core/exceptions.py` | `JSONValue`, `Path`, `ValidationIssue`, `Budget`, `RuleEngineError` hierarchy |
+| Generic registry & functions | `core/registries/` | `ComponentMetadata`, `Registry[T]`, `build_default_function_registry()` |
+| Expressions | `core/expressions/` | `ExpressionLimits`, `CompiledExpression`, `ExpressionEngine` |
+| Paths & working memory | `core/memory/` | `parse_path()`, `normalize_path()`, `WorkingMemory`, `ReadOnlyMemoryView` |
+| JSON & Schemas | `core/schemas/` | `JSONLimits`, `SchemaLimits`, `validate_json_value()`, `JSONSchemaValidator` |
+| Budget & limits | `core/budget.py` | `ExecutionLimits`, `ExecutionLimitsOverride`, `ExecutionBudget` |
+| Context | `core/context.py` | `ExecutionContext`, `ActionContext` (restricted mutation facade) |
+| Tracing | `core/tracing/` | `TraceLevel` (`OFF`, `BASIC`, `DEBUG`), `TraceEvent`, `TraceCollector` |
+| Conflicts | `core/conflicts/` | `MISSING`, `Mutation`, `MutationDecision`, `BaseConflictPolicy`, `paths_overlap()`, `last_write_win`, `first_write_win`, `raise_on_conflict` |
+| Mutations | `core/mutations/` | `MutationManager` (visit-local journal, policy enforcement, budget/JSON checks) |
+| Actions | `core/actions/` | `BaseAction`, `CompiledAction`, built-ins: `set`, `append`, `append_unique`, `extend`, `increment`, `merge`, `remove`, `raise` |
+| Inference | `core/inference/` | `BaseInferenceStrategy`, `sequential` (default), `first_match` |
+| Transitions | `core/transitions/` | `BaseTransitionPolicy`, `ordered_first_match` (default) |
+| Validation | `core/validation/` | `validate_definition()` returning RFC 6901 `ValidationIssue` diagnostics |
+| Compiler | `core/compiler.py` | `CompiledRule`, `CompiledState`, `CompiledAtomicRule`, `CompiledTransition`, `RuleCompiler` |
+| Executor & Facade | `core/executor.py`, `core/engine.py` | `WorkflowExecutor`, `RuleEngine` (`compile`, `run`, `execute`, `validate_definition`) |
+
+## Extension Registries
+Custom components are trusted startup code registered against Core 1 `Registry[T]` instances before calling `freeze()`.
+- **Actions** (`BaseAction`): implement `validate()`, `compile()`, and `execute(context, action)`. Mutate state exclusively via `ActionContext`.
+- **Inference** (`BaseInferenceStrategy`): implement `validate()` and `execute(state, context)`.
+- **Transitions** (`BaseTransitionPolicy`): implement `validate()`, `destinations()`, and `resolve(state, context)`.
+- **Conflict policies** (`BaseConflictPolicy`): implement `resolve(proposed, history) -> MutationDecision`.
 
 ## Gotchas
-- **Boolean vs numeric**: `bool` is a subclass of `int` in Python; operators and numeric functions explicitly reject `bool`.
-- **Null vs missing**: a present `None` value is valid and handled by `coalesce(None, fallback)`; a missing key or out-of-range index always raises `PathNotFoundError`.
-- **Alias isolation**: `WorkingMemory` deep-copies on init, read, write, and snapshot, and `ReadOnlyMemoryView` exposes only `read()`.
-- **No `default` injection**: `JSONSchemaValidator` validates instances without mutating them or materializing JSON Schema `default` annotations.
-- **Registry immutability**: `ComponentMetadata` dictionaries are defensively deep-copied on registration and `describe()`, and `freeze()` blocks further registration permanently.
-- **No remote `$ref`**: schemas containing external/remote `$ref` URIs are rejected at compile time.
-- **Outer root reserved**: do not place Django-free foundation modules directly in `core/libraries/rules_engine/`; keep them under `core/`.
+- **Boolean vs numeric**: `bool` is a subclass of `int`; operators, numeric functions, and `increment` reject `bool`.
+- **Null vs missing**: `None` is a valid JSON value; absent keys/indices raise `PathNotFoundError` and use the internal `MISSING` sentinel in mutation records.
+- **Alias isolation**: `WorkingMemory` deep-copies on init, read, write, and snapshot; `CompiledRule` stores immutable mappings/tuples with zero runtime state.
+- **Visit-local conflict history**: conflict journal resets on every state entry (including loop revisits); memory and trace persist for the invocation.
+- **Token-tuple overlap**: conflict overlap checks normalized path tuples (`output.a` does not overlap `output.ab`); list `remove` records at containing-list scope.
+- **Limits never loosen**: rule-level and caller `ExecutionLimitsOverride` values may only tighten hard caps.
+- **Trace is non-fatal**: trace count/byte overflow sets `truncated=True` without changing results or disabling execution budgets.
+- **Outer root reserved**: keep Django-free engine modules under `core/libraries/rules_engine/core/`.
