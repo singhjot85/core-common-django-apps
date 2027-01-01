@@ -1,5 +1,5 @@
 /**
- * Main ES-module controller for the Interactive Rule Admin workbench.
+ * Main ES-module controller for the floating dot-grid canvas Interactive Rule Admin workbench.
  */
 
 import { renderActionsEditor, renderPolicySelect } from "./actions.js";
@@ -10,7 +10,16 @@ import { renderExpressionEditor } from "./expressions.js";
 import { renderSchemasTab } from "./schemas.js";
 import { clear, createWorkbenchState, deepClone, el, extractStateFromPointer } from "./state.js";
 import { renderCatalog, renderVersionsTab } from "./versions.js";
-import { renderWorkflowGraph } from "./workflow_graph.js";
+import { createWorkflowCanvas } from "./workflow_graph.js";
+
+const PANEL_META = {
+    states: { title: "States", wide: false },
+    configuration: { title: "Configuration", wide: true },
+    evaluator: { title: "Evaluator", wide: true },
+    debugger: { title: "Debugger", wide: true },
+    catalog: { title: "Catalog", wide: false },
+    versions: { title: "Versions", wide: true },
+};
 
 function readConfig() {
     const script = document.getElementById("re-workbench-config");
@@ -29,6 +38,8 @@ function initWorkbench() {
     const api = createApiClient(config.urls || {});
     const store = createWorkbenchState(config);
     const state = store.data;
+    let activeLeftPanel = "states";
+    let rightPanelOpen = false;
 
     const nodes = {
         heading: document.getElementById("re-rule-heading"),
@@ -37,8 +48,17 @@ function initWorkbench() {
         dirtyBadge: document.getElementById("re-dirty-badge"),
         readonlyBadge: document.getElementById("re-readonly-badge"),
         banner: document.getElementById("re-banner"),
-        layout: root.querySelector(".re-layout"),
-        catalogToggle: document.getElementById("re-btn-catalog-toggle"),
+        stage: document.getElementById("re-stage"),
+        world: document.getElementById("re-world"),
+        edges: document.getElementById("re-edges"),
+        canvasNodes: document.getElementById("re-nodes"),
+        zoomPct: document.getElementById("re-zoom-pct"),
+        leftPanel: document.getElementById("re-left-panel"),
+        leftPanelTitle: document.getElementById("re-left-panel-title"),
+        leftPanelClose: document.getElementById("re-left-panel-close"),
+        rightPanel: document.getElementById("re-right-panel"),
+        rightPanelClose: document.getElementById("re-right-panel-close"),
+        statesList: document.getElementById("re-states-list"),
         catalogSearch: document.getElementById("re-catalog-search"),
         catalogStatus: document.getElementById("re-catalog-status"),
         catalogList: document.getElementById("re-catalog-list"),
@@ -46,14 +66,16 @@ function initWorkbench() {
         btnNew: document.getElementById("re-btn-new"),
         btnClone: document.getElementById("re-btn-clone"),
         btnValidate: document.getElementById("re-btn-validate"),
+        btnViewJson: document.getElementById("re-btn-view-json"),
         btnSave: document.getElementById("re-btn-save"),
         btnPublish: document.getElementById("re-btn-publish"),
         btnRetire: document.getElementById("re-btn-retire"),
         btnAddState: document.getElementById("re-btn-add-state"),
         btnDeleteState: document.getElementById("re-btn-delete-state"),
+        btnZoomOut: document.getElementById("re-btn-zoom-out"),
+        btnZoomIn: document.getElementById("re-btn-zoom-in"),
         btnGraphFit: document.getElementById("re-btn-graph-fit"),
         workflowMeta: document.getElementById("re-workflow-meta"),
-        graphContainer: document.getElementById("re-graph-container"),
         inspectorTitle: document.getElementById("re-inspector-title"),
         inspectorBody: document.getElementById("re-inspector-body"),
         diagnosticsList: document.getElementById("re-diagnostics-list"),
@@ -68,6 +90,21 @@ function initWorkbench() {
         modalFooter: document.getElementById("re-modal-footer"),
         modalClose: document.getElementById("re-modal-close"),
     };
+
+    const canvas = createWorkflowCanvas({
+        stageEl: nodes.stage,
+        worldEl: nodes.world,
+        edgesEl: nodes.edges,
+        nodesEl: nodes.canvasNodes,
+        zoomPctEl: nodes.zoomPct,
+        onSelectState(name) {
+            state.selectedState = name;
+            rightPanelOpen = true;
+            renderGraph();
+            renderStatesList();
+            renderInspector();
+        },
+    });
 
     const evaluator = createEvaluatorController({ onRunDryRun: runDryRun });
 
@@ -127,6 +164,29 @@ function initWorkbench() {
         nodes.btnAddState.disabled = readOnly;
     }
 
+    function setLeftPanel(panelName) {
+        if (panelName && activeLeftPanel === panelName && !nodes.leftPanel.hidden) {
+            nodes.leftPanel.hidden = true;
+            activeLeftPanel = null;
+        } else {
+            activeLeftPanel = panelName;
+            nodes.leftPanel.hidden = !panelName;
+        }
+        for (const btn of root.querySelectorAll("[data-left-panel]")) {
+            btn.classList.toggle("is-active", btn.dataset.leftPanel === activeLeftPanel);
+        }
+        if (!activeLeftPanel) {
+            return;
+        }
+        const meta = PANEL_META[activeLeftPanel] || PANEL_META.states;
+        nodes.leftPanelTitle.textContent = meta.title;
+        nodes.leftPanel.classList.toggle("is-wide", Boolean(meta.wide));
+        for (const pane of root.querySelectorAll(".re-left-pane")) {
+            pane.hidden = pane.id !== `re-pane-${activeLeftPanel}`;
+        }
+        renderActiveLeftPane();
+    }
+
     function renderWorkflowMeta() {
         clear(nodes.workflowMeta);
         const readOnly = store.isReadOnly();
@@ -160,7 +220,7 @@ function initWorkbench() {
                     },
                 })
             ),
-            renderPolicySelect("Default inference", state.working.rule.default_inference_strategy, comps.inference_strategies, {
+            renderPolicySelect("Inference", state.working.rule.default_inference_strategy, comps.inference_strategies, {
                 readOnly,
                 onChange(val) {
                     if (val) state.working.rule.default_inference_strategy = val;
@@ -168,7 +228,7 @@ function initWorkbench() {
                     updateHeader();
                 },
             }),
-            renderPolicySelect("Default transition", state.working.rule.default_transition_policy, comps.transition_policies, {
+            renderPolicySelect("Transition", state.working.rule.default_transition_policy, comps.transition_policies, {
                 readOnly,
                 onChange(val) {
                     if (val) state.working.rule.default_transition_policy = val;
@@ -176,7 +236,7 @@ function initWorkbench() {
                     updateHeader();
                 },
             }),
-            renderPolicySelect("Default conflict", state.working.rule.default_conflict_policy, comps.conflict_policies, {
+            renderPolicySelect("Conflict", state.working.rule.default_conflict_policy, comps.conflict_policies, {
                 readOnly,
                 onChange(val) {
                     if (val) state.working.rule.default_conflict_policy = val;
@@ -187,14 +247,50 @@ function initWorkbench() {
         );
     }
 
+    function renderStatesList() {
+        clear(nodes.statesList);
+        const states = state.working.rule.states || {};
+        const names = Object.keys(states);
+        if (!names.length) {
+            nodes.statesList.appendChild(el("div", { className: "re-empty", textContent: "No states yet." }));
+            return;
+        }
+        for (const name of names) {
+            const def = states[name] || {};
+            const count = Array.isArray(def.rules) ? def.rules.length : 0;
+            nodes.statesList.appendChild(
+                el(
+                    "button",
+                    {
+                        type: "button",
+                        className: `re-list-item${name === state.selectedState ? " is-active" : ""}`,
+                        onclick() {
+                            state.selectedState = name;
+                            rightPanelOpen = true;
+                            renderGraph();
+                            renderStatesList();
+                            renderInspector();
+                        },
+                    },
+                    el("span", { className: `re-state-dot${def.terminal ? " is-end" : ""}` }),
+                    el(
+                        "span",
+                        { style: "min-width:0;flex:1;" },
+                        el("strong", { style: "display:block;font-size:12px;", textContent: name }),
+                        el("small", { className: "re-muted", textContent: `${def.terminal ? "terminal" : "step"} · ${count}r` })
+                    )
+                )
+            );
+        }
+    }
+
     function renderInspector() {
         clear(nodes.inspectorBody);
         const name = state.selectedState;
         const states = state.working.rule.states || {};
-        if (!name || !states[name]) {
-            nodes.inspectorTitle.textContent = "State Inspector";
+        nodes.rightPanel.hidden = !rightPanelOpen || !name || !states[name];
+        if (nodes.rightPanel.hidden) {
             nodes.btnDeleteState.hidden = true;
-            nodes.inspectorBody.appendChild(el("div", { className: "re-empty", textContent: "Select a state in the workflow graph to edit its rules and transitions." }));
             return;
         }
         const readOnly = store.isReadOnly();
@@ -250,30 +346,32 @@ function initWorkbench() {
         );
 
         const rules = Array.isArray(def.rules) ? def.rules : (def.rules = []);
-        const rulesHead = el(
-            "div",
-            { className: "re-panel-head", style: "margin-top:10px;" },
-            el("h2", { textContent: `Atomic Rules (${rules.length})` }),
-            readOnly
-                ? null
-                : el("button", {
-                      type: "button",
-                      className: "re-btn re-btn-sm",
-                      textContent: "+ Rule",
-                      onclick() {
-                          rules.push({
-                              id: `rule_${rules.length + 1}`,
-                              priority: rules.length + 1,
-                              when: { op: "eq", left: { path: "input." }, right: "" },
-                              actions: [],
-                          });
-                          renderInspector();
-                          renderGraph();
-                          updateHeader();
-                      },
-                  })
+        nodes.inspectorBody.appendChild(
+            el(
+                "div",
+                { className: "re-panel-head", style: "margin-top:10px;" },
+                el("h2", { textContent: `Atomic Rules (${rules.length})` }),
+                readOnly
+                    ? null
+                    : el("button", {
+                          type: "button",
+                          className: "re-btn re-btn-sm",
+                          textContent: "+ Rule",
+                          onclick() {
+                              rules.push({
+                                  id: `rule_${rules.length + 1}`,
+                                  priority: rules.length + 1,
+                                  when: { op: "eq", left: { path: "input." }, right: "" },
+                                  actions: [],
+                              });
+                              renderInspector();
+                              renderGraph();
+                              renderStatesList();
+                              updateHeader();
+                          },
+                      })
+            )
         );
-        nodes.inspectorBody.appendChild(rulesHead);
 
         rules.forEach((ruleItem, idx) => {
             const card = el(
@@ -293,6 +391,7 @@ function initWorkbench() {
                                   rules.splice(idx, 1);
                                   renderInspector();
                                   renderGraph();
+                                  renderStatesList();
                                   updateHeader();
                               },
                           })
@@ -442,26 +541,21 @@ function initWorkbench() {
     }
 
     function renderGraph() {
-        renderWorkflowGraph(nodes.graphContainer, {
+        canvas.render({
             rule: state.working.rule,
             selectedState: state.selectedState,
             issuesByState: state.issuesByState,
             debugActiveState: state.debugActiveState,
             debugActiveEdge: state.debugActiveEdge,
-            onSelectState(name) {
-                state.selectedState = name;
-                renderGraph();
-                renderInspector();
-            },
         });
     }
 
     function renderDiagnostics() {
         clear(nodes.diagnosticsList);
         const issues = state.issues || [];
-        nodes.issueCount.textContent = `${issues.length} ${issues.length === 1 ? "issue" : "issues"}`;
+        nodes.issueCount.textContent = String(issues.length);
         if (!issues.length) {
-            nodes.diagnosticsList.appendChild(el("div", { className: "re-muted", textContent: "No validation issues reported." }));
+            nodes.diagnosticsList.appendChild(el("div", { className: "re-muted", textContent: "No validation issues." }));
             return;
         }
         for (const issue of issues) {
@@ -475,14 +569,16 @@ function initWorkbench() {
                             const targetState = extractStateFromPointer(issue.path);
                             if (targetState && state.working.rule.states[targetState]) {
                                 state.selectedState = targetState;
-                                switchTab("builder");
+                                rightPanelOpen = true;
                                 renderGraph();
+                                renderStatesList();
                                 renderInspector();
                             }
                         },
                     },
-                    el("span", {}, el("strong", { textContent: issue.code }), " — ", issue.message),
-                    el("span", { className: "re-mono", textContent: issue.path || "/" })
+                    el("strong", { textContent: issue.code }),
+                    el("span", { textContent: issue.message }),
+                    el("span", { className: "re-mono re-muted", textContent: issue.path || "/" })
                 )
             );
         }
@@ -490,30 +586,34 @@ function initWorkbench() {
 
     function renderBuilder() {
         renderWorkflowMeta();
+        renderStatesList();
         renderGraph();
         renderInspector();
         renderDiagnostics();
     }
 
-    function renderActiveTab() {
-        if (state.selectedTab === "builder") {
-            renderBuilder();
-        } else if (state.selectedTab === "schemas") {
+    function renderActiveLeftPane() {
+        if (activeLeftPanel === "states") {
+            renderWorkflowMeta();
+            renderStatesList();
+            renderDiagnostics();
+        } else if (activeLeftPanel === "configuration") {
             renderSchemasTab(nodes.schemasRoot, {
                 working: state.working,
                 readOnly: store.isReadOnly(),
                 onChange() {
                     updateHeader();
-                    renderActiveTab();
+                    renderGraph();
+                    renderActiveLeftPane();
                 },
             });
-        } else if (state.selectedTab === "evaluator") {
+        } else if (activeLeftPanel === "evaluator") {
             evaluator.render(nodes.evaluatorRoot, {
                 working: state.working,
                 activeRule: state.activeRule,
                 capabilities: state.capabilities,
             });
-        } else if (state.selectedTab === "debugger") {
+        } else if (activeLeftPanel === "debugger") {
             const traceData = state.lastDryRun || {};
             renderDebuggerTab(nodes.debuggerRoot, {
                 trace: traceData.trace || [],
@@ -525,11 +625,11 @@ function initWorkbench() {
                     state.debugStepIndex = nextIdx;
                     const evt = (traceData.trace || [])[nextIdx];
                     state.debugActiveState = evt && evt.state ? evt.state : null;
-                    renderActiveTab();
+                    renderActiveLeftPane();
                     renderGraph();
                 },
             });
-        } else if (state.selectedTab === "versions") {
+        } else if (activeLeftPanel === "versions") {
             renderVersionsTab(nodes.versionsRoot, {
                 activeRule: state.activeRule,
                 versions: state.versions,
@@ -540,21 +640,6 @@ function initWorkbench() {
                 onRetireRule: (ver) => confirmLifecycle("retire", ver),
             });
         }
-    }
-
-    function switchTab(tabName) {
-        state.selectedTab = tabName;
-        for (const tabBtn of root.querySelectorAll(".re-tab")) {
-            const active = tabBtn.dataset.tab === tabName;
-            tabBtn.classList.toggle("is-active", active);
-            tabBtn.setAttribute("aria-selected", active ? "true" : "false");
-        }
-        for (const panel of root.querySelectorAll(".re-tab-panel")) {
-            const active = panel.id === `re-panel-${tabName}`;
-            panel.classList.toggle("is-active", active);
-            panel.hidden = !active;
-        }
-        renderActiveTab();
     }
 
     async function refreshCatalog() {
@@ -578,8 +663,11 @@ function initWorkbench() {
         try {
             const data = await api.getRule(ruleId);
             store.loadRule(data.rule, data.versions || []);
+            rightPanelOpen = false;
             updateHeader();
-            renderActiveTab();
+            renderBuilder();
+            canvas.resetLayout();
+            renderActiveLeftPane();
             renderCatalog(nodes.catalogList, {
                 catalog: state.catalog,
                 activeRuleId: ruleId,
@@ -588,6 +676,32 @@ function initWorkbench() {
         } catch (err) {
             showBanner(err.message, "error");
         }
+    }
+
+    function openViewDefinitionModal() {
+        const snapshot = {
+            description: state.working.description,
+            input_schema: state.working.input_schema,
+            output_schema: state.working.output_schema,
+            context: state.working.context,
+            rule: state.working.rule,
+        };
+        const formatted = JSON.stringify(snapshot, null, 2);
+        const body = el("pre", { className: "re-pre", style: "max-height:60vh;", textContent: formatted });
+        openModal("Canonical Rule Definition", body, [
+            el("button", {
+                type: "button",
+                className: "re-btn",
+                textContent: "Copy JSON",
+                async onclick() {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(formatted);
+                        showBanner("Copied canonical definition JSON to clipboard.", "success");
+                    }
+                },
+            }),
+            el("button", { type: "button", className: "re-btn re-btn-primary", textContent: "Close", onclick: closeModal }),
+        ]);
     }
 
     function openNewDraftModal() {
@@ -623,7 +737,8 @@ function initWorkbench() {
                         closeModal();
                         store.loadRule(data.rule, data.versions || []);
                         updateHeader();
-                        renderActiveTab();
+                        renderBuilder();
+                        canvas.resetLayout();
                         await refreshCatalog();
                         showBanner(`Created draft ${data.rule.name} v${data.rule.version}.`, "success");
                     } catch (err) {
@@ -664,9 +779,10 @@ function initWorkbench() {
             renderDiagnostics();
             renderGraph();
             if (data.valid) {
-                showBanner("Validation passed with 0 issues.", "success");
+                showBanner("Workflow check passed with 0 issues.", "success");
             } else {
-                showBanner(`Validation found ${data.issues.length} issue(s).`, "warn");
+                setLeftPanel("states");
+                showBanner(`Workflow check found ${data.issues.length} issue(s).`, "warn");
             }
         } catch (err) {
             showBanner(err.message, "error");
@@ -678,7 +794,8 @@ function initWorkbench() {
             const data = await api.cloneRule(ruleId);
             store.loadRule(data.rule, data.versions || []);
             updateHeader();
-            renderActiveTab();
+            renderBuilder();
+            canvas.resetLayout();
             await refreshCatalog();
             showBanner(`Cloned into new draft v${data.rule.version}.`, "success");
         } catch (err) {
@@ -709,7 +826,8 @@ function initWorkbench() {
                                 : await api.retireRule(ruleRec.id, ruleRec.revision_token);
                         store.loadRule(data.rule, data.versions || []);
                         updateHeader();
-                        renderActiveTab();
+                        renderBuilder();
+                        renderActiveLeftPane();
                         await refreshCatalog();
                         showBanner(`${label}ed ${data.rule.name} v${data.rule.version}.`, "success");
                     } catch (err) {
@@ -739,23 +857,25 @@ function initWorkbench() {
             const firstEvt = (data.result.trace || [])[0];
             state.debugActiveState = firstEvt && firstEvt.state ? firstEvt.state : null;
             evaluator.setOutcome({ result: data.result, error: null });
-            renderActiveTab();
+            renderActiveLeftPane();
+            renderGraph();
             showBanner(`Dry-run completed (final state: ${data.result.final_state}).`, "success");
         } catch (err) {
             state.lastDryRun = err.trace ? { trace: err.trace, trace_truncated: err.traceTruncated, counters: err.counters } : null;
             evaluator.setOutcome({ result: null, error: err });
-            renderActiveTab();
+            renderActiveLeftPane();
             showBanner(err.message, "error");
         }
     }
 
-    // Wire events
-    for (const tabBtn of root.querySelectorAll(".re-tab")) {
-        tabBtn.addEventListener("click", () => switchTab(tabBtn.dataset.tab));
+    // Wire toolbar & floating panel events
+    for (const btn of root.querySelectorAll("[data-left-panel]")) {
+        btn.addEventListener("click", () => setLeftPanel(btn.dataset.leftPanel));
     }
-    nodes.catalogToggle.addEventListener("click", () => {
-        const collapsed = nodes.layout.classList.toggle("is-catalog-collapsed");
-        nodes.catalogToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    nodes.leftPanelClose.addEventListener("click", () => setLeftPanel(null));
+    nodes.rightPanelClose.addEventListener("click", () => {
+        rightPanelOpen = false;
+        nodes.rightPanel.hidden = true;
     });
     nodes.catalogRefresh.addEventListener("click", refreshCatalog);
     nodes.catalogSearch.addEventListener("input", () => {
@@ -766,6 +886,7 @@ function initWorkbench() {
     nodes.btnNew.addEventListener("click", openNewDraftModal);
     nodes.btnClone.addEventListener("click", () => state.activeRule && cloneRule(state.activeRule.id));
     nodes.btnValidate.addEventListener("click", validateCurrent);
+    nodes.btnViewJson.addEventListener("click", openViewDefinitionModal);
     nodes.btnSave.addEventListener("click", saveDraft);
     nodes.btnPublish.addEventListener("click", () => state.activeRule && confirmLifecycle("publish", state.activeRule));
     nodes.btnRetire.addEventListener("click", () => state.activeRule && confirmLifecycle("retire", state.activeRule));
@@ -789,6 +910,7 @@ function initWorkbench() {
                         }
                         state.working.rule.states[name] = { terminal: false, rules: [], transitions: [] };
                         state.selectedState = name;
+                        rightPanelOpen = true;
                         closeModal();
                         renderBuilder();
                         updateHeader();
@@ -806,10 +928,13 @@ function initWorkbench() {
             state.working.rule.initial_state = remaining[0] || "";
         }
         state.selectedState = remaining[0] || null;
+        rightPanelOpen = false;
         renderBuilder();
         updateHeader();
     });
-    nodes.btnGraphFit.addEventListener("click", renderGraph);
+    nodes.btnZoomOut.addEventListener("click", () => canvas.zoomBy(-0.12));
+    nodes.btnZoomIn.addEventListener("click", () => canvas.zoomBy(0.12));
+    nodes.btnGraphFit.addEventListener("click", () => canvas.fitView());
     nodes.modalClose.addEventListener("click", closeModal);
     document.addEventListener("keydown", (evt) => {
         if (evt.key === "Escape" && !nodes.modalBackdrop.hidden) {
@@ -835,7 +960,8 @@ function initWorkbench() {
             await openRule(config.initialRuleId);
         } else {
             updateHeader();
-            renderActiveTab();
+            renderBuilder();
+            canvas.fitView();
         }
     })();
 }
