@@ -654,9 +654,9 @@ class TestPathOverlapConflictsAndVisitReset:
                         }
                     ],
                     "transitions": [
-                        {"when": "output.count < input.target", "next": "loop"}
+                        {"when": "output.count < input.target", "next": "loop"},
+                        {"next": "done"},
                     ],
-                    "next": "done",
                 },
                 "done": {"terminal": True},
             },
@@ -672,6 +672,71 @@ class TestPathOverlapConflictsAndVisitReset:
 
         assert result.output == {"count": 3}
         assert result.states_visited == ("loop", "loop", "loop", "done")
+
+    def test_state_level_conflict_policy_overrides_and_resets_next_state(self) -> None:
+        """
+        State conflict_policy overrides rule default and resets on subsequent states.
+        """
+        engine = RuleEngine()
+        rule: JSONObject = {
+            "dsl_version": 1,
+            "initial_state": "override",
+            "conflict_policy": "last_write_win",
+            "defaults": {"output": {}},
+            "states": {
+                "override": {
+                    "conflict_policy": "first_write_win",
+                    "rules": [
+                        {
+                            "id": "r1",
+                            "then": [
+                                {
+                                    "action": "set",
+                                    "target": "output.a",
+                                    "value": "first",
+                                },
+                                {
+                                    "action": "set",
+                                    "target": "output.a",
+                                    "value": "second",
+                                },
+                            ],
+                        }
+                    ],
+                    "next": "inherit",
+                },
+                "inherit": {
+                    "rules": [
+                        {
+                            "id": "r2",
+                            "then": [
+                                {
+                                    "action": "set",
+                                    "target": "output.b",
+                                    "value": "first",
+                                },
+                                {
+                                    "action": "set",
+                                    "target": "output.b",
+                                    "value": "second",
+                                },
+                            ],
+                        }
+                    ],
+                    "terminal": True,
+                },
+            },
+        }
+
+        result = engine.execute(
+            rule=rule,
+            config={},
+            input_schema={"type": "object"},
+            output_schema={"type": "object"},
+            payload={},
+        )
+
+        assert result.output == {"a": "first", "b": "second"}
 
     def test_invalid_custom_conflict_decision_raises_conflict_error(self) -> None:
         """

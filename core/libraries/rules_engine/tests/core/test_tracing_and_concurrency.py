@@ -66,9 +66,9 @@ def _sample_rule() -> JSONObject:
                     }
                 ],
                 "transitions": [
-                    {"when": "output.count < facts.target", "next": "loop"}
+                    {"when": "output.count < facts.target", "next": "loop"},
+                    {"next": "done"},
                 ],
-                "next": "done",
             },
             "done": {"terminal": True},
         },
@@ -124,13 +124,6 @@ class TestTraceLevelsAndContent:
         exported["data"]["visit"] = 999  # type: ignore[index]
         assert event.data["visit"] == 1
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "inference/base.py emits action_executed trace events without an "
-            "action_index field."
-        ),
-    )
     def test_action_executed_trace_events_include_action_index(self) -> None:
         """
         Issue #93 trace events record action_index for multi-action rules.
@@ -155,6 +148,12 @@ class TestTraceLevelsAndContent:
         ]
 
         assert [e.data["action_index"] for e in init_actions] == [0, 1]
+        init_mutations = [
+            e
+            for e in result.trace
+            if e.event == "mutation_applied" and e.state == "init"
+        ]
+        assert [e.data["action_index"] for e in init_mutations] == [0, 1]
 
 
 class TestTraceRedactionTruncationAndErrors:

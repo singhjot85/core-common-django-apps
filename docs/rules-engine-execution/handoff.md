@@ -99,10 +99,10 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 
 ## Definition of done
 - [x] All Core 2 modules under `core/libraries/rules_engine/core/` implemented per Change list sections A–E with zero Django imports (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: exit 0 on `262d5d8`
-- [ ] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: `349 passed, 6 xfailed` (99% coverage); 6 strict xfails expose #35/#93 mismatches (see Handoff notes)
-- [x] Existing Core 1 tests (`218+`) still pass - evidence: included in `349 passed, 6 xfailed` via `-p no:django`
+- [x] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: `356 passed, 0 failed, 0 xfailed` (98% coverage, 30/40 files 100%)
+- [x] Existing Core 1 tests (`218+`) still pass - evidence: included in `356 passed` via `-p no:django`
 - [x] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: AST audit passed across all 24 Core 2 files; added missing `Args:`/`Returns:` on subclass overrides and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py`
-- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: 262d5d8 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
+- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: ac98ed5 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
 - [ ] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: pending (reviewer/final handoff)
 - [ ] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: pending
 - [ ] `poetry run pre-commit run --files ...` passes on all changed files - evidence: pending (reviewer verification after final commit)
@@ -130,6 +130,11 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - Added state-level `conflict_policy` override validation (`_STATE_ALLOWED_KEYS`, `_validate_state_conflict_policy`), `CompiledState.conflict_policy: str | None = None`, and per-visit policy resolution in `WorkflowExecutor._run_state_loop` -> `ExecutionContext.enter_state` -> `MutationManager.reset_visit` (resets back to rule-level default on subsequent states).
 - Added `action_index` correlation on `action_executed` trace events and propagated `action_index` through `ExecutionContext.action_context` -> `ActionContext` -> `MutationManager.{write,delete}` onto `mutation_applied`, `mutation_skipped`, and `mutation_rejected` events.
 - Test run (`-p no:django`, test files untouched): 5/6 strict xfails now `XPASS(strict)`, `test_action_executed_trace_events_include_action_index` stays `XFAIL` only because `_sample_rule()` mixes `transitions`+`next`, and 21 existing tests fail with `conflicting_state_transitions` for the same reason (`test_actions_mutations.py`: 1, `test_execution_fixtures.py`: 7, `test_inference_transitions.py`: 9, `test_tracing_and_concurrency.py`: 4); direct rework script passed all checks.
+<!-- testing-docstring-rework -> reviewer: -->
+- Removed all 6 `@pytest.mark.xfail` markers across the 4 test files; asserted `conflicting_state_transitions`, `misplaced_unconditional_transition`, and `action_index` on both `action_executed` and `mutation_applied` trace event `data` dicts.
+- Migrated all mixed `transitions` + `next` fixtures across `test_actions_mutations.py`, `test_execution_fixtures.py`, `test_inference_transitions.py`, and `test_tracing_and_concurrency.py` to trailing unconditional `{"next": "..."}` fallback entries, and added a runtime test verifying `states.<state>.conflict_policy` overrides and resets on the next state.
+- Re-verified `core/libraries/rules_engine/Readme.md` against reworked code (`ac98ed5`) and updated `verified-against: ac98ed5 2027-01-01`; `check_docs.py` exits 0 for Readme and analysis/handoff.
+- Full Core suite (`-p no:django --cov=core/libraries/rules_engine/core`) now reports `356 passed, 0 failed, 0 xfailed` and 98% total coverage (30/40 files at 100%); zero production code touched.
 
 ## Retro
 <!-- Filled by orchestrator at closeout -->

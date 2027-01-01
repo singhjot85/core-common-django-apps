@@ -387,13 +387,6 @@ class TestUnknownRegistriesAndMalformedStructure:
             bad_codes
         )
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "validation/dsl.py _STATE_ALLOWED_KEYS omits state-level conflict_policy "
-            "specified in issues #35 and #93."
-        ),
-    )
     def test_state_level_conflict_policy_override_accepted(self) -> None:
         """
         Issue #35/#93 allows states.<state>.conflict_policy to override rule default.
@@ -467,13 +460,6 @@ class TestExitExclusivityAndGraphValidation:
 
         assert expected_code in _issue_codes(issues)
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "validation/dsl.py allows non-terminal states to declare both 'next' and "
-            "'transitions' simultaneously, violating issue #35/#93 exit exclusivity."
-        ),
-    )
     def test_non_terminal_state_with_both_next_and_transitions_rejected(self) -> None:
         """
         Non-terminal state specifying both next and transitions violates exit exclusivity.
@@ -490,7 +476,7 @@ class TestExitExclusivityAndGraphValidation:
             output_schema={"type": "object"},
         )
 
-        assert issues != []
+        assert "conflicting_state_transitions" in _issue_codes(issues)
 
     def test_unreachable_orphan_state_and_dead_branch_invalid_expression_reported(
         self,

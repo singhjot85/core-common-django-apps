@@ -255,8 +255,8 @@ class TestTransitionsAndSchemas:
                     "transitions": [
                         {"when": "input.score >= 90", "next": "gold"},
                         {"when": "input.score >= 70", "next": "silver"},
+                        {"next": "bronze"},
                     ],
-                    "next": "bronze",
                 },
                 "gold": {"terminal": True},
                 "silver": {"terminal": True},
@@ -313,13 +313,6 @@ class TestTransitionsAndSchemas:
 
         assert exc_info.value.code == "no_matching_transition"
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "validation/dsl.py does not accept unconditional fallback entries "
-            "{'next': '...'} inside transitions or reject non-last fallback placement."
-        ),
-    )
     def test_unconditional_fallback_placement_inside_transitions(self) -> None:
         """
         Issue #35/#93 accepts unconditional fallback last and rejects it earlier.
@@ -338,11 +331,15 @@ class TestTransitionsAndSchemas:
                 "done": {"terminal": True},
             },
         }
-        assert engine.validate_definition(
+        non_last_issues = engine.validate_definition(
             rule=non_last,
             config={},
             input_schema={"type": "object"},
             output_schema={"type": "object"},
+        )
+        assert any(
+            issue.code == "misplaced_unconditional_transition"
+            for issue in non_last_issues
         )
 
         last_fallback: JSONObject = {
@@ -569,9 +566,9 @@ class TestBudgetsAndLimitOverrides:
                     "transitions": [
                         {"when": "len(output.items) < 3", "next": "loop"}
                         if limit_field == "max_collection_items"
-                        else {"when": "output.count < 3", "next": "loop"}
+                        else {"when": "output.count < 3", "next": "loop"},
+                        {"next": "done"},
                     ],
-                    "next": "done",
                 },
                 "done": {"terminal": True},
             },

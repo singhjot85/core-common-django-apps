@@ -62,8 +62,10 @@ def _fixture_1_rule(*, verbatim_fallback: bool) -> JSONObject:
         }
         if verbatim_fallback
         else {
-            "transitions": [{"when": "len(output.labels) > 0", "next": "review"}],
-            "next": "complete",
+            "transitions": [
+                {"when": "len(output.labels) > 0", "next": "review"},
+                {"next": "complete"},
+            ]
         }
     )
     classify_state: JSONObject = {
@@ -185,8 +187,10 @@ def _fixture_2_rule(*, verbatim_fallback: bool) -> JSONObject:
         }
         if verbatim_fallback
         else {
-            "transitions": [{"when": "output.count < input.count", "next": "loop"}],
-            "next": "complete",
+            "transitions": [
+                {"when": "output.count < input.count", "next": "loop"},
+                {"next": "complete"},
+            ]
         }
     )
     return {
@@ -318,14 +322,6 @@ class TestReferenceFixture1:
         assert exc_info.value.details is not None
         assert exc_info.value.details["states_visited"] == []
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "validation/dsl.py and compiler.py require 'when' on every transitions "
-            "entry instead of supporting issue #35 unconditional fallback "
-            "{'next': 'complete'}."
-        ),
-    )
     def test_verbatim_issue_35_fixture_1_compiles_and_runs(self) -> None:
         """
         Verbatim issue #35 Fixture 1 with trailing {'next': 'complete'} compiles and runs.
@@ -405,14 +401,6 @@ class TestReferenceFixture2:
         assert len(exc_info.value.details["states_visited"]) == 5
         assert "output" not in exc_info.value.details
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "validation/dsl.py and compiler.py require 'when' on every transitions "
-            "entry instead of supporting issue #35 unconditional fallback "
-            "{'next': 'complete'}."
-        ),
-    )
     def test_verbatim_issue_35_fixture_2_compiles_and_runs(self) -> None:
         """
         Verbatim issue #35 Fixture 2 with trailing {'next': 'complete'} compiles and runs.
