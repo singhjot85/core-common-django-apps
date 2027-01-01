@@ -89,13 +89,13 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - Zero Django imports must remain verified (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`).
 
 ## Definition of done
-- [ ] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass
+- [x] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass (`218 passed in 0.61s`, `-p no:django`, no `DJANGO_SETTINGS_MODULE`)
 - [x] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"` -> `IMPORT_OK`)
 - [x] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules (canonical helpers live in `core/schemas/json_validation.py`, reused in `registry.py`, `functions.py`, `operators.py`, `validator.py`)
 - [x] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` passed: ruff-lint, ruff-format, Xenon, detect-secrets)
 - [ ] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done`
 - [ ] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done`
-- [ ] Diff coverage reported for changed lines (`poetry run pytest -p no:django --cov=core/libraries/rules_engine/core core/libraries/rules_engine/tests/core/`)
+- [x] Diff coverage reported for changed lines (`poetry run pytest --override-ini="addopts=-vv --tb=short" -p no:django --cov=core/libraries/rules_engine/core --cov-report=term-missing core/libraries/rules_engine/tests/core/` -> `98%` total branch coverage, 13 files at 100%)
 
 ## Not doing
 - Workflow execution, inference, actions, conflicts, mutation journal, concrete budget, tracing, Django models/services/admin/UI, or domain-specific functions.
@@ -108,6 +108,11 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - Replaced long `if/elif` chains in `compiler.py` (`_ASTValidator.validate`) and `evaluator.py` (`_Evaluator._dispatch`) with handler dispatch maps.
 - Update test imports under `tests/core/` to `core.libraries.rules_engine.core.*` and note `registry.py` now raises `validate_json_value` messages/issues (using `RuleValidationError` with JSON Pointer paths like `/parameter_schema/...`).
 <!-- tester -> docs: -->
+- Added `core/libraries/rules_engine/tests/core/__init__.py` and migrated all test imports under `tests/core/` to `core.libraries.rules_engine.core.*` (including `FakeBudget` from `core.libraries.rules_engine.tests.core.conftest`).
+- Expanded parametrized unit, negative, edge, and security coverage across `operators.py`, `compiler.py`, `evaluator.py`, `paths.py`, `registry.py`, `functions.py`, `validator.py`, `json_validation.py`, and `working_memory.py` (including RFC 6901 `~`/`/` pointer escaping, chained-comparison single-eval/short-circuiting, allocation bombs, non-finite float literals, and `ComponentMetadata` validation).
+- Updated `test_non_json_metadata_rejected` to match `validate_json_value` messages and `/parameter_schema/...` + `/capabilities/...` JSON Pointer issue paths.
+- Verified zero-Django import (`IMPORT_OK`) and `218 passed` with `98%` total branch coverage (13 files at 100%; remaining 4 files at 95–99%).
+- No production bugs found; no files outside `core/libraries/rules_engine/tests/` and `handoff.md` modified.
 <!-- docs -> reviewer: -->
 <!-- reviewer -> orchestrator: -->
 
