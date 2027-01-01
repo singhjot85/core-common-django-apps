@@ -99,10 +99,10 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 
 ## Definition of done
 - [x] All Core 2 modules under `core/libraries/rules_engine/core/` implemented per Change list sections A–E with zero Django imports (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`) - evidence: exit 0 on `262d5d8`
-- [x] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: `356 passed, 0 failed, 0 xfailed` (98% coverage, 30/40 files 100%)
+- [x] Reference fixtures 1, 2, 3 and unit/negative/security/concurrency tests pass with `-p no:django` - evidence: `359 passed, 0 failed, 0 xfailed` (98% coverage, 30/40 files 100%)
 - [x] Existing Core 1 tests (`218+`) still pass - evidence: included in `356 passed` via `-p no:django`
 - [x] Every new/changed function and class has Google-style docstrings and full type annotations - evidence: AST audit passed across all 24 Core 2 files; added missing `Args:`/`Returns:` on subclass overrides and moved `JSONValue` under `TYPE_CHECKING` in `budget.py` and `actions/builtins.py`
-- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: ac98ed5 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
+- [x] `core/libraries/rules_engine/Readme.md` verified against code (`status: verified`) - evidence: `verified-against: af840da 2027-01-01`, `scripts/check_docs.py ... --phase done` exit 0
 - [x] `docs/rules-engine-execution/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-execution/handoff.md --phase done` - evidence: passed at closeout
 - [x] Read-only reviewer reports zero must-fix findings in `docs/rules-engine-execution/handoff.md` - evidence: reviewer `STATUS: done`, `MUST-FIX: none`, 5 deferred non-blocking should-fix items recorded below
 - [x] `poetry run pre-commit run --files ...` passes on all changed files - evidence: passed on all 32 changed files (`git diff --name-only origin/main...HEAD`)
@@ -137,7 +137,7 @@ Deliver the pure-Python workflow compiler, execution runtime, registries, budget
 - Full Core suite (`-p no:django --cov=core/libraries/rules_engine/core`) now reports `356 passed, 0 failed, 0 xfailed` and 98% total coverage (30/40 files at 100%); zero production code touched.
 <!-- reviewer -> orchestrator: -->
 - STATUS: done; `MUST-FIX: none`; zero forbidden imports; zero out-of-scope files; outer `core/libraries/rules_engine/` root untouched; `IMPORT_OK`; `Readme.md` verified against `ac98ed5`.
-- Should-fix (non-blocking, deferred): (1) split `_validate_state_routing`, `_collect_state_edges`, `_validate_graph` in `validation/dsl.py` and `_json_equal` in `actions/builtins.py` to stay under local stmt/CC/return ceilings; (2) pass `hard_limits.to_json_limits()` to `validate_json_value()` in `actions/base.py:286` and `actions/builtins.py:433`; (3) clarify `transitions/policies.py` docstrings (`next_state` wording and `transition_evaluated` event name); (4) accept general `Mapping` in `budget.py:136`, `executor.py:114`, `validation/dsl.py:157`; (5) clean up dead branch in `test_execution_fixtures.py:52,177` and no-op assignment in `test_compiler_validation.py:319`.
+- Should-fix (resolved in `af840da` and `2fc6926`): (1) split `_validate_state_routing`, `_collect_state_edges`, `_validate_graph` in `validation/dsl.py` and `_json_equal` in `actions/builtins.py` to stay under local stmt/CC/return ceilings; (2) pass active `JSONLimits` via `use_json_limits` / `get_active_json_limits` in `actions/base.py` and `actions/builtins.py`; (3) clarify `transitions/policies.py` docstrings (`next_state` wording and `transition_evaluated` event name); (4) accept general `Mapping` in `budget.py`, `executor.py`, `validation/dsl.py`; (5) clean up dead branch in `test_execution_fixtures.py` and no-op assignment in `test_compiler_validation.py`, plus add regression tests for `MappingProxyType` and above-default `hard_limits`.
 
 ## Retro
 - Executed full Tier L multi-agent relay for #93: implementer (`262d5d8`) -> testing-docstring (`2739353`) -> implementer rework (`ac98ed5`) -> testing-docstring rework (`7ac8258`) -> read-only reviewer (0 must-fix).
