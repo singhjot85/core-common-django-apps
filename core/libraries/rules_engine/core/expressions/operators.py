@@ -92,6 +92,21 @@ def evaluate_unary_op(
 ) -> JSONValue:
     """
     Evaluate an allowlisted unary operator with strict type checks.
+
+    Args:
+        op_type (type[ast.unaryop]): ``ast.Not``, ``ast.UAdd``, or ``ast.USub``.
+        operand (JSONValue): Evaluated operand value.
+        limits (ExpressionLimits): Bounds applied to numeric results.
+
+    Returns:
+        JSONValue: Negated boolean or signed finite number.
+
+    Raises:
+        ExpressionEvaluationError:
+        - ``not`` receives a non-boolean operand.
+        - ``+``/``-`` receives a non-number or ``bool``.
+        ExecutionLimitExceeded:
+        - Integer result exceeds ``max_int_bits``.
     """
     if op_type is ast.Not:
         if not isinstance(operand, bool):
@@ -208,6 +223,27 @@ def evaluate_binary_op(
 ) -> JSONValue:
     """
     Evaluate an allowlisted binary operator with strict type and bound checks.
+
+    Checks estimated sequence length before allocating string/list results from
+    ``+`` or ``*`` and charges ``BUDGET_ALLOCATIONS``.
+
+    Args:
+        op_type (type[ast.operator]): Allowlisted binary operator class.
+        left (JSONValue): Evaluated left operand.
+        right (JSONValue): Evaluated right operand.
+        limits (ExpressionLimits): Bounds for numbers and sequence allocations.
+        budget (Budget): Cooperative execution budget for allocation charging.
+
+    Returns:
+        JSONValue: Computed number, string, or list value.
+
+    Raises:
+        ExpressionEvaluationError:
+        - Operand types are incompatible, include ``bool``, divide by zero, or
+          produce a non-finite float.
+        ExecutionLimitExceeded:
+        - Integer bit length or estimated sequence length exceeds ``limits`` or
+          budget caps.
     """
     if op_type is ast.Add:
         return _eval_add(left, right, limits, budget)
@@ -286,6 +322,22 @@ def evaluate_compare_op(
 ) -> bool:
     """
     Evaluate one comparison operator inside a simple or chained comparison.
+
+    Equality never equates ``bool`` with ``int``/``float``. Ordering operators
+    require either two finite numbers or two strings.
+
+    Args:
+        op_type (type[ast.cmpop]): Allowlisted comparison operator class.
+        left (JSONValue): Evaluated left operand.
+        right (JSONValue): Evaluated right operand.
+
+    Returns:
+        bool: Result of the comparison.
+
+    Raises:
+        ExpressionEvaluationError:
+        - Ordering operands are not two numbers or two strings.
+        - Membership container/key types are incompatible.
     """
     if op_type is ast.Eq:
         return _strict_equal(left, right)

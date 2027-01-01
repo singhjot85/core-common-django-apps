@@ -60,12 +60,25 @@ class ReadOnlyMemoryView:
     def __init__(self, memory: WorkingMemory) -> None:
         """
         Bind this view to a specific ``WorkingMemory`` instance.
+
+        Args:
+            memory (WorkingMemory): Backing working memory to read from.
         """
         self._memory = memory
 
     def read(self, path: Path | str) -> JSONValue:
         """
         Return an isolated deep copy of the value at ``path``.
+
+        Args:
+            path (Path | str): Token tuple or string path to read.
+
+        Returns:
+            JSONValue: Deep copy of the stored value.
+
+        Raises:
+            PathNotFoundError: Key or index does not exist.
+            PathResolutionError: Path syntax is invalid or traverses a non-container.
         """
         return self._memory.read(path)
 
@@ -89,6 +102,21 @@ class WorkingMemory:
     ) -> None:
         """
         Validate and deep-copy all four namespaces into isolated storage.
+
+        Args:
+            payload (Mapping[str, JSONValue]): Read-only ``input`` JSON object.
+            config (Mapping[str, JSONValue]): Read-only ``config`` JSON object.
+            defaults (Mapping[str, JSONValue] | None, optional): Optional object
+                containing ``facts`` and/or ``output`` initial dicts. Defaults to None.
+            json_limits (JSONLimits, optional): Bounds enforced on init and
+                subsequent ``_write()`` calls. Defaults to ``DEFAULT_JSON_LIMITS``.
+
+        Raises:
+            InputValidationError:
+            - ``defaults``, ``payload``, ``config``, ``facts``, or ``output`` is
+              not a JSON object or fails JSON compatibility validation.
+            ExecutionLimitExceeded:
+            - Any namespace exceeds ``json_limits``.
         """
         self._json_limits = json_limits
         defaults_map: Mapping[str, JSONValue] = {} if defaults is None else defaults
@@ -111,6 +139,16 @@ class WorkingMemory:
     def read(self, path: Path | str) -> JSONValue:
         """
         Return an isolated deep copy of the value stored at ``path``.
+
+        Args:
+            path (Path | str): Token tuple or string path to read.
+
+        Returns:
+            JSONValue: Deep copy of the stored value.
+
+        Raises:
+            PathNotFoundError: Key or index does not exist.
+            PathResolutionError: Path syntax is invalid or traverses a non-container.
         """
         normalized = normalize_path(path)
         return copy.deepcopy(resolve_path(self._data, normalized))
@@ -118,12 +156,19 @@ class WorkingMemory:
     def snapshot(self) -> dict[str, JSONValue]:
         """
         Return a deep copy of all four namespaces.
+
+        Returns:
+            dict[str, JSONValue]: Isolated mapping with ``input``, ``config``,
+                ``facts``, and ``output`` copies.
         """
         return copy.deepcopy(self._data)
 
     def as_read_only(self) -> ReadOnlyMemoryView:
         """
         Return a read-only facade suitable for expression evaluation.
+
+        Returns:
+            ReadOnlyMemoryView: View exposing only ``read()``.
         """
         return ReadOnlyMemoryView(self)
 
@@ -133,6 +178,20 @@ class WorkingMemory:
 
         Validates namespace mutability, JSON compatibility, and structural bounds
         before deep-copying ``value`` into storage.
+
+        Side effects:
+        - Mutates ``facts`` or ``output`` in place.
+
+        Args:
+            path (Path | str): Target path in a mutable namespace.
+            value (JSONValue): New JSON-compatible value to store.
+
+        Raises:
+            ImmutableNamespaceError: Target namespace is ``input`` or ``config``.
+            SchemaValidationError: ``value`` fails JSON compatibility checks.
+            ExecutionLimitExceeded: ``value`` exceeds ``json_limits``.
+            PathNotFoundError: Parent does not exist or list index is out of range.
+            PathResolutionError: Path is invalid or root replacement is not a dict.
         """
         normalized = normalize_path(path)
         validate_json_value(value, limits=self._json_limits)
@@ -141,6 +200,17 @@ class WorkingMemory:
     def _delete(self, path: Path | str) -> None:
         """
         Internal storage delete used by Core Engine 2's mutation manager.
+
+        Side effects:
+        - Deletes the target entry from ``facts`` or ``output`` in place.
+
+        Args:
+            path (Path | str): Target path in a mutable namespace.
+
+        Raises:
+            ImmutableNamespaceError: Target namespace is ``input`` or ``config``.
+            PathNotFoundError: Parent, key, or list index does not exist.
+            PathResolutionError: Path is invalid or targets a namespace root.
         """
         normalized = normalize_path(path)
         apply_validated_delete(self._data, normalized)

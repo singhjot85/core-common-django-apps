@@ -23,6 +23,15 @@ from core.libraries.rules_engine.core.types import JSONValue, ValidationIssue
 class JSONLimits:
     """
     Structural limits enforced when validating JSON-compatible values.
+
+    Attributes:
+        max_depth (int): Maximum container nesting depth. Defaults to 32.
+        max_nodes (int): Maximum total visited JSON nodes. Defaults to 10_000.
+        max_string_length (int): Maximum length for any string key or value.
+            Defaults to 65_536.
+        max_collection_size (int): Maximum entries in any single list or dict.
+            Defaults to 1_000.
+        max_int_bits (int): Maximum bit length for integers. Defaults to 256.
     """
 
     max_depth: int = 32
@@ -38,6 +47,15 @@ DEFAULT_JSON_LIMITS = JSONLimits()
 def is_finite_number(value: object) -> bool:
     """
     Return True for finite ``int`` or ``float`` values, excluding ``bool``.
+
+    Python treats ``bool`` as a subclass of ``int``; this helper prevents
+    booleans and ``NaN``/``Infinity`` from passing numeric checks.
+
+    Args:
+        value (object): Candidate numeric value.
+
+    Returns:
+        bool: True if ``value`` is an ``int`` (not ``bool``) or finite ``float``.
     """
     if isinstance(value, bool):
         return False
@@ -49,6 +67,14 @@ def is_finite_number(value: object) -> bool:
 def escape_json_pointer(token: str) -> str:
     """
     Escape a single key token per RFC 6901 JSON Pointer rules.
+
+    Replaces ``~`` before ``/`` so encoded slashes are not double-escaped.
+
+    Args:
+        token (str): Raw object key or path segment string.
+
+    Returns:
+        str: Escaped JSON Pointer segment.
     """
     return token.replace("~", "~0").replace("/", "~1")
 
@@ -56,6 +82,13 @@ def escape_json_pointer(token: str) -> str:
 def join_json_pointer(base: str, token: str | int) -> str:
     """
     Append a dictionary key or list index to a JSON Pointer path.
+
+    Args:
+        base (str): Existing JSON Pointer prefix (empty string for root).
+        token (str | int): Dictionary key or list index to append.
+
+    Returns:
+        str: Combined RFC 6901 JSON Pointer path.
     """
     segment = escape_json_pointer(str(token))
     return f"{base}/{segment}" if base else f"/{segment}"
@@ -215,10 +248,29 @@ def validate_json_value(
     """
     Validate that ``value`` is strictly JSON-compatible and within ``limits``.
 
+    Rejects non-JSON Python types, non-string dict keys, and non-finite floats
+    before values are copied or evaluated. Error details omit raw values.
+
+    Args:
+        value (object): Value to inspect recursively.
+        limits (JSONLimits, optional): Structural bounds to enforce. Defaults
+            to ``DEFAULT_JSON_LIMITS``.
+        path (str, optional): Base JSON Pointer path for diagnostics. Defaults
+            to ``""``.
+        error_cls (type[RuleValidationError], optional): Exception class raised
+            for type, key, or finiteness violations. Defaults to
+            ``SchemaValidationError``.
+
+    Returns:
+        JSONValue: The validated ``value`` unchanged.
+
     Raises:
-        RuleValidationError: Subclass specified by ``error_cls`` on invalid
-            JSON types, non-string keys, or non-finite floats.
-        ExecutionLimitExceeded: On depth, node, string, int, or collection limits.
+        RuleValidationError:
+        - Subclass specified by ``error_cls`` on unsupported Python types,
+          non-string object keys, or non-finite floats.
+        ExecutionLimitExceeded:
+        - Depth, node count, string length, integer bit length, or collection
+          size exceeds ``limits``.
     """
     checker = _JSONChecker(limits=limits, error_cls=error_cls)
     checker.check(value, path, depth=0)

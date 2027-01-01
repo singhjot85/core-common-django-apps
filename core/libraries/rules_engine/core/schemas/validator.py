@@ -38,6 +38,12 @@ if TYPE_CHECKING:
 class SchemaLimits:
     """
     Structural limits enforced when compiling a JSON Schema document.
+
+    Attributes:
+        max_depth (int): Maximum nesting depth of the schema document.
+        max_nodes (int): Maximum total JSON nodes in the schema document.
+        max_string_length (int): Maximum length of any schema string value.
+        max_collection_size (int): Maximum entries in any schema array or object.
     """
 
     max_depth: int = 32
@@ -112,6 +118,10 @@ def _build_issue(error: jsonschema.ValidationError, base_path: str) -> Validatio
 class CompiledSchema:
     """
     Immutable compiled representation of a Draft 2020-12 JSON Schema.
+
+    Attributes:
+        schema (dict[str, JSONValue]): Defensive deep copy of the compiled schema.
+        validator (Draft202012Validator): Reusable ``jsonschema`` validator instance.
     """
 
     schema: dict[str, JSONValue]
@@ -134,6 +144,12 @@ class JSONSchemaValidator:
     ) -> None:
         """
         Initialize the validator with compile-time and instance bounds.
+
+        Args:
+            schema_limits (SchemaLimits, optional): Bounds enforced during
+                ``compile()``. Defaults to ``DEFAULT_SCHEMA_LIMITS``.
+            json_limits (JSONLimits, optional): Bounds enforced on instances
+                during ``validate()``. Defaults to ``DEFAULT_JSON_LIMITS``.
         """
         self._schema_limits = schema_limits
         self._json_limits = json_limits
@@ -142,11 +158,18 @@ class JSONSchemaValidator:
         """
         Validate and compile a Draft 2020-12 schema with local-only references.
 
+        Args:
+            schema (Mapping[str, JSONValue]): Schema document to validate and compile.
+
+        Returns:
+            CompiledSchema: Reusable compiled schema carrying a deep-copied dict.
+
         Raises:
-            ExecutionLimitExceeded: If the schema exceeds configured structural bounds.
+            ExecutionLimitExceeded:
+            - Schema exceeds configured ``schema_limits``.
             SchemaValidationError:
             - Schema is not a dictionary or fails JSON type/value validation.
-            - Schema contains a remote/external ``$ref``.
+            - Schema contains a remote/external ``$ref`` or ``$dynamicRef``.
             - Schema violates the Draft 2020-12 meta-schema.
         """
         if not isinstance(schema, dict):
@@ -184,10 +207,25 @@ class JSONSchemaValidator:
         """
         Validate ``value`` against ``compiled`` without mutating ``value``.
 
+        Checks JSON compatibility first, then reports all schema violations
+        sorted by path as structured JSON Pointer ``ValidationIssue`` entries.
+        Does not inject JSON Schema ``default`` values.
+
+        Args:
+            compiled (CompiledSchema): Compiled schema from ``compile()``.
+            value (JSONValue): Instance to validate.
+            path (str, optional): Base JSON Pointer prefix for diagnostics.
+                Defaults to ``""``.
+            error_cls (type[RuleValidationError], optional): Exception class to
+                raise on failure (for example, ``InputValidationError``).
+                Defaults to ``SchemaValidationError``.
+
         Raises:
-            RuleValidationError: Subclass specified by ``error_cls`` carrying
-                structured JSON Pointer ``ValidationIssue`` entries.
-            ExecutionLimitExceeded: If ``value`` exceeds configured JSON limits.
+            RuleValidationError:
+            - Subclass specified by ``error_cls`` when ``value`` fails JSON
+              compatibility or violates ``compiled``.
+            ExecutionLimitExceeded:
+            - ``value`` exceeds configured ``json_limits``.
         """
         validate_json_value(
             value,

@@ -51,7 +51,16 @@ class ComponentMetadata:
     Immutable, JSON-serializable metadata describing a registered component.
 
     Nested dictionaries (``parameter_schema`` and ``capabilities``) are
-    validated as JSON-compatible and defensively deep-copied on construction.
+    validated as JSON-compatible and defensively deep-copied on construction
+    so callers cannot mutate stored metadata through shared references.
+
+    Attributes:
+        kind (str): Component category (for example, ``"function"``).
+        id (str): Stable unique identifier within the registry.
+        label (str): Human-readable display label.
+        description (str): Plain-language summary of component behavior.
+        parameter_schema (dict[str, JSONValue]): JSON-compatible parameter schema.
+        capabilities (dict[str, JSONValue]): JSON-compatible capability flags.
     """
 
     kind: str
@@ -64,6 +73,12 @@ class ComponentMetadata:
     def __post_init__(self) -> None:
         """
         Validate required fields and deep-copy mutable metadata dictionaries.
+
+        Raises:
+            RuleValidationError:
+            - ``kind``, ``id``, or ``label`` is empty or not a string.
+            - ``description`` is not a string.
+            - ``parameter_schema`` or ``capabilities`` is not a JSON-compatible dict.
         """
         _check_non_empty_str(self.kind, "kind")
         _check_non_empty_str(self.id, "id")
@@ -78,6 +93,9 @@ class ComponentMetadata:
     def clone(self) -> ComponentMetadata:
         """
         Return a fresh copy with isolated nested dictionaries.
+
+        Returns:
+            ComponentMetadata: Copy whose nested dicts do not alias ``self``.
         """
         return ComponentMetadata(
             kind=self.kind,
@@ -127,6 +145,15 @@ class Registry(Generic[T]):
         """
         Register an implementation with validated, immutable metadata.
 
+        Side effects:
+        - Stores ``implementation`` and a cloned copy of ``metadata`` in memory.
+
+        Args:
+            name (str): Unique component identifier matching ``metadata.id``.
+            implementation (T): Trusted Python implementation to register.
+            metadata (ComponentMetadata): JSON-compatible metadata describing
+                the component.
+
         Raises:
             RuleValidationError:
             - Registry is already frozen.
@@ -160,8 +187,15 @@ class Registry(Generic[T]):
         """
         Return the implementation registered under ``name``.
 
+        Args:
+            name (str): Registered component identifier.
+
+        Returns:
+            T: The registered implementation.
+
         Raises:
-            RuleValidationError: If ``name`` is not registered.
+            RuleValidationError:
+            - ``name`` is not registered.
         """
         if name not in self._entries:
             raise RuleValidationError(f"Unknown component '{name}'.")
@@ -170,17 +204,29 @@ class Registry(Generic[T]):
     def describe(self) -> list[ComponentMetadata]:
         """
         Return cloned metadata for all registered components sorted by ID.
+
+        Returns:
+            list[ComponentMetadata]: Isolated metadata copies sorted by ``id``.
         """
         return [self._metadata[name].clone() for name in sorted(self._metadata)]
 
     def freeze(self) -> None:
         """
         Permanently prevent further registrations on this registry.
+
+        Side effects:
+        - Sets the registry to frozen state; subsequent ``register()`` calls raise.
         """
         self._frozen = True
 
     def __contains__(self, name: object) -> bool:
         """
         Return True if ``name`` is a registered component ID.
+
+        Args:
+            name (object): Candidate component identifier.
+
+        Returns:
+            bool: True when registered, False otherwise.
         """
         return name in self._entries

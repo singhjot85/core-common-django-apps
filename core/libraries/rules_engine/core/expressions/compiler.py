@@ -47,6 +47,10 @@ if TYPE_CHECKING:
 class CompiledExpression:
     """
     Immutable compiled AST representation produced by ``compile_expression()``.
+
+    Attributes:
+        source (str): Original expression source text.
+        tree (ast.expr): Validated AST root node for custom interpretation.
     """
 
     source: str
@@ -301,9 +305,27 @@ def compile_expression(
     """
     Parse and validate ``source`` into an immutable ``CompiledExpression``.
 
+    Validates every subtree (including dead branches) against a positive AST
+    allowlist, size/depth bounds, and registered function existence/arity.
+
+    Args:
+        source (str): Expression string to parse with ``ast.parse(..., mode='eval')``.
+        limits (ExpressionLimits, optional): Compile-time safety bounds. Defaults
+            to ``DEFAULT_EXPRESSION_LIMITS``.
+        function_registry (Registry[FunctionSpec] | None, optional): Registry
+            used to validate calls. Defaults to a fresh frozen default registry.
+
+    Returns:
+        CompiledExpression: Reusable immutable compiled expression.
+
     Raises:
-        ExecutionLimitExceeded: Source, AST node count, depth, or literal exceeds bounds.
-        InvalidExpressionError: Syntax error, disallowed node/operator, or unknown function.
+        ExecutionLimitExceeded:
+        - Source, AST node count, depth, literal length, int bit length, or
+          collection size exceeds ``limits``.
+        InvalidExpressionError:
+        - Syntax error, disallowed AST node/operator, dunder access, slicing,
+          keyword/starred args, non-string dict keys, unknown root name,
+          unknown function, or invalid arity.
     """
     check_source_size(source, limits)
     try:

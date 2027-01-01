@@ -158,6 +158,12 @@ def _fn_coalesce(args: Sequence[JSONValue]) -> JSONValue:
 class FunctionSpec:
     """
     Descriptor binding a pure callable to its compile-time arity bounds.
+
+    Attributes:
+        func (Callable[[Sequence[JSONValue]], JSONValue]): Trusted pure callable.
+        min_args (int): Minimum required positional argument count.
+        max_args (int | None): Maximum positional argument count, or None
+            when unbounded.
     """
 
     func: Callable[[Sequence[JSONValue]], JSONValue]
@@ -167,6 +173,15 @@ class FunctionSpec:
     def check_arity(self, name: str, count: int) -> None:
         """
         Validate that ``count`` positional arguments satisfy this function's arity.
+
+        Args:
+            name (str): Registered function name for error messages.
+            count (int): Number of positional arguments supplied.
+
+        Raises:
+            ExpressionEvaluationError:
+            - ``count`` is less than ``min_args``.
+            - ``max_args`` is set and ``count`` exceeds ``max_args``.
         """
         if count < self.min_args:
             raise ExpressionEvaluationError(
@@ -180,6 +195,18 @@ class FunctionSpec:
     def invoke(self, name: str, args: Sequence[JSONValue]) -> JSONValue:
         """
         Validate arity and call the underlying pure function.
+
+        Args:
+            name (str): Registered function name for error messages.
+            args (Sequence[JSONValue]): Positional arguments evaluated in order.
+
+        Returns:
+            JSONValue: Result returned by ``self.func``.
+
+        Raises:
+            ExpressionEvaluationError:
+            - Argument count violates ``min_args``/``max_args``.
+            - Underlying function rejects an argument type or value.
         """
         self.check_arity(name, len(args))
         return self.func(args)

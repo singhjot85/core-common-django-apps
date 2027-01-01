@@ -245,6 +245,29 @@ def evaluate_expression(
 ) -> JSONValue:
     """
     Evaluate a ``CompiledExpression`` against read-only memory and a budget.
+
+    Side effects:
+    - Consumes budget counters, runs checkpoints, and checks produced values
+      via ``budget``.
+    - Reads isolated copies from ``memory``.
+
+    Args:
+        compiled (CompiledExpression): Validated expression from ``compile_expression()``.
+        memory (ReadOnlyMemory): Read-only view of invocation working memory.
+        budget (Budget): Cooperative execution budget enforcing limits.
+        limits (ExpressionLimits, optional): Runtime numeric and allocation
+            bounds. Defaults to ``DEFAULT_EXPRESSION_LIMITS``.
+        function_registry (Registry[FunctionSpec] | None, optional): Registry
+            resolving calls. Defaults to a fresh frozen default registry.
+
+    Returns:
+        JSONValue: Resulting JSON-compatible value.
+
+    Raises:
+        ExecutionLimitExceeded: Any runtime budget or allocation cap is exceeded.
+        ExpressionEvaluationError: Type mismatch, divide-by-zero, or non-finite result.
+        PathNotFoundError: Referenced key or index does not exist.
+        PathResolutionError: Attribute or subscript traverses an invalid container.
     """
     registry = (
         build_default_function_registry(freeze=True)
@@ -273,6 +296,12 @@ class ExpressionEngine:
     ) -> None:
         """
         Create an engine instance with the given (or default frozen) function registry.
+
+        Args:
+            function_registry (Registry[FunctionSpec] | None, optional): Custom
+                function registry. Defaults to a fresh frozen default registry.
+            limits (ExpressionLimits, optional): Compile-time and runtime bounds.
+                Defaults to ``DEFAULT_EXPRESSION_LIMITS``.
         """
         self._functions = (
             build_default_function_registry(freeze=True)
@@ -291,6 +320,16 @@ class ExpressionEngine:
     def compile(self, source: str) -> CompiledExpression:
         """
         Compile ``source`` into an immutable ``CompiledExpression``.
+
+        Args:
+            source (str): Expression source text to validate and parse.
+
+        Returns:
+            CompiledExpression: Reusable compiled AST wrapper.
+
+        Raises:
+            ExecutionLimitExceeded: Source or AST exceeds configured limits.
+            InvalidExpressionError: Syntax or allowlist validation fails.
         """
         return compile_expression(
             source,
@@ -307,6 +346,21 @@ class ExpressionEngine:
     ) -> JSONValue:
         """
         Evaluate ``compiled`` with isolated read-only memory and a budget.
+
+        Args:
+            compiled (CompiledExpression): Expression previously compiled by
+                ``compile()``.
+            memory (ReadOnlyMemory): Read-only view of invocation working memory.
+            budget (Budget): Cooperative execution budget for this evaluation.
+
+        Returns:
+            JSONValue: Evaluated JSON-compatible result.
+
+        Raises:
+            ExecutionLimitExceeded: Budget or allocation cap is exceeded.
+            ExpressionEvaluationError: Runtime type or arithmetic error.
+            PathNotFoundError: Referenced path does not exist.
+            PathResolutionError: Attribute or subscript type mismatch.
         """
         return evaluate_expression(
             compiled,

@@ -89,12 +89,22 @@ def parse_path(raw: str) -> Path:
     """
     Parse a string memory path into a canonical tuple of string/int tokens.
 
-    Grammar: a known namespace followed by zero or more ``.ident``,
-    ``[nonneg_int]``, ``["key"]``, or ``['key']`` segments.
+    Grammar: a known namespace (``input``, ``config``, ``facts``, or ``output``)
+    followed by zero or more ``.ident``, ``[nonneg_int]``, ``["key"]``, or
+    ``['key']`` segments. Leading zeros on multi-digit indices are rejected.
+
+    Args:
+        raw (str): Dot/bracket path expression to parse.
+
+    Returns:
+        Path: Tuple of tokens starting with the namespace string.
 
     Raises:
-        PathResolutionError: On malformed syntax, negative indices, slices,
-            wildcards, trailing tokens, or unknown namespaces.
+        PathResolutionError:
+        - Input is empty or not a string.
+        - Root namespace is invalid or unknown.
+        - Syntax contains negative indices, slices, wildcards, invalid escapes,
+          empty bracket keys, or unexpected trailing characters.
     """
     if not isinstance(raw, str) or not raw:
         raise PathResolutionError("Path must be a non-empty string.")
@@ -122,9 +132,17 @@ def normalize_path(path: Path | str) -> Path:
     """
     Validate a token tuple or parse a string into a canonical ``Path``.
 
+    Args:
+        path (Path | str): String path or pre-parsed token tuple.
+
+    Returns:
+        Path: Validated canonical token tuple.
+
     Raises:
-        PathResolutionError: If the root namespace is unknown or any segment
-            has an invalid type (including ``bool`` or negative integers).
+        PathResolutionError:
+        - Input is neither a non-empty tuple nor a valid path string.
+        - Root namespace is unknown.
+        - Any segment is a ``bool``, negative integer, or unsupported type.
     """
     if isinstance(path, str):
         return parse_path(path)
@@ -185,6 +203,19 @@ def resolve_path(data: dict[str, JSONValue], path: Path) -> JSONValue:
 
     Caller is responsible for copying mutable values before returning them
     across isolation boundaries.
+
+    Args:
+        data (dict[str, JSONValue]): Namespace storage mapping.
+        path (Path): Canonical token tuple to traverse.
+
+    Returns:
+        JSONValue: Direct reference to the value stored at ``path``.
+
+    Raises:
+        PathNotFoundError:
+        - A dictionary key does not exist or a list index is out of range.
+        PathResolutionError:
+        - A segment type mismatches its container or traverses a scalar.
     """
     current: JSONValue = data
     for segment in path:
@@ -214,10 +245,25 @@ def apply_validated_write(
     """
     Write ``value`` into a mutable namespace at ``path`` without auto-creating parents.
 
+    New keys may be added to an existing dict, existing list indices may be
+    replaced (no implicit append), and root replacement requires a dict.
+
+    Side effects:
+    - Mutates ``data`` in place at ``path``.
+
+    Args:
+        data (dict[str, JSONValue]): Namespace storage mapping to mutate.
+        path (Path): Canonical target path in ``facts`` or ``output``.
+        value (JSONValue): Validated JSON value (already isolated by caller).
+
     Raises:
-        ImmutableNamespaceError: Target namespace is ``input`` or ``config``.
-        PathNotFoundError: Parent container does not exist or list index is out of range.
-        PathResolutionError: Root replacement is not a dict or segment type mismatches.
+        ImmutableNamespaceError:
+        - Target namespace is ``input`` or ``config``.
+        PathNotFoundError:
+        - Parent container does not exist or list index is out of range.
+        PathResolutionError:
+        - Root replacement is not a dict, namespace is unknown, or leaf type
+          mismatches the parent container.
     """
     namespace = _require_mutable_namespace(path)
     if len(path) == 1:
@@ -252,10 +298,21 @@ def apply_validated_delete(data: dict[str, JSONValue], path: Path) -> None:
     """
     Delete an existing key or list element from a mutable namespace at ``path``.
 
+    Side effects:
+    - Removes the target entry from ``data`` in place.
+
+    Args:
+        data (dict[str, JSONValue]): Namespace storage mapping to mutate.
+        path (Path): Canonical target path in ``facts`` or ``output``.
+
     Raises:
-        ImmutableNamespaceError: Target namespace is ``input`` or ``config``.
-        PathResolutionError: Attempting to delete a namespace root or wrong container type.
-        PathNotFoundError: Parent, key, or list index does not exist.
+        ImmutableNamespaceError:
+        - Target namespace is ``input`` or ``config``.
+        PathResolutionError:
+        - Path targets a namespace root, namespace is unknown, or leaf type
+          mismatches the parent container.
+        PathNotFoundError:
+        - Parent container, key, or list index does not exist.
     """
     namespace = _require_mutable_namespace(path)
     if len(path) == 1:

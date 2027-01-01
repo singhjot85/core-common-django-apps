@@ -30,8 +30,15 @@ class ValidationIssue:
     """
     Structured diagnostic describing a single validation or schema failure.
 
-    Uses JSON Pointer syntax for ``path`` and omits raw sensitive values
-    from ``details`` by default.
+    Uses RFC 6901 JSON Pointer syntax for ``path`` and omits raw sensitive
+    values from ``details`` by default.
+
+    Attributes:
+        code (str): Stable machine-readable error code.
+        message (str): Safe, human-readable failure summary.
+        path (str): JSON Pointer path identifying the failing field.
+        details (Mapping[str, JSONValue] | None): Optional non-sensitive
+            diagnostic metadata.
     """
 
     code: str
@@ -48,6 +55,12 @@ class ReadOnlyMemory(Protocol):
     def read(self, path: Path | str) -> JSONValue:
         """
         Return an isolated copy of the value stored at ``path``.
+
+        Args:
+            path (Path | str): Token tuple or string path to read.
+
+        Returns:
+            JSONValue: Deep copy of the resolved value.
         """
         ...
 
@@ -63,17 +76,34 @@ class Budget(Protocol):
     def consume(self, counter: str, amount: int = 1) -> None:
         """
         Charge ``amount`` units against the named budget ``counter``.
+
+        Args:
+            counter (str): Counter identifier (for example,
+                ``BUDGET_EXPRESSION_OPERATIONS``).
+            amount (int, optional): Units to charge. Defaults to 1.
+
+        Raises:
+            ExecutionLimitExceeded: When charging exceeds the counter cap.
         """
         ...
 
     def checkpoint(self) -> None:
         """
         Verify time or cancellation limits at a safe evaluation boundary.
+
+        Raises:
+            ExecutionLimitExceeded: When time or checkpoint limits are reached.
         """
         ...
 
     def check_value(self, value: JSONValue) -> None:
         """
         Verify that a produced or read ``value`` stays within budget limits.
+
+        Args:
+            value (JSONValue): Value read from memory or produced by evaluation.
+
+        Raises:
+            ExecutionLimitExceeded: When ``value`` exceeds configured bounds.
         """
         ...

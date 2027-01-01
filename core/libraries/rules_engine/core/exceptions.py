@@ -19,6 +19,15 @@ if TYPE_CHECKING:
 class RuleEngineError(Exception):
     """
     Base exception for all rules engine resolution, validation, and runtime errors.
+
+    Attributes:
+        default_code (str): Fallback error code used when ``code`` is omitted.
+        message (str): Safe, human-readable error message.
+        code (str): Stable machine-readable error code.
+        issues (tuple[ValidationIssue, ...]): Structured diagnostics attached
+            to this error.
+        details (dict[str, JSONValue] | None): Shallow copy of optional
+            non-sensitive context data.
     """
 
     default_code: str = "rule_engine_error"
@@ -33,6 +42,15 @@ class RuleEngineError(Exception):
     ) -> None:
         """
         Initialize the error with a safe message and optional diagnostics.
+
+        Args:
+            message (str): Safe public error message. Do not embed secrets.
+            code (str | None, optional): Override error code. Defaults to
+                ``self.default_code``.
+            issues (Sequence[ValidationIssue], optional): Structured validation
+                issues associated with the failure. Defaults to ().
+            details (Mapping[str, JSONValue] | None, optional): Extra
+                non-sensitive metadata. Defaults to None.
         """
         super().__init__(message)
         self.message = message
