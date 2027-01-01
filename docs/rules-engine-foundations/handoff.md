@@ -9,21 +9,25 @@ readme: core/libraries/rules_engine/Readme.md
 # rules-engine-foundations
 
 ## Constraints
-- "We need to implement: https://github.com/singhjot85/core-common-django-apps/issues/35"
-- "start with #92 for this session and PR"
-- "each sub-issue will be a seperate session and seperate PR; so work accordingly"
-- "I would prefer a new library rules_engine and implement there"
+- "I think the task specified to use core/ to structure the core of engine, the outer root will be used by django"
+- "don't target other tasks for now, this task should only work on #92 issue, so start again with fresh context, and this task is a L that means each #92, #93 will be seperate L task, so launch multi-agent cycle for this individual #92 task"
+- "Proper Docstring, tests, and code-strucrture"
+- "Clean and DRY code"
+- "Group and Strucuture code in apt. classes, files"
+- "core-fundamentals take precendence, gh tasks only define structure and give examples"
+- Do not push unless explicitly asked.
 
 ## Goal
-Implement the pure-Python Core Rule Engine Foundations (#92) under `core/libraries/rules_engine/` with full unit, negative, security, and concurrency tests, zero Django dependencies, and verified documentation.
+Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly structured under `core/libraries/rules_engine/core/`, with DRY shared helpers, full docstrings and type annotations, isolated tests under `core/libraries/rules_engine/tests/core/`, and a verified Readme.
 
 ## Decisions
-- D1: Flat package layout at `core/libraries/rules_engine/` with zero Django imports.
+- D1: All pure-Python foundation modules live under `core/libraries/rules_engine/core/`; tests under `core/libraries/rules_engine/tests/core/`; outer root reserved for Django.
 - D2: Declare `jsonschema (>=4.26.0,<5.0.0)` in `pyproject.toml`; use Draft 2020-12, local-only `$ref`, bounded size/depth, no `default` materialization.
 - D3: Parametrized `pytest` tests (no new `hypothesis` dev dependency for v1).
 - D4: Strict `bool` conditions, reject `bool` as numeric, reject `NaN`/`Infinity`, allow replacing `facts`/`output` roots only with `dict`.
-- D5: Configurable frozen limit dataclasses and shared `Budget` counter-name constants in `types.py`.
+- D5: Configurable frozen limit dataclasses and shared `Budget` counter constants in `core/types.py`.
 - D6: Defensive deep-copy metadata in `Registry[T]` with duplicate rejection and permanent `freeze()`.
+- D7: DRY shared helpers (no duplicated `is_number`, JSON-compatibility checks, or JSON Pointer escaping across modules); clean class/module grouping; Xenon/ruff clean.
 
 ## Design
 - `core/libraries/rules_engine/Readme.md#flows`
@@ -31,70 +35,70 @@ Implement the pure-Python Core Rule Engine Foundations (#92) under `core/librari
 - `core/libraries/rules_engine/Readme.md#gotchas`
 
 ## Reuse
-- `pyproject.toml` (already has `jsonschema 4.26.0` in `poetry.lock`)
+- `pyproject.toml` (`jsonschema 4.26.0` already locked)
 - `core/libraries/Readme.md` (library conventions and active libraries table)
 
 ## Change list
 | Section | File | Purpose |
 | --- | --- | --- |
 | A | `pyproject.toml` | Declare `jsonschema (>=4.26.0,<5.0.0)` directly |
-| A | `core/libraries/rules_engine/__init__.py` (new) | Public re-exports for foundations package |
-| A | `core/libraries/rules_engine/types.py` (new) | `JSONValue`, `Path`, `ValidationIssue`, `ReadOnlyMemory`, `Budget`, counter constants |
-| A | `core/libraries/rules_engine/exceptions.py` (new) | Full `RuleEngineError` exception hierarchy with structured issues |
-| B | `core/libraries/rules_engine/registries/__init__.py` (new) | Registry package exports |
-| B | `core/libraries/rules_engine/registries/registry.py` (new) | Generic `Registry[T]` and immutable `ComponentMetadata` |
-| B | `core/libraries/rules_engine/registries/functions.py` (new) | `FunctionSpec`, built-in pure functions, `build_default_function_registry()` |
-| C | `core/libraries/rules_engine/schemas/__init__.py` (new) | Schemas package exports |
-| C | `core/libraries/rules_engine/schemas/json_validation.py` (new) | `JSONLimits` and strict JSON value validation/bounds checks |
-| C | `core/libraries/rules_engine/schemas/validator.py` (new) | `SchemaLimits`, `CompiledSchema`, `JSONSchemaValidator` |
-| D | `core/libraries/rules_engine/memory/__init__.py` (new) | Memory package exports |
-| D | `core/libraries/rules_engine/memory/paths.py` (new) | Path parser, normalizer, resolver, validated write/delete |
-| D | `core/libraries/rules_engine/memory/working_memory.py` (new) | `WorkingMemory` and `ReadOnlyMemoryView` |
-| E | `core/libraries/rules_engine/expressions/__init__.py` (new) | Expressions package exports |
-| E | `core/libraries/rules_engine/expressions/limits.py` (new) | `ExpressionLimits` and pre-parse/AST checks |
-| E | `core/libraries/rules_engine/expressions/operators.py` (new) | Strict typed binary, unary, and comparison operators |
-| E | `core/libraries/rules_engine/expressions/compiler.py` (new) | Allowlist AST validator and `CompiledExpression` |
-| E | `core/libraries/rules_engine/expressions/evaluator.py` (new) | Custom recursive evaluator and `ExpressionEngine` |
-| F | `core/libraries/rules_engine/tests/conftest.py` (new) | Shared fake `Budget` and test fixtures |
-| F | `core/libraries/rules_engine/tests/test_registries.py` (new) | Registry and built-in function tests |
-| F | `core/libraries/rules_engine/tests/test_paths.py` (new) | Path parser/resolver/write/delete tests |
-| F | `core/libraries/rules_engine/tests/test_working_memory.py` (new) | Working memory and isolation tests |
-| F | `core/libraries/rules_engine/tests/test_schemas.py` (new) | JSON bounds and Draft 2020-12 schema tests |
-| F | `core/libraries/rules_engine/tests/test_expressions.py` (new) | Compiler and evaluator semantics tests |
-| F | `core/libraries/rules_engine/tests/test_security.py` (new) | AST attack surface and limit enforcement tests |
-| F | `core/libraries/rules_engine/tests/test_concurrency.py` (new) | Multi-threaded read/eval isolation tests |
+| A | `core/libraries/rules_engine/__init__.py` (new) | Minimal outer package marker reserved for Django |
+| A | `core/libraries/rules_engine/core/__init__.py` (new) | Public re-exports for pure-Python foundations |
+| A | `core/libraries/rules_engine/core/types.py` (new) | `JSONValue`, `Path`, `ValidationIssue`, `ReadOnlyMemory`, `Budget`, counter constants |
+| A | `core/libraries/rules_engine/core/exceptions.py` (new) | Full `RuleEngineError` exception hierarchy with structured issues |
+| B | `core/libraries/rules_engine/core/schemas/__init__.py` (new) | Schemas package exports |
+| B | `core/libraries/rules_engine/core/schemas/json_validation.py` (new) | `JSONLimits`, `escape_json_pointer()`, `join_json_pointer()`, `is_finite_number()`, `validate_json_value()` |
+| B | `core/libraries/rules_engine/core/schemas/validator.py` (new) | `SchemaLimits`, `CompiledSchema`, `JSONSchemaValidator` |
+| C | `core/libraries/rules_engine/core/registries/__init__.py` (new) | Registry package exports |
+| C | `core/libraries/rules_engine/core/registries/registry.py` (new) | Generic `Registry[T]` and immutable `ComponentMetadata` (reuses `validate_json_value`) |
+| C | `core/libraries/rules_engine/core/registries/functions.py` (new) | `FunctionSpec`, built-in pure functions (reuses `is_finite_number`) |
+| D | `core/libraries/rules_engine/core/memory/__init__.py` (new) | Memory package exports |
+| D | `core/libraries/rules_engine/core/memory/paths.py` (new) | Path parser, normalizer, resolver, validated write/delete |
+| D | `core/libraries/rules_engine/core/memory/working_memory.py` (new) | `WorkingMemory` and `ReadOnlyMemoryView` |
+| E | `core/libraries/rules_engine/core/expressions/__init__.py` (new) | Expressions package exports |
+| E | `core/libraries/rules_engine/core/expressions/limits.py` (new) | `ExpressionLimits` and pre-parse/int checks |
+| E | `core/libraries/rules_engine/core/expressions/operators.py` (new) | Strict typed binary, unary, and comparison operators (reuses `is_finite_number`) |
+| E | `core/libraries/rules_engine/core/expressions/compiler.py` (new) | Allowlist AST validator and `CompiledExpression` |
+| E | `core/libraries/rules_engine/core/expressions/evaluator.py` (new) | Custom recursive evaluator and `ExpressionEngine` |
+| F | `core/libraries/rules_engine/tests/__init__.py` (new) | Test package marker |
+| F | `core/libraries/rules_engine/tests/core/__init__.py` (new) | Core test package marker |
+| F | `core/libraries/rules_engine/tests/core/conftest.py` (new) | Shared fake `Budget` and test fixtures |
+| F | `core/libraries/rules_engine/tests/core/test_registries.py` (new) | Registry and built-in function tests |
+| F | `core/libraries/rules_engine/tests/core/test_paths.py` (new) | Path parser/resolver/write/delete tests |
+| F | `core/libraries/rules_engine/tests/core/test_working_memory.py` (new) | Working memory and isolation tests |
+| F | `core/libraries/rules_engine/tests/core/test_schemas.py` (new) | JSON bounds and Draft 2020-12 schema tests |
+| F | `core/libraries/rules_engine/tests/core/test_expressions.py` (new) | Compiler and evaluator semantics tests |
+| F | `core/libraries/rules_engine/tests/core/test_security.py` (new) | AST attack surface and limit enforcement tests |
+| F | `core/libraries/rules_engine/tests/core/test_concurrency.py` (new) | Multi-threaded read/eval isolation tests |
 | G | `core/libraries/Readme.md` | Register `rules_engine` in active libraries table |
-| G | `core/libraries/rules_engine/Readme.md` (new) | Module specification (verified after implementation) |
+| G | `core/libraries/rules_engine/Readme.md` (new) | Module specification (verified by docs role) |
 
 ## E2E flows
-- Expression compile & evaluate flow: `ExpressionEngine.compile()` → `ExpressionEngine.evaluate()` with `ReadOnlyMemoryView`, frozen `FunctionRegistry`, and fake `Budget` (no Django).
+- Expression compile & evaluate flow: `ExpressionEngine.compile()` → `ExpressionEngine.evaluate()` with `ReadOnlyMemoryView`, frozen `FunctionRegistry`, and fake `Budget` (zero Django imports).
 
 ## Roles
 | Role | Owns | Model hint |
 | --- | --- | --- |
-| implementer | Change list sections A–E and G | strong |
-| tester | Change list section F (unit, negative, security, concurrency tests) | mid |
-| docs | Docstring and type audit, Readme verification | cheap |
-| reviewer | Read-only review against this file and the Readme design | strong |
+| implementer | Change list sections A–E (refactor moved files to `core/` imports + DRY cleanup + minimal outer `__init__.py`) and `core/libraries/Readme.md` | strong |
+| tester | Change list section F (update imports, expand missing edge/error coverage, verify tests can fail) | mid |
+| docs | Docstring/annotation audit on diff and `Readme.md` verification | cheap |
+| reviewer | Read-only review against this file, `Readme.md`, `backend-code-style`, and gates | strong |
 
 ## Risks and compatibility
-- Public contracts (`types.py`, `exceptions.py`, `Registry`, `ExpressionEngine`, `JSONSchemaValidator`, `WorkingMemory`, `Budget` counter constants) are consumed by #93, #94, and #95.
-- Zero Django imports must remain intact: verify by importing `core.libraries.rules_engine` without `DJANGO_SETTINGS_MODULE`.
+- Outer `core/libraries/rules_engine/` root stays empty of #92 core modules so Django integration can occupy it cleanly later.
+- Zero Django imports must remain verified (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`).
 
 ## Definition of done
-- [ ] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/` pass
-- [ ] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine"`)
-- [ ] Every new or changed function has a docstring and full type annotations (`scripts/quality_gate.sh` clean)
+- [ ] Unit, negative, security, and concurrency tests in `core/libraries/rules_engine/tests/core/` pass
+- [ ] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"`)
+- [ ] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules
+- [ ] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` clean including Xenon)
 - [ ] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done`
-- [ ] `poetry run pre-commit run --all-files` clean (or scoped to changed files if unrelated pre-existing issues exist)
-- [ ] Tests pass via `make t TEST_DIR=core/libraries/rules_engine/tests` (or plain `pytest` if Docker is unavailable)
-- [ ] Diff coverage reported for changed lines (`poetry run diff-cover` or `make cov-xml && make diff-cover`)
+- [ ] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done`
+- [ ] Diff coverage reported for changed lines (`poetry run pytest -p no:django --cov=core/libraries/rules_engine/core core/libraries/rules_engine/tests/core/`)
 
 ## Not doing
-- Workflow compiler/executor, inference, actions, conflicts, mutation journal, concrete budget, tracing (#93).
-- Django models, migrations, repositories, services, cache, permissions, basic admin (#94).
-- Interactive visual rule authoring UI (#95).
-- Domain-specific functions, remote `$ref`, comprehensions, bitwise/exponentiation ops, slices, `Decimal` math, async evaluation.
+- Workflow execution, inference, actions, conflicts, mutation journal, concrete budget, tracing, Django models/services/admin/UI, or domain-specific functions.
 
 ## Handoff notes
 <!-- implementer -> tester: -->
