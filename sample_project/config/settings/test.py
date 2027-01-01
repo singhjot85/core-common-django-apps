@@ -18,6 +18,7 @@ PROJECT_MIGRATION_PATH = "sample_project.db_migrations"
 MIGRATION_MODULES = {
     "admin_settings": f"{PROJECT_MIGRATION_PATH}.admin_settings",
     "swappable_settings": f"{PROJECT_MIGRATION_PATH}.swappable_settings",
+    "rules_engine": f"{PROJECT_MIGRATION_PATH}.rules_engine",
     "crm": f"{PROJECT_MIGRATION_PATH}.crm",
     "integrations": f"{PROJECT_MIGRATION_PATH}.integrations",
     "communications": f"{PROJECT_MIGRATION_PATH}.communications",

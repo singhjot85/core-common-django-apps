@@ -24,6 +24,10 @@ SEEDER_APP = "core.libraries.seeder"
 ADMIN_SETTINGS_APP = "core.libraries.admin_settings"
 ADMIN_SETTINGS_ADMIN_SETTINGS_MODEL = "admin_settings.AdminSettings"
 
+# Rules Engine Library App
+RULES_ENGINE_APP = "core.libraries.rules_engine"
+RULES_ENGINE_RULE_MODEL = "rules_engine.RuleEngineRules"
+
 # Scheduling App
 SCHEDULING_APP = "core.apps.scheduling"
 SCHEDULING_PERIODIC_TASK_CONFIG_MODEL = "scheduling.PeriodicTaskConfig"
@@ -115,6 +119,7 @@ PROJECT_APPS = [
     SECURITY_APP,
     SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
+    RULES_ENGINE_APP,
     CRM_APP,
     BILLING_APP,
     USERS_APP,
@@ -150,6 +155,7 @@ DJANGO_TENANT_PRIVATE_APPS = [
     CRM_APP,
     SWAPPABLE_SETTINGS_APP,
     SEEDER_APP,
+    RULES_ENGINE_APP,
     BILLING_APP,
     USERS_APP,
     INTEGRATIONS_APP,
