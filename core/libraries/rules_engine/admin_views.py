@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.template.response import TemplateResponse
@@ -123,6 +124,7 @@ def _build_workbench_config(
     Build the JSON bootstrap configuration embedded into the workbench page.
     """
     settings_obj = get_rules_engine_settings()
+    rules_url = reverse(_url_name(model_admin, "workbench_rules"))
     return {
         "initialRuleId": request.GET.get("rule_id", "").strip(),
         "capabilities": build_capabilities(request.user),
@@ -134,7 +136,7 @@ def _build_workbench_config(
             "changelist": reverse(_url_name(model_admin, "changelist")),
             "workbench": reverse(_url_name(model_admin, "workbench")),
             "metadata": reverse(_url_name(model_admin, "workbench_metadata")),
-            "rules": reverse(_url_name(model_admin, "workbench_rules")),
+            "rules": rules_url,
             "create": reverse(_url_name(model_admin, "workbench_rule_create")),
             "validateCandidate": reverse(
                 _url_name(model_admin, "workbench_validate_candidate")
@@ -142,7 +144,7 @@ def _build_workbench_config(
             "dryRunCandidate": reverse(
                 _url_name(model_admin, "workbench_dry_run_candidate")
             ),
-            "ruleBase": reverse(_url_name(model_admin, "workbench_rules")),
+            "ruleBase": rules_url,
         },
     }
 
@@ -259,6 +261,16 @@ def _extract_dict_field(
         return None
     value = body[key]
     if not isinstance(value, dict):
+        raise ValueError(f"Field '{key}' must be a JSON object.")
+    return value
+
+
+def _extract_required_dict_field(body: dict[str, Any], key: str) -> dict[str, Any]:
+    """
+    Extract a required JSON object field from ``body``.
+    """
+    value = _extract_dict_field(body, key, required=True)
+    if value is None:
         raise ValueError(f"Field '{key}' must be a JSON object.")
     return value
 
@@ -394,7 +406,10 @@ def workbench_view(
     """
     Render the Django Admin Interactive Rule Workbench shell.
     """
-    authorize_view(request.user)
+    try:
+        authorize_view(request.user)
+    except (RulePermissionError, RuleTenantContextError) as exc:
+        raise PermissionDenied(exc.message) from exc
     site_name = model_admin.admin_site.name
     context: dict[str, Any] = {
         **model_admin.admin_site.each_context(request),
@@ -734,8 +749,7 @@ def rule_dry_run_view(
 
     def _handle() -> dict[str, Any]:
         body = _parse_json_body(request)
-        payload = _extract_dict_field(body, "payload", required=True)
-        assert payload is not None
+        payload = _extract_required_dict_field(body, "payload")
         candidate = _extract_dict_field(body, "candidate")
         limits = _extract_dict_field(body, "limits")
         trace_level = _extract_trace_level(body.get("trace_level"))
@@ -773,10 +787,8 @@ def dry_run_candidate_view(
 
     def _handle() -> dict[str, Any]:
         body = _parse_json_body(request)
-        payload = _extract_dict_field(body, "payload", required=True)
-        candidate = _extract_dict_field(body, "candidate", required=True)
-        assert payload is not None
-        assert candidate is not None
+        payload = _extract_required_dict_field(body, "payload")
+        candidate = _extract_required_dict_field(body, "candidate")
         limits = _extract_dict_field(body, "limits")
         trace_level = _extract_trace_level(body.get("trace_level"))
         service = RuleAuthoringService()

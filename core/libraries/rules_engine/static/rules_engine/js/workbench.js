@@ -731,12 +731,9 @@ function initWorkbench() {
             if (useCandidate) {
                 body.candidate = store.getCandidatePayload();
             }
-            const data =
-                state.activeRule && !useCandidate
-                    ? await api.dryRunRule(state.activeRule.id, body)
-                    : state.activeRule
-                      ? await api.dryRunRule(state.activeRule.id, body)
-                      : await api.dryRunCandidate(body);
+            const data = state.activeRule
+                ? await api.dryRunRule(state.activeRule.id, body)
+                : await api.dryRunCandidate(body);
             state.lastDryRun = data.result;
             state.debugStepIndex = 0;
             const firstEvt = (data.result.trace || [])[0];

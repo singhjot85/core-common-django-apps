@@ -55,7 +55,8 @@ export function createEvaluatorController({ onRunDryRun }) {
             lastResult = result;
             lastError = error;
         },
-        render(container, { working, activeRule, capabilities }) {
+        render(container, args) {
+            const { working, activeRule, capabilities } = args;
             clear(container);
             syncPayload(working.input_schema);
             const canEval = Boolean(capabilities.evaluate_rule);
@@ -63,6 +64,8 @@ export function createEvaluatorController({ onRunDryRun }) {
             if (!canDebug && traceLevel !== "off") {
                 traceLevel = "off";
             }
+
+            const rerender = () => this.render(container, args);
 
             const grid = el("div", { className: "re-split-grid" });
             const inputCard = el("div", { className: "re-card" });
@@ -80,7 +83,7 @@ export function createEvaluatorController({ onRunDryRun }) {
                             textContent: "Reset from schema",
                             onclick() {
                                 payloadState = buildDefaultPayload(working.input_schema);
-                                this.renderNow?.();
+                                rerender();
                             },
                         })
                     )
