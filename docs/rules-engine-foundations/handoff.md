@@ -93,7 +93,7 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - [x] Plain-Python import check passes without Django settings or DB (`env -u DJANGO_SETTINGS_MODULE poetry run python -c "import core.libraries.rules_engine.core"` -> `IMPORT_OK`)
 - [x] DRY check: no duplicated `is_number`, JSON-compatibility walker, or JSON Pointer escaper across modules (canonical helpers live in `core/schemas/json_validation.py`, reused in `registry.py`, `functions.py`, `operators.py`, `validator.py`)
 - [x] Every new or changed function has a docstring and full type annotations (`poetry run pre-commit run --files ...` passed: ruff-lint, ruff-format, Xenon, detect-secrets)
-- [ ] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done`
+- [x] `core/libraries/rules_engine/Readme.md` verified against the code: `python3 scripts/check_docs.py core/libraries/rules_engine/Readme.md --phase done` (passed; `status: verified`, `verified-against: 7311c3f 2027-01-01`)
 - [ ] `docs/rules-engine-foundations/handoff.md` passes `python3 scripts/check_handoff.py docs/rules-engine-foundations/handoff.md --phase done`
 - [x] Diff coverage reported for changed lines (`poetry run pytest --override-ini="addopts=-vv --tb=short" -p no:django --cov=core/libraries/rules_engine/core --cov-report=term-missing core/libraries/rules_engine/tests/core/` -> `98%` total branch coverage, 13 files at 100%)
 
@@ -114,6 +114,10 @@ Deliver the pure-Python Core Rule Engine Foundations (issue #92 only) cleanly st
 - Verified zero-Django import (`IMPORT_OK`) and `218 passed` with `98%` total branch coverage (13 files at 100%; remaining 4 files at 95–99%).
 - No production bugs found; no files outside `core/libraries/rules_engine/tests/` and `handoff.md` modified.
 <!-- docs -> reviewer: -->
+- Audited docstrings and type annotations across `core/libraries/rules_engine/__init__.py` and all 17 modules under `core/libraries/rules_engine/core/`: opening/closing `"""` on separate lines, imperative summaries ending with `.`, and full parameter/return annotations are consistent throughout.
+- Fixed one missing `Raises:` entry in `core/libraries/rules_engine/core/schemas/validator.py` (`JSONSchemaValidator.compile` now documents `ExecutionLimitExceeded` raised by `validate_json_value` on schema structural limits).
+- Verified every public symbol, path, flow, and gotcha in `core/libraries/rules_engine/Readme.md` against the code and updated frontmatter to `status: verified` and `verified-against: 7311c3f 2027-01-01`.
+- Passed `check_docs.py` on both `Readme.md` (`--phase done`) and `analysis.md` (`--handoff handoff.md`), plus `py_compile` and `pre-commit` on edited files.
 <!-- reviewer -> orchestrator: -->
 
 ## Retro

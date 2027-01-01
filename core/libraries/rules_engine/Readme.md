@@ -1,7 +1,7 @@
 ---
 kind: library
-status: draft
-verified-against:
+status: verified
+verified-against: 7311c3f 2027-01-01
 ---
 # Rules Engine Core Foundations
 

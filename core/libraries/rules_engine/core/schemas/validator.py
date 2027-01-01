@@ -143,8 +143,9 @@ class JSONSchemaValidator:
         Validate and compile a Draft 2020-12 schema with local-only references.
 
         Raises:
+            ExecutionLimitExceeded: If the schema exceeds configured structural bounds.
             SchemaValidationError:
-            - Schema is not a dictionary or fails JSON bounds.
+            - Schema is not a dictionary or fails JSON type/value validation.
             - Schema contains a remote/external ``$ref``.
             - Schema violates the Draft 2020-12 meta-schema.
         """
